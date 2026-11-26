@@ -82,7 +82,7 @@ def remove_discovered(db, job_id, track_id):
         )
         record.data = {**record.data, "subtitle_discovery": report}
     for peer in db.scalars(
-        select(MovieJob).where(*source_peers(job)).order_by(MovieJob.id).with_for_update()
+        select(MovieJob).where(*source_peers(job)).order_by(MovieJob.id).with_for_update(key_share=True)
     ):
         if peer.state in TRACK_EDIT_STAGES:
             selection = db.scalar(select(TrackSelection).where(TrackSelection.job_id == peer.id))

@@ -50,7 +50,10 @@ def get_job(db, job_id, *, lock=False):
         .execution_options(populate_existing=True)
     )
     if lock:
-        query = query.with_for_update()
+        # Job IDs never change. NO KEY UPDATE still serializes job writers but
+        # permits events/artifacts to check their foreign key while holding a task
+        # lock. FOR UPDATE creates a job -> task -> event FK -> job deadlock.
+        query = query.with_for_update(key_share=True)
     job = db.scalar(query)
     if not job:
         raise LookupError("Job not found")
@@ -182,12 +185,27 @@ def reconcile(db):
     """Lease fencing: a surviving worker must renew its lease or stop processing."""
     queue.settings(db, lock=True)
     cutoff = now() - timedelta(seconds=behavior()["task_lease_seconds"])
-    stale = db.scalars(
-        select(Task)
+    # Use the same job -> task order as checkpoints and completion. A stale
+    # snapshot is only a candidate: recheck the lease after acquiring both locks.
+    stale = db.execute(
+        select(Task.id, Task.job_id)
         .where(Task.status == "RUNNING", Task.heartbeat_at < cutoff)
-        .with_for_update(skip_locked=True)
+        .order_by(Task.job_id, Task.id)
     ).all()
-    for task in stale:
+    for task_id, job_id in stale:
+        job = db.scalar(
+            select(MovieJob).where(MovieJob.id == job_id).with_for_update(key_share=True, skip_locked=True)
+        )
+        if job is None:
+            continue
+        task = db.scalar(
+            select(Task)
+            .where(Task.id == task_id, Task.status == "RUNNING", Task.heartbeat_at < cutoff)
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+        if task is None:
+            continue
         task.status = "CANCELLED" if task.cancel_requested else "FAILED"
         task.error_message = "Worker lease expired; task interrupted. Retry resumes this stage."
         task.finished_at = now()
@@ -199,7 +217,7 @@ def reconcile(db):
     for job in db.scalars(
         select(MovieJob)
         .where(MovieJob.state.in_(TRACK_EDIT_STAGES), MovieJob.deleted_at.is_(None))
-        .with_for_update(skip_locked=True)
+        .with_for_update(key_share=True, skip_locked=True)
     ):
         # Upgrade an old track-selection gate that still sits before CRF analysis.
         # A newly reached remux gate already has validation and must stay put.
@@ -242,7 +260,7 @@ def reconcile(db):
         select(MovieJob)
         .where(MovieJob.state.in_(POST_TRACK_STAGES), MovieJob.deleted_at.is_(None))
         .order_by(MovieJob.id)
-        .with_for_update(skip_locked=True)
+        .with_for_update(key_share=True, skip_locked=True)
     ):
         sync_shared_choices(db, job)
     db.commit()

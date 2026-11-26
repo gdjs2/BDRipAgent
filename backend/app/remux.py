@@ -55,7 +55,7 @@ def request_remux(db, job_id, body):
         select(MovieJob)
         .where(*source_peers(job), MovieJob.id != job.id)
         .order_by(MovieJob.id)
-        .with_for_update()
+        .with_for_update(key_share=True)
     ):
         if sync_shared_choices(db, peer, record) and peer.state == Stage.WAITING_FOR_TRACK_SELECTION:
             advance(db, peer)

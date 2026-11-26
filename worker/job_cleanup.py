@@ -158,7 +158,7 @@ def cleanup_deleted_jobs():
                 # Creation, upload and deletion share this lock: no new source peer
                 # can appear between the last-owner check and unlinking shared files.
                 queue.settings(db, lock=True)
-                job = db.scalar(select(MovieJob).where(MovieJob.id == job_id).with_for_update())
+                job = db.scalar(select(MovieJob).where(MovieJob.id == job_id).with_for_update(key_share=True))
                 if (
                     job
                     and job.deleted_at
@@ -169,7 +169,7 @@ def cleanup_deleted_jobs():
         except (OSError, ValueError, KeyError, TypeError) as error:
             logger.exception("Generated-file cleanup deferred for job %s", job_id)
             with session() as db:
-                job = db.scalar(select(MovieJob).where(MovieJob.id == job_id).with_for_update())
+                job = db.scalar(select(MovieJob).where(MovieJob.id == job_id).with_for_update(key_share=True))
                 job.analysis = {
                     **job.analysis,
                     "file_cleanup": {

@@ -116,7 +116,7 @@ def execute(task_id):
         job = db.scalar(
             select(MovieJob)
             .where(MovieJob.id == task.job_id, MovieJob.deleted_at.is_(None))
-            .with_for_update()
+            .with_for_update(key_share=True)
         )
         db.refresh(task)
         if not job or task.status != "QUEUED" or not task_is_current(job, task):

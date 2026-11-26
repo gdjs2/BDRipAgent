@@ -417,7 +417,9 @@ def select_frames(ctx):
             write_json(path, {**index, "candidates": candidates, "contact_sheets": []})
             relative = ctx.artifact(path, "CANDIDATE_INDEX")
             with session() as db:
-                job = db.scalar(select(MovieJob).where(MovieJob.id == ctx.job.id).with_for_update())
+                job = db.scalar(
+                    select(MovieJob).where(MovieJob.id == ctx.job.id).with_for_update(key_share=True)
+                )
                 task = db.scalar(select(Task).where(Task.id == ctx.task_id).with_for_update())
                 if task.status != "RUNNING" or task.run_token != ctx.token or task.cancel_requested:
                     raise Interrupted("Task lost its lease before saving verified candidates")
@@ -575,7 +577,7 @@ def local_selection(candidates, policy):
 def checkpoint_pool(ctx, index, relative):
     """Keep expensive frame work across failed or timed-out agent requests."""
     with session() as db:
-        job = db.scalar(select(MovieJob).where(MovieJob.id == ctx.job.id).with_for_update())
+        job = db.scalar(select(MovieJob).where(MovieJob.id == ctx.job.id).with_for_update(key_share=True))
         task = db.scalar(select(Task).where(Task.id == ctx.task_id).with_for_update())
         if task.status != "RUNNING" or task.run_token != ctx.token or task.cancel_requested:
             raise Interrupted("Task lost its lease before saving screenshot candidates")

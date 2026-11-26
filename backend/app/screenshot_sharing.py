@@ -16,7 +16,7 @@ def ensure_shared_screenshots(db):
     for job in db.scalars(
         select(MovieJob)
         .where(MovieJob.deleted_at.is_(None), MovieJob.state.in_(SCREENSHOT_SYNC_STATES))
-        .with_for_update(skip_locked=True)
+        .with_for_update(key_share=True, skip_locked=True)
     ):
         if not job.analysis.get("candidate_index"):
             continue  # The initial sampling stage imports the complete shared pool later.

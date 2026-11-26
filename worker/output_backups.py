@@ -108,7 +108,9 @@ def cleanup_expired_outputs(*, videos_only=False):
         try:
             with session() as db:
                 job = db.scalar(
-                    select(MovieJob).where(MovieJob.id == job_id).with_for_update(skip_locked=True)
+                    select(MovieJob)
+                    .where(MovieJob.id == job_id)
+                    .with_for_update(key_share=True, skip_locked=True)
                 )
                 if not job or job.deleted_at:
                     continue
@@ -184,7 +186,9 @@ def cleanup_replaced_videos():
         try:
             with session() as db:
                 job = db.scalar(
-                    select(MovieJob).where(MovieJob.id == job_id).with_for_update(skip_locked=True)
+                    select(MovieJob)
+                    .where(MovieJob.id == job_id)
+                    .with_for_update(key_share=True, skip_locked=True)
                 )
                 if not job:
                     continue

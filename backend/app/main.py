@@ -487,7 +487,7 @@ def select_tracks(job_id: UUID, body: SelectTracks, db: DB):
         select(MovieJob)
         .where(*source_peers(job), MovieJob.id != job.id)
         .order_by(MovieJob.id)
-        .with_for_update()
+        .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     )
     for peer in peers:

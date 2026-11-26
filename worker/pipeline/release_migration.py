@@ -140,7 +140,7 @@ def main():
         ids = list(db.scalars(select(MovieJob.id)))
     for job_id in ids:
         with session() as db:
-            job = db.scalar(select(MovieJob).where(MovieJob.id == job_id).with_for_update())
+            job = db.scalar(select(MovieJob).where(MovieJob.id == job_id).with_for_update(key_share=True))
             bundle = migrate(db, job, settings, args.legacy_torrents)
             if bundle:
                 print(f"{job_id}: artifacts/{bundle}")
