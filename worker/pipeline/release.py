@@ -50,6 +50,9 @@ def generate(ctx):
     output = ctx.output("release", "result.json")
     progress = output.with_name("progress.json")
     request = output.with_name("request.json")
+    quality = ctx.job.analysis.get("video_quality")
+    if quality and quality.get("encoded_path") != ctx.job.analysis.get("encoded_path"):
+        quality = None
     write_json(
         request,
         {
@@ -60,6 +63,7 @@ def generate(ctx):
             "imdb_id": ctx.job.imdb_id,
             "smoke_test": is_smoke_test(ctx.job),
             "codec": profiles()[ctx.job.analysis_profile]["codec"],
+            "video_quality": quality,
             "movie_path": str(movie),
             "package_dir": str(package),
             "pairs": pairs,

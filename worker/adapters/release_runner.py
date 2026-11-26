@@ -316,6 +316,22 @@ def run(request, token):
             raise RuntimeError(
                 "Some screenshot uploads failed. Retry this stage to resume the missing images."
             )
+    quality_section = ""
+    quality = request.get("video_quality")
+    if quality and not smoke:
+        vmaf, xpsnr = quality["vmaf"], quality["xpsnr"]
+        quality_lines = [
+            ("VMAF (mean)", f"{vmaf['mean']:.2f}"),
+            ("VMAF (5th percentile)", f"{vmaf['p5']:.2f}"),
+            ("XPSNR", f"{float(xpsnr['minimum']):.2f} dB"),
+            (
+                "XPSNR (Y / U / V)",
+                " / ".join(f"{float(xpsnr['channels'][c]):.2f}" for c in ("y", "u", "v")) + " dB",
+            ),
+        ]
+        quality_section = "[u][b].Quality.Info[/b][/u]\n" + "\n".join(
+            bbcode.info_line(label, value) for label, value in quality_lines
+        )
     config = {
         "file_path": str(distribution_movie),
         "screenshots_dir": str(comparison.parent),
@@ -338,6 +354,12 @@ def run(request, token):
         post = bbcode.render(config, output, uploaded)
     finally:
         bbcode.imdb_metadata = lookup
+    if quality_section:
+        encoder_heading = bbcode.encoder_info_heading(technical["video_codec"])
+        encoder_section = f"[b][u]{encoder_heading}[/u][/b]\n{encoder_info.strip()}\n[/quote]"
+        if post.count(encoder_section) != 1:
+            raise ValueError("Could not locate the encoder section for video quality information")
+        post = post.replace(encoder_section, quality_section + "\n\n" + encoder_section, 1)
     bbcode_path = output / f"{release_name}.bbcode.txt"
     bbcode_path.write_text(post.replace("[img][/img]\n\n", ""), encoding="utf-8")
     nfo_metadata = {

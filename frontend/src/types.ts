@@ -183,7 +183,7 @@ export type Track = {
   };
 };
 export type Task = {
-  lane?: "pipeline" | "tracks";
+  lane?: "pipeline" | "tracks" | "screenshots" | "quality";
   id: string;
   type: string;
   stage: string;
@@ -203,6 +203,7 @@ export type Task = {
   attempt: number;
 };
 export type Artifact = {
+  task_id?: string;
   id: string;
   path: string;
   artifact_type: string;
@@ -242,6 +243,24 @@ export type AudioComparison = {
   }[];
 };
 export type Job = {
+  quality?: {
+    available: boolean;
+    task: Task | null;
+    result: {
+      frames: number;
+      width: number;
+      height: number;
+      pixel_format: string;
+      model: string;
+      ffmpeg: string;
+      warning?: string | null;
+      vmaf: { mean: number; minimum: number; p5: number };
+      xpsnr: {
+        minimum: number | "inf";
+        channels: Record<string, number | "inf">;
+      };
+    } | null;
+  };
   original_languages?: { code: string; name: string }[];
   shared_track_selection?: {
     revision: number;
@@ -281,6 +300,9 @@ export type Job = {
   artifacts: Artifact[];
   screenshot_policy: Policy;
   analysis: {
+    source_frame_index?: string;
+    frame_preview_index?: string;
+    encoded_path?: string;
     screenshot_more?: {
       requested: number;
       added: number;
@@ -300,6 +322,8 @@ export type Job = {
     audio_review_policy?: { max_rounds: number };
     release_details?: ReleaseDetails;
     shared_release_details?: {
+      approved?: boolean;
+      approved_at?: string | null;
       source_job_id: string;
       title: string;
       revision?: number;
@@ -392,6 +416,7 @@ export type Shot = {
     category?: string;
     reason?: string;
     path: string;
+    origin?: "manual";
     picture_type?: string;
     encoded_picture_type?: string;
     b_frames_verified?: boolean;

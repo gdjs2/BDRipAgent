@@ -21,6 +21,7 @@ def finished_encode(queued_encode, environment):
         row.analysis = {
             "encoded_path": "encode/video.mkv",
             "encoded_video": {"codec": "hevc"},
+            "frame_preview_index": "encode/frame-preview.npz",
             "encoder_average_qp": {"I": 20},
             "video": {"codec": "h264"},
             "release_details": {"chinese_name": "Saved"},
@@ -54,6 +55,7 @@ def test_reencode_retains_old_outputs_and_source_work_but_invalidates_derived_st
     for field in (
         "encoded_path",
         "encoded_video",
+        "frame_preview_index",
         "encoder_average_qp",
         "candidate_index",
         "review_shortlisted_ids",
@@ -99,3 +101,30 @@ def test_reencode_rejects_changed_source_and_invalid_crf(client, finished_encode
             db.scalar(select(EncodeConfig).where(EncodeConfig.job_id == job["id"])).data["bitrate_kbps"]
             == 8000
         )
+
+
+@pytest.mark.parametrize(
+    "kind,stage",
+    [
+        ("sync_screenshots", "SYNCING_SCREENSHOTS"),
+        ("capture_screenshot", "ADDING_SCREENSHOT"),
+        ("index_screenshot_frames", "INDEXING_SCREENSHOT_FRAMES"),
+    ],
+)
+def test_reencode_cancels_queued_screenshot_work(client, finished_encode, kind, stage):
+    job, _, _ = finished_encode
+    with session() as db:
+        row = db.get(MovieJob, job["id"])
+        row.analysis = {**row.analysis, "screenshot_capture": {"frame_number": 10, "version": "old"}}
+        task = Task(job_id=row.id, type=kind, stage=stage, lane="screenshots", status="QUEUED")
+        db.add(task)
+        db.commit()
+        task_id = task.id
+    response = client.post(f"/api/jobs/{job['id']}/reencode", json={"crf": 18})
+    assert response.status_code == 202, response.text
+    value = response.json()
+    assert "screenshot_capture" not in value["analysis"]
+    assert [t["type"] for t in value["tasks"] if t["status"] == "QUEUED"] == ["encode"]
+    task = next(t for t in value["tasks"] if t["id"] == task_id)
+    assert task["status"] == "CANCELLED" and task["cancel_requested"]
+    assert client.post(f"/api/tasks/{task_id}/retry", json={}).status_code == 409

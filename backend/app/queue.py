@@ -42,6 +42,11 @@ def pending(db, *, include_held=False):
             MovieJob.deleted_at.is_(None),
             or_(
                 (Task.lane == "pipeline") & (Task.stage == MovieJob.state),
+                (
+                    (Task.lane == "quality")
+                    & MovieJob.validation["valid"].as_boolean().is_(True)
+                    & (MovieJob.state != "ENCODING")
+                ),
                 (Task.lane == "screenshots") & MovieJob.state.in_(SCREENSHOT_SYNC_STATES),
                 *[
                     (Task.lane == "tracks") & (Task.stage == stage) & MovieJob.state.in_(states)

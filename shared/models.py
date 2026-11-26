@@ -90,6 +90,14 @@ class SourceTrackChoices(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class SourceScreenshotChoices(Base):
+    __tablename__ = "source_screenshot_choices"
+    source_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(DATA)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class SourceReleaseDetails(Base):
     __tablename__ = "source_release_details"
     source_key: Mapped[str] = mapped_column(String(64), primary_key=True)

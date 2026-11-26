@@ -2,10 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, clock, readable } from "./api";
+import { ScreenshotFramePicker } from "./ScreenshotFramePicker";
 import type { Job, Shot } from "./types";
 
 type View = "best" | "shortlist" | "new" | "final";
 type GalleryData = {
+  shared_best?: { revision: number; total: number; unavailable: number };
   candidates: number;
   shortlisted: number;
   recommended: number;
@@ -33,6 +35,7 @@ export function ScreenshotGallery({
         "generate_candidates",
         "select_screenshots",
         "sync_screenshots",
+        "capture_screenshot",
       ].includes(task.type) && task.status === "RUNNING",
   );
   const saveCount = useMutation({
@@ -137,11 +140,13 @@ export function ScreenshotGallery({
     },
   });
   const curate = useMutation({
+    onError: () =>
+      query.invalidateQueries({ queryKey: ["screenshots", job.id] }),
     onMutate: () => query.cancelQueries({ queryKey: ["screenshots", job.id] }),
     mutationFn: (candidate_ids: number[]) =>
       api<GalleryData>(
         `/jobs/${job.id}/screenshots/best`,
-        { candidate_ids },
+        { candidate_ids, shared_revision: data.data?.shared_best?.revision },
         "PATCH",
       ),
     onSuccess: (updated) => {
@@ -194,9 +199,10 @@ export function ScreenshotGallery({
       <p className="muted">
         Sampling is shared by all jobs using this source. New batches appear in
         each encode’s shortlist in source frame order after its frame checks.
-        Best and final choices stay separate for each encode.
+        Best choices are shared; final selections stay separate for each encode.
       </p>
       {controls}
+      <ScreenshotFramePicker job={job} onAdded={() => setView("new")} />
       <section className="screenshot-best-settings">
         <label>
           Screenshot selection strategy
@@ -298,7 +304,9 @@ export function ScreenshotGallery({
               reviewing ||
               !validCount ||
               job.tasks.some(
-                (t) => t.status === "QUEUED" || t.status === "RUNNING",
+                (t) =>
+                  t.lane !== "quality" &&
+                  (t.status === "QUEUED" || t.status === "RUNNING"),
               )
             }
             onClick={() => more.mutate()}
@@ -319,7 +327,9 @@ export function ScreenshotGallery({
                 reviewing ||
                 !validCount ||
                 job.tasks.some(
-                  (t) => t.status === "QUEUED" || t.status === "RUNNING",
+                  (t) =>
+                    t.lane !== "quality" &&
+                    (t.status === "QUEUED" || t.status === "RUNNING"),
                 )
               }
               onClick={() => prepare.mutate(false)}
@@ -340,6 +350,17 @@ export function ScreenshotGallery({
             Continue to release →
           </Link>
         </div>
+      )}
+      <p className="muted">
+        Best is shared across all encodes of this source. Final picks remain
+        separate for each encode.
+      </p>
+      {!!data.data?.shared_best?.unavailable && (
+        <p className="muted">
+          {data.data.shared_best.unavailable} shared Best frame(s) are not
+          available as verified B-frame pairs in this encode. They remain saved
+          for the other versions.
+        </p>
       )}
       <div
         className="screenshot-views"

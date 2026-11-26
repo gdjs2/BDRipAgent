@@ -1,3 +1,4 @@
+import os
 from fractions import Fraction
 
 import av
@@ -5,9 +6,12 @@ import av
 from worker.adapters.handbrake import Crop
 
 
-def timeline(path, check=lambda: None, *, on_progress=None):
+def timeline(path, check=lambda: None, *, on_progress=None, frame_types=None, keyframes=None):
     points = []
     with av.open(str(path)) as container:
+        stream = container.streams.video[0]
+        stream.thread_type = "AUTO"
+        stream.codec_context.thread_count = min(8, os.cpu_count() or 1)
         for index, frame in enumerate(container.decode(video=0)):
             if index % 240 == 0:
                 check()
@@ -17,6 +21,10 @@ def timeline(path, check=lambda: None, *, on_progress=None):
             if points and pts <= points[-1]:
                 raise ValueError("Video presentation timestamps are not strictly increasing")
             points.append(pts)
+            if frame_types is not None:
+                frame_types.append(int(frame.pict_type))
+            if keyframes is not None and frame.key_frame:
+                keyframes.append(index)
             if on_progress and index % 240 == 0:
                 on_progress(len(points), pts - points[0])
     if len(points) < 2:

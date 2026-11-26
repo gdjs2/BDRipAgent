@@ -18,8 +18,11 @@ export function automaticLogTask(job: Job, tab: string): Task | undefined {
   const types: Record<string, string[]> = {
     tracks: ["review_tracks", "analyze"],
     crf: ["crf_analysis"],
-    encode: ["encode", "validate", "prepare_tracks", "mux"],
+    encode: ["encode", "validate", "measure_quality", "prepare_tracks", "mux"],
     screenshots: [
+      "index_screenshot_frames",
+      "capture_screenshot",
+      "sync_screenshots",
       "generate_candidates",
       "select_screenshots",
       "render_screenshots",
@@ -48,6 +51,9 @@ export function taskPage(type: string): string {
   if (type === "crf_analysis") return "crf";
   if (
     [
+      "index_screenshot_frames",
+      "capture_screenshot",
+      "sync_screenshots",
       "generate_candidates",
       "select_screenshots",
       "render_screenshots",

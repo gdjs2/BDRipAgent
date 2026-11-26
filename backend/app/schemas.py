@@ -173,6 +173,7 @@ class SelectScreenshots(StrictModel):
 
 
 class CurateScreenshots(SelectScreenshots):
+    shared_revision: int | None = Field(default=None, ge=0, strict=True)
     candidate_ids: list[StrictInt] = Field(max_length=40)
 
 

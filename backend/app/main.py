@@ -47,6 +47,8 @@ from backend.app.schemas import (
     SelectTracks,
     UpdateQueue,
 )
+from backend.app.screenshot_preview import ScreenshotPreview
+from backend.app.screenshot_preview import router as screenshot_preview_router
 from backend.app.services import (
     advance,
     enqueue,
@@ -96,12 +98,18 @@ async def lifespan(app):
     with session() as db:
         queue.settings(db, lock=True)
         seed_existing_release_details(db)
+        from backend.app.release_defaults import seed_existing_approvals
+        from backend.app.screenshot_sharing import seed_existing_best
+
+        seed_existing_approvals(db)
+        seed_existing_best(db)
         reconcile(db)
         queue.settings(db)
         db.commit()
         for job in db.scalars(select(MovieJob).where(MovieJob.deleted_at.is_(None))):
             manifest(db, job)
     app.state.media_preview = MediaPreview()
+    app.state.screenshot_preview = ScreenshotPreview()
     monitor = CpuMonitor(
         get_settings().cpu_stat_path, get_settings().cpu_loadavg_path, get_settings().cpu_info_path
     )
@@ -636,7 +644,9 @@ def encode_status(job_id: UUID, db: DB):
     return {
         "config": detail["encode_config"],
         "validation": detail["validation"],
-        "tasks": [t for t in detail["tasks"] if t["type"] in ["encode", "validate", "mux"]],
+        "tasks": [
+            t for t in detail["tasks"] if t["type"] in ["encode", "validate", "measure_quality", "mux"]
+        ],
     }
 
 
@@ -691,7 +701,10 @@ def screenshots(job_id: UUID, db: DB):
                 else None,
             }
         )
+    from backend.app.screenshot_sharing import best_status
+
     return {
+        "shared_best": best_status(db, job),
         "candidates": len(rows),
         "shortlisted": sum(r.shortlisted for r in rows),
         "recommended": sum(bool(r.info.get("recommendation_rank")) for r in rows),
@@ -804,6 +817,7 @@ def choose_screenshots(job_id: UUID, body: SelectScreenshots, db: DB):
 
 @api.patch("/jobs/{job_id}/screenshots/best")
 def curate_screenshots(job_id: UUID, body: CurateScreenshots, db: DB):
+    queue.settings(db, lock=True)
     job = get_job(db, str(job_id), lock=True)
     if job.state not in (
         Stage.WAITING_FOR_SCREENSHOT_SELECTION,
@@ -811,20 +825,9 @@ def curate_screenshots(job_id: UUID, body: CurateScreenshots, db: DB):
         Stage.COMPLETE,
     ):
         raise ValueError("Wait for screenshot review before editing the best list")
-    rows = db.scalars(select(Screenshot).where(Screenshot.job_id == job.id)).all()
-    choices = {row.candidate_id: row for row in rows}
-    for candidate_id in body.candidate_ids:
-        row = choices.get(candidate_id)
-        if not row or not row.shortlisted:
-            raise ValueError("Add screenshots from this job's shortlist")
-        if not is_b_frame_pair(row.info):
-            raise ValueError("Both source and encoded images must be verified B-frames")
-    ranks = {candidate_id: rank for rank, candidate_id in enumerate(body.candidate_ids, 1)}
-    for row in rows:
-        row.info = {**row.info, "recommendation_rank": ranks.get(row.candidate_id)}
-    # Curation does not change rendered finals or reserve frames for a codec.
-    # Spacing and cross-codec checks run when the person confirms the final set.
-    event(db, job.id, "screenshot_best_updated", candidate_ids=body.candidate_ids)
+    from backend.app.screenshot_sharing import store_shared_best
+
+    store_shared_best(db, job, body.candidate_ids, body.shared_revision)
     db.commit()
     manifest(db, job)
     return screenshots(job_id, db)
@@ -842,7 +845,11 @@ def prepare_screenshot_review(job_id: UUID, db: DB, body: ReviewScreenshots | No
         Stage.COMPLETE,
     ):
         raise ValueError("Wait for screenshot review before refreshing the best choices")
-    if db.scalar(select(Task.id).where(Task.job_id == job.id, Task.status.in_(["QUEUED", "RUNNING"]))):
+    if db.scalar(
+        select(Task.id).where(
+            Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+        )
+    ):
         raise ValueError("Wait for the current task to finish or cancel it before refreshing screenshots")
     ids = list(
         db.scalars(
@@ -957,7 +964,11 @@ def editable_release(db, job, *, generating=False):
         return
     if job.state not in (Stage.WAITING_FOR_RELEASE_DETAILS, Stage.GENERATING_RELEASE, Stage.COMPLETE):
         raise ValueError("Choose and render your final screenshots before preparing the release")
-    if db.scalar(select(Task.id).where(Task.job_id == job.id, Task.status.in_(["QUEUED", "RUNNING"]))):
+    if db.scalar(
+        select(Task.id).where(
+            Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+        )
+    ):
         raise ValueError("Wait for the current task to finish before changing release details")
 
 
@@ -985,11 +996,15 @@ def generate_release(job_id: UUID, body: SaveReleaseDetails, db: DB):
         raise ValueError(
             "Set TU_TTG_TOKEN in .env and restart the API and worker to enable screenshot uploads"
         )
-    store_release_details(db, job, body)
+    from backend.app.release_defaults import approve_release_details, start_approved_releases
+
+    record = store_release_details(db, job, body)
+    approve_release_details(db, job, record)
     job.analysis = {k: v for k, v in job.analysis.items() if k != "release_result"}
     job.state, job.completed_at = Stage.GENERATING_RELEASE.value, None
     event(db, job.id, "state_changed", state=job.state)
     enqueue(db, job)
+    start_approved_releases(db)
     db.commit()
     manifest(db, job)
     return job_detail(db, job)
@@ -1163,6 +1178,17 @@ async def agent_events(task_id: UUID, request: Request, db: DB):
     )
 
 
+@api.post("/jobs/{job_id}/quality", status_code=202)
+def measure_quality(job_id: UUID, db: DB):
+    from backend.app.video_quality import request
+
+    queue.settings(db, lock=True)
+    job = get_job(db, str(job_id), lock=True)
+    task = request(db, job)
+    db.commit()
+    return serialize(task)
+
+
 @api.get("/jobs/{job_id}/encoder-info")
 def encoder_info(job_id: UUID, db: DB):
     from backend.app.encode_summary import summary
@@ -1257,6 +1283,7 @@ async def events(job_id: UUID, request: Request, db: DB):
 
 
 api.include_router(media_preview_router)
+api.include_router(screenshot_preview_router)
 api.include_router(agent_activity_router)
 api.include_router(agent_prompts_router)
 api.include_router(subtitle_guidance_router)

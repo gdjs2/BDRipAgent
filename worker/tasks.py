@@ -154,6 +154,10 @@ def execute(task_id):
                 raise Interrupted("Task lost its lease before completion")
             if result:
                 result(db, job)
+            if task.type in {"select_screenshots", "sync_screenshots", "capture_screenshot"}:
+                from backend.app.screenshot_sharing import apply_shared_best
+
+                apply_shared_best(db, job)
             task.status, task.progress, task.exit_code = "SUCCEEDED", 100, 0
             task.finished_at = now()
             task.can_pause, task.pause_requested, task.paused_at = False, False, None
@@ -163,6 +167,10 @@ def execute(task_id):
                 from backend.app.subtitle_discovery import ensure_discovery
 
                 ensure_discovery(db, job)
+            if task.type == "validate" and job.validation.get("valid"):
+                from backend.app.video_quality import request as request_quality
+
+                request_quality(db, job)
             if task.lane == "pipeline":
                 advance(db, job)
             elif apply_shared_choices(db, job) and job.state == "WAITING_FOR_TRACK_SELECTION":

@@ -18,7 +18,9 @@ def remux_status(db, job, *, ignore_task_id=None):
     result = {"available": False, "backup_days": settings.output_backup_days}
     if job.state not in REMUX_STATES:
         return {**result, "reason": "Finish the current stage before revising the mux."}
-    active_tasks = select(Task.id).where(Task.job_id == job.id, Task.status.in_(["QUEUED", "RUNNING"]))
+    active_tasks = select(Task.id).where(
+        Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+    )
     if ignore_task_id is not None:
         active_tasks = active_tasks.where(Task.id != ignore_task_id)
     if db.scalar(active_tasks):
@@ -112,7 +114,9 @@ def sync_shared_choices(db, job, record=None):
     ):
         return False
     tasks = db.scalars(
-        select(Task).where(Task.job_id == job.id, Task.status.in_(["QUEUED", "RUNNING"]))
+        select(Task).where(
+            Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+        )
     ).all()
     # A running prepare/mux/release must retain its snapshot until it commits.
     if any(t.status == "RUNNING" or t.lane != "pipeline" for t in tasks):

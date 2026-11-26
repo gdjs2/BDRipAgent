@@ -59,7 +59,11 @@ def request(db, job_id, target):
     }
     for task in db.scalars(
         select(Task)
-        .where(Task.job_id == job.id, Task.lane == "pipeline", Task.status == "QUEUED")
+        .where(
+            Task.job_id == job.id,
+            Task.lane.in_(["pipeline", "quality", "screenshots"]),
+            Task.status == "QUEUED",
+        )
         .with_for_update()
     ):
         task.status, task.cancel_requested, task.finished_at = "CANCELLED", True, now()
@@ -71,8 +75,10 @@ def request(db, job_id, target):
         "selected_at": now().isoformat(),
     }
     stale = {
+        "video_quality",
         "encoded_path",
         "encoded_video",
+        "frame_preview_index",
         "encoder_average_qp",
         "candidate_index",
         "review_shortlisted_ids",
@@ -82,6 +88,7 @@ def request(db, job_id, target):
         "screenshot_shared_seen",
         "screenshot_more",
         "screenshot_append",
+        "screenshot_capture",
         "release_result",
         "encoding_skipped",
     }

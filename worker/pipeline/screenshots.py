@@ -776,7 +776,9 @@ def verify_b_frame_candidates(
                     anchor_histogram = histogram
                 elif np.abs(histogram - anchor_histogram).sum() / 2 > config["scene_histogram_threshold"]:
                     break
-                if int(source_frame.pict_type) != 3 or not acceptable(quality, config):
+                if int(source_frame.pict_type) != 3 or (
+                    candidate.get("origin") != "manual" and not acceptable(quality, config)
+                ):
                     continue
                 source_pts = float(source_frame.pts * source_frame.time_base)
                 encoded_pts = (
@@ -978,6 +980,67 @@ def sync_shared_pool(ctx):
                 "candidate_ids": [c["candidate_id"] for c in added],
                 "warning": None,
             },
+        }
+
+    return save
+
+
+def capture_frame(ctx):
+    """Recheck a human-picked exact frame, extend the shared source pool, then import it."""
+    from shared.screenshot_frames import frame_source, pair_frames
+    from worker.adapters.screenshot_pool import pool_root, read_pool, source_candidate
+    from worker.adapters.source_tracks import source_lock
+
+    request = ctx.job.analysis["screenshot_capture"]
+    source = frame_source(ctx.settings, ctx.job)
+    if source.version != request["version"]:
+        raise ValueError("The video changed before capture; reopen the frame picker")
+    number = request["frame_number"]
+    ctx.progress(None, phase="Verifying selected source and encoded frame")
+    pairs = pair_frames(source, number, number)
+    if number not in pairs or any(int(frame.pict_type) != 3 for frame in pairs[number]):
+        raise ValueError("Selected frame must be B in both the original and encoded video")
+    image = cropped_image(pairs[number][0], Crop(**source.crop), ctx.job.analysis["video"])
+    metrics, _ = technical_metrics(image)
+    root = pool_root(ctx.settings, ctx.job)
+    with source_lock(ctx, root, phase="Adding selected frame to the shared screenshot pool"):
+        pool = read_pool(ctx.settings, ctx.job)
+        candidate = next((c for c in pool["candidates"] if c["source_frame_number"] == number), None)
+        if candidate is None:
+            candidate_id = max((c["candidate_id"] for c in pool["candidates"]), default=0) + 1
+            path = root / f"frame-{candidate_id}.png"
+            image.save(path)
+            candidate = source_candidate(
+                {
+                    "candidate_id": candidate_id,
+                    "source_frame_number": number,
+                    "source_total_frames": len(source.points),
+                    "source_pts_seconds": float(source.points[number]),
+                    "timeline_seconds": source.time_at(number),
+                    "scene_id": f"manual-{number}",
+                    "metrics": metrics,
+                    "quality": metrics["blur_score"] + metrics["contrast"] * 2,
+                    "path": path.name,
+                    "picture_type": "B",
+                    "picture_type_display": PICTURE_DISPLAY["B"],
+                    "origin": "manual",
+                }
+            )
+            pool["candidates"].append(candidate)
+            pool["revision"] += 1
+            pool["batches"][f"manual-{number}"] = [candidate_id]
+            write_json(root / "pool.json", pool)
+        elif candidate.get("origin") != "manual":
+            candidate["origin"] = "manual"
+            pool["revision"] += 1
+            write_json(root / "pool.json", pool)
+    save_import = sync_shared_pool(ctx)
+
+    def save(db, job):
+        save_import(db, job)
+        job.analysis = {
+            **job.analysis,
+            "screenshot_capture": {**request, "completed": True},
         }
 
     return save

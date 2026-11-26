@@ -1,3 +1,4 @@
+import { VideoQuality } from "./VideoQuality";
 import { AgentLive } from "./AgentLive";
 import { AgentPrompts } from "./AgentPrompts";
 import { EncoderSummary } from "./EncoderSummary";
@@ -1480,6 +1481,7 @@ function EncodeStatus({ job }: { job: Job }) {
         </Empty>
       )}
       <EncoderSummary job={job} />
+      <VideoQuality job={job} />
       <EncodingConfiguration job={job} />
       {job.validation.valid !== undefined && (
         <section>
@@ -1567,6 +1569,9 @@ function Gallery({ job }: { job: Job }) {
   const task = [...job.tasks]
     .filter((task) =>
       [
+        "index_screenshot_frames",
+        "capture_screenshot",
+        "sync_screenshots",
         "generate_candidates",
         "select_screenshots",
         "render_screenshots",

@@ -74,19 +74,49 @@ def conflicts(candidate, reserved):
     return reservation_for(candidate, reserved) is not None
 
 
+def _frame_label(candidate):
+    milliseconds = round(candidate["timeline_seconds"] * 1000)
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    seconds, fraction = divmod(remainder, 1000)
+    timestamp = f"{hours:02d}:{minutes:02d}:{seconds:02d}.{fraction:03d}"
+    label = f"frame {candidate.get('source_frame_number', 'unknown')}"
+    candidate_id = candidate.get("candidate_id")
+    details = f"candidate #{candidate_id}, {timestamp}" if candidate_id is not None else timestamp
+    return f"{label} ({details})"
+
+
+def _spacing_detail(first, second, minimum):
+    gap = abs(first["timeline_seconds"] - second["timeline_seconds"])
+    return f"{gap:.3f} seconds apart; minimum {minimum:g} seconds."
+
+
 def check_other_variants(db, job, candidates):
     lock_source(db, job)
     reserved = other_variant_frames(db, job)
-    if any(conflicts(c, reserved) for c in candidates):
-        raise ValueError(
-            "Screenshots overlap or are too close to the other codec's selection; select different frames"
-        )
+    for candidate in candidates:
+        if match := reservation_for(candidate, reserved):
+            if candidate["source_frame_number"] == match["source_frame_number"]:
+                raise ValueError(
+                    f"Selected {_frame_label(candidate)} is the same source frame as {match['codec']} "
+                    f"selected {_frame_label(match)} in the other codec's selection."
+                )
+            raise ValueError(
+                f"Selected {_frame_label(candidate)} is too close to {match['codec']} selected "
+                f"{_frame_label(match)} in the other codec's selection: "
+                + _spacing_detail(candidate, match, match["spacing"])
+            )
 
 
 def check_manual_spacing(candidates, policy, duration):
-    points = sorted(c["timeline_seconds"] for c in candidates)
-    if any(b - a < policy["min_spacing_seconds"] for a, b in zip(points, points[1:])):
-        raise ValueError("Replacement is too close to another selected frame")
+    ordered = sorted(candidates, key=lambda candidate: candidate["timeline_seconds"])
+    for first, second in zip(ordered, ordered[1:]):
+        if second["timeline_seconds"] - first["timeline_seconds"] < policy["min_spacing_seconds"]:
+            raise ValueError(
+                f"Selected {_frame_label(first)} is too close to selected {_frame_label(second)}: "
+                + _spacing_detail(first, second, policy["min_spacing_seconds"])
+            )
+    points = [candidate["timeline_seconds"] for candidate in ordered]
     from collections import Counter
 
     if max(Counter(c["scene_id"] for c in candidates).values(), default=0) > policy["max_per_scene"]:

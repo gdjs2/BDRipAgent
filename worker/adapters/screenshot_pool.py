@@ -10,6 +10,7 @@ from worker.adapters.source_tracks import link_file, source_lock
 def source_candidate(candidate):
     """Only source evidence belongs in the cache, never another encode's choices or images."""
     keys = {
+        "origin",
         "candidate_id",
         "source_frame_number",
         "source_total_frames",
@@ -103,7 +104,12 @@ def shared_sample(ctx, scan, *, existing=(), sampling_round=0, reserved=(), targ
                 db.scalar(select(func.max(Screenshot.candidate_id)).where(Screenshot.job_id == ctx.job.id))
                 or 0
             )
-    missing = [c for c in pool["candidates"] if c["candidate_id"] not in seen]
+    missing = [
+        c
+        for c in pool["candidates"]
+        if c["candidate_id"] not in seen
+        or (c.get("origin") == "manual" and c["source_frame_number"] not in known_frames)
+    ]
     for i, c in enumerate(missing):
         ctx.check()
         seen.add(c["candidate_id"])

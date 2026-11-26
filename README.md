@@ -712,6 +712,21 @@ you can switch strategy and retry with local filtering. Selected final images st
 on disk until replacements are generated. Cross-codec spacing and B-frame checks
 apply to both strategies.
 
+The Screenshots page also includes **Open frame picker** for choosing your own
+moments from a silent video preview. Scrub the timeline or jump to a zero-based
+source frame number. The picker shows the original and encoded picture types;
+pausing displays the exact encoded frame. Validation pre-indexes timestamps,
+picture types and keyframes during its existing decode; same-source jobs reuse
+the source inspection. **Previous B/B frame** and **Next B/B frame** look up the
+nearest matching pair in that index. Nearby preview images are cached, and only
+the encoded video needs decoding for display. Older completed jobs build the index
+once in the background when the picker opens, with progress shown in the page;
+until it is ready, navigation uses the previous ten-second decode search.
+**Add frame to pool** queues a verified capture in the other-jobs
+queue and adds it to **New batch**. The source frame is shared across same-source
+jobs, with each encode verifying its own B-frame eligibility. Add it to Best
+manually when you want to use it. Final-selection spacing rules still apply.
+
 
 After a full encode finishes, **Encode Status → Re-encode video** lets you choose
 a new CRF or average bitrate and **Queue re-encode**. The saved codec/profile,
@@ -816,3 +831,36 @@ default, including when continuing a review created under older default prompts.
 Choose **Re-review all cues with this guidance** to apply new instructions to completed
 work too. Saved custom global prompts remain unchanged; restore the default in
 **Agent prompts** to adopt the updated instructions for customized tasks.
+
+### Encode quality and shared approvals
+
+After a full encode passes frame validation, the general worker automatically measures
+**VMAF and XPSNR** against the original source. Quality work uses the other-task queue;
+it does not occupy an encoding slot or block remuxing, screenshots, or release creation.
+Encode Status shows measured-frame progress, VMAF mean / 5th percentile / minimum,
+and XPSNR's minimum channel average plus Y/U/V values in dB. Older completed encodes
+have a **Measure quality** button; failed or cancelled measurements can be retried.
+Re-encoding invalidates the old scores and measures the replacement after validation.
+
+Every frame is compared in one shared decoding pass, with the authoritative crop
+applied to the source, matching frame order, and equal pixel depth. There is no resizing
+or frame subsampling. A partial comparison is rejected. Standard VMAF models target SDR;
+HDR results are explicitly marked informational and are not tone mapped. Reports and
+per-frame metric logs are retained as artifacts. `QUALITY_THREADS` defaults to 8.
+The worker builds checksum-pinned FFmpeg 8.0.1 and Netflix libvmaf 3.0.0 in a separate
+metrics binary, leaving the other media tools unchanged. See the official
+[FFmpeg VMAF](https://ffmpeg.org/ffmpeg-filters.html#libvmaf) and
+[XPSNR](https://ffmpeg.org/ffmpeg-filters.html#xpsnr) documentation.
+
+The human-curated **Best** screenshot list is shared by source file identity, including
+later jobs and refreshed galleries. Matching uses source frame numbers, not per-job
+candidate IDs. A frame that is not a verified B-frame pair in another encode stays saved
+but is marked unavailable there. Final screenshot selections remain per encode, with
+existing spacing and cross-codec reservation checks. Concurrent stale Best edits are
+rejected instead of overwriting newer choices.
+
+**Generate files** approves that revision of release information for all encodes of the
+source. Ready siblings start automatically; others start after their own final screenshot
+pairs are rendered. Saving changed details creates an unapproved draft again. Running
+release tasks retain their original snapshot, and failed releases require an explicit
+retry. The existing one-at-a-time release-generation limit still applies.

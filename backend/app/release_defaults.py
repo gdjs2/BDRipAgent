@@ -70,6 +70,8 @@ def analysis_with_release_defaults(db, job):
     analysis.update(
         release_details=deepcopy(data["details"]),
         shared_release_details={
+            "approved": data.get("approved_revision") == revision,
+            "approved_at": data.get("approved_at"),
             "revision": revision,
             "updated_at": updated_at.isoformat(),
             "source_job_id": data["source_job_id"],
@@ -97,7 +99,12 @@ def store_release_details(db, job, body):
         record = SourceReleaseDetails(source_key=source_key(job), revision=0, data={})
         db.add(record)
     if record.data.get("details") != details:
-        record.data = {"details": deepcopy(details), "source_job_id": job.id, "title": job.title}
+        record.data = {
+            "details": deepcopy(details),
+            "source_job_id": job.id,
+            "title": job.title,
+            "approval_initialized": True,
+        }
         record.revision, record.updated_at = revision + 1, saved_at
     analysis = dict(job.analysis)
     if analysis.get("release_details") != details:
@@ -110,3 +117,102 @@ def store_release_details(db, job, body):
     }
     db.flush()
     return record
+
+
+def approve_release_details(db, job, record):
+    record.data = {
+        **record.data,
+        "approval_initialized": True,
+        "approved_revision": record.revision,
+        "approved_at": now().isoformat(),
+        "approved_by_job_id": job.id,
+    }
+    db.flush()
+
+
+def start_approved_release(db, job):
+    """Advance a ready sibling once, using the exact source revision the user approved."""
+    from backend.app.services import enqueue, event
+    from shared.config import get_settings
+    from shared.models import Task
+    from shared.release import selected_pairs
+    from shared.state import Stage
+
+    if job.state != Stage.WAITING_FOR_RELEASE_DETAILS or job.deleted_at:
+        return False
+    record = db.get(SourceReleaseDetails, source_key(job))
+    if not record or record.data.get("approved_revision") != record.revision:
+        return False
+    # Quality scoring only reads the encode and can run alongside release generation.
+    if db.scalar(
+        select(Task.id).where(
+            Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+        )
+    ):
+        return False
+    settings = get_settings()
+    if (
+        record.data["details"].get("upload_screenshots")
+        and not settings.tu_ttg_token.get_secret_value().strip()
+    ):
+        return False
+    try:
+        selected_pairs(db, job, settings)
+    except (ValueError, OSError):
+        return False  # A selection/render is still needed; do not bypass the screenshot gate.
+    job.analysis = {
+        **{k: v for k, v in job.analysis.items() if k != "release_result"},
+        "release_details": deepcopy(record.data["details"]),
+        "release_details_revision": record.revision,
+        "release_details_saved_at": record.updated_at.isoformat(),
+        "release_approved_revision": record.revision,
+    }
+    job.state, job.completed_at = Stage.GENERATING_RELEASE.value, None
+    event(
+        db,
+        job.id,
+        "release_approval_shared",
+        revision=record.revision,
+        source_job_id=record.data["approved_by_job_id"],
+    )
+    event(db, job.id, "state_changed", state=job.state)
+    enqueue(db, job)
+    return True
+
+
+def start_approved_releases(db):
+    from shared.state import Stage
+
+    for job in db.scalars(
+        select(MovieJob)
+        .where(MovieJob.deleted_at.is_(None), MovieJob.state == Stage.WAITING_FOR_RELEASE_DETAILS)
+        .order_by(MovieJob.id)
+        .with_for_update(key_share=True, skip_locked=True)
+    ):
+        start_approved_release(db, job)
+
+
+def seed_existing_approvals(db):
+    """Recognize an already generated release once; never approve a later edited draft."""
+    from backend.app.track_choices import source_peers
+    from shared.models import Task
+
+    for record in db.scalars(select(SourceReleaseDetails)):
+        if record.data.get("approval_initialized"):
+            continue
+        record.data = {**record.data, "approval_initialized": True}
+        donor = db.get(MovieJob, record.data["source_job_id"])
+        if not donor:
+            continue
+        for peer in db.scalars(select(MovieJob).where(*source_peers(donor))):
+            result = peer.analysis.get("release_result", {})
+            task = db.get(Task, result["task_id"]) if result.get("task_id") else None
+            if (
+                task
+                and task.job_id == peer.id
+                and task.type == "generate_release"
+                and task.status == "SUCCEEDED"
+                and peer.analysis.get("release_details") == record.data["details"]
+            ):
+                approve_release_details(db, peer, record)
+                break

@@ -45,6 +45,38 @@ RUN case "$TARGETARCH" in \
     && mkdir /opt/subtitleedit && tar -xzf /tmp/seconv.tar.gz -C /opt/subtitleedit \
     && rm /tmp/seconv.tar.gz
 
+# Dedicated metrics binary: keep the existing media-tool FFmpeg unchanged.
+FROM debian:bookworm-slim AS quality-tools
+ARG FFMPEG_QUALITY_VERSION=8.0.1
+ARG FFMPEG_QUALITY_SHA256=05ee0b03119b45c0bdb4df654b96802e909e0a752f72e4fe3794f487229e5a41
+ARG VMAF_VERSION=3.0.0
+ARG VMAF_SHA256=7178c4833639e6b989ecae73131d02f70735fdb3fc2c7d84bc36c9c3461d93b1
+ARG QUALITY_BUILD_JOBS=4
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential ca-certificates curl meson nasm ninja-build pkg-config xxd xz-utils zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+RUN curl -fL --retry 3 "https://codeload.github.com/Netflix/vmaf/tar.gz/refs/tags/v${VMAF_VERSION}" -o vmaf.tar.gz \
+    && echo "${VMAF_SHA256}  vmaf.tar.gz" | sha256sum -c --strict \
+    && mkdir vmaf && tar -xzf vmaf.tar.gz -C vmaf --strip-components=1 \
+    && meson setup vmaf/libvmaf/build vmaf/libvmaf --prefix=/opt/quality --libdir=lib \
+       --buildtype=release --default-library=static -Denable_tests=false -Denable_docs=false \
+    && ninja -C vmaf/libvmaf/build -j "${QUALITY_BUILD_JOBS}" install
+RUN curl -fL --retry 3 "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_QUALITY_VERSION}.tar.xz" -o ffmpeg.tar.xz \
+    && echo "${FFMPEG_QUALITY_SHA256}  ffmpeg.tar.xz" | sha256sum -c --strict \
+    && mkdir ffmpeg && tar -xJf ffmpeg.tar.xz -C ffmpeg --strip-components=1
+WORKDIR /build/ffmpeg
+RUN PKG_CONFIG_PATH=/opt/quality/lib/pkgconfig ./configure --prefix=/opt/quality \
+    --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-ffprobe \
+    --enable-libvmaf --enable-zlib --pkg-config-flags=--static --extra-libs=-lstdc++ \
+    && make -j "${QUALITY_BUILD_JOBS}" && make install \
+    && /opt/quality/bin/ffmpeg -hide_banner -filters | grep -E 'libvmaf|xpsnr' \
+    && /opt/quality/bin/ffmpeg -v error -f lavfi -i testsrc2=s=64x64:r=24 -frames:v 2 \
+       -filter_complex '[0:v]split[r][d];[d][r]libvmaf' -f null - \
+    && mkdir -p /opt/quality/licenses \
+    && cp /build/vmaf/LICENSE /opt/quality/licenses/VMAF \
+    && cp COPYING.LGPLv2.1 /opt/quality/licenses/FFmpeg
+
 FROM python:3.13-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends \
     mkvtoolnix ffmpeg mediainfo fonts-liberation fonts-liberation2 fonts-dejavu-core \
@@ -53,6 +85,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     liblzma5 libmp3lame0 libnuma1 libogg0 libopus0 libsamplerate0 libspeex1 \
     libtheora0 libturbojpeg0 libvorbis0a libvorbisenc2 libvpx7 libx264-164 libxml2 zlib1g \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=quality-tools /opt/quality /opt/quality
+ENV QUALITY_FFMPEG_BIN=/opt/quality/bin/ffmpeg
 COPY --from=subtitleedit /opt/subtitleedit /opt/subtitleedit
 COPY --from=handbrake-build /opt/handbrake /opt/handbrake
 COPY worker/handbrake_cli.py /usr/local/bin/HandBrakeCLI

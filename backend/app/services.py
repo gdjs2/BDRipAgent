@@ -63,8 +63,10 @@ def get_job(db, job_id, *, lock=False):
 def enqueue(db, job, *, retry_of=None, stage=None):
     stage = stage or (retry_of.stage if retry_of else job.state)
     lane = (
-        "screenshots"
-        if stage == Stage.SYNCING_SCREENSHOTS
+        "quality"
+        if stage == Stage.MEASURING_QUALITY
+        else "screenshots"
+        if stage in (Stage.SYNCING_SCREENSHOTS, Stage.ADDING_SCREENSHOT, Stage.INDEXING_SCREENSHOT_FRAMES)
         else "tracks"
         if stage in TRACK_TASK_STATES
         else "pipeline"
@@ -114,6 +116,10 @@ def advance(db, job):
             Stage.REMUXING.value if "prepared_tracks" in job.analysis else Stage.PREPARING_TRACKS.value
         )
     event(db, job.id, "state_changed", state=job.state)
+    from backend.app.release_defaults import start_approved_release
+
+    if start_approved_release(db, job):
+        return
     if job.state in HUMAN_GATES:
         event(db, job.id, "user_action_required", state=job.state)
     elif job.state == Stage.COMPLETE:
@@ -172,6 +178,10 @@ def ensure_track_analysis(db, job):
 
 
 def task_is_current(job, task):
+    if task.lane == "quality":
+        from backend.app.video_quality import eligible
+
+        return eligible(job)
     if task.lane == "screenshots":
         from shared.state import SCREENSHOT_SYNC_STATES
 
@@ -263,6 +273,9 @@ def reconcile(db):
         .with_for_update(key_share=True, skip_locked=True)
     ):
         sync_shared_choices(db, job)
+    from backend.app.release_defaults import start_approved_releases
+
+    start_approved_releases(db)
     db.commit()
 
 
@@ -329,6 +342,9 @@ def job_detail(db, job):
     from backend.app.reencode import status as reencode_status
 
     value["reencode"] = reencode_status(db, job)
+    from backend.app.video_quality import status as quality_status
+
+    value["quality"] = quality_status(db, job)
     value["track_analysis_complete"] = track_analysis_complete(job.analysis)
     value["tracks_editable"] = job.state in TRACK_EDIT_STAGES
     from backend.app.remux import remux_status

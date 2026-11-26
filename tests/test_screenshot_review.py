@@ -121,10 +121,18 @@ def test_confirmation_retains_spacing_checks(client, review_job):
         row = db.scalar(
             select(Screenshot).where(Screenshot.job_id == review_job, Screenshot.candidate_id == 2)
         )
-        row.info = {**row.info, "timeline_seconds": 101}
+        row.info = {**row.info, "source_frame_number": 2424, "timeline_seconds": 101}
         db.commit()
     response = client.post(f"/api/jobs/{review_job}/screenshots/selection", json={"candidate_ids": [1, 2]})
     assert response.status_code == 409 and "too close" in response.text
+    message = response.json()["detail"]
+    assert "frame 2400 (candidate #1, 00:01:40.000)" in message
+    assert "frame 2424 (candidate #2, 00:01:41.000)" in message
+    assert "1.000 seconds apart; minimum 30 seconds" in message
+    with session() as db:
+        assert not db.scalar(
+            select(Screenshot).where(Screenshot.job_id == review_job, Screenshot.selected.is_(True))
+        )
 
 
 def test_best_list_can_remove_add_and_clear_without_changing_finals(client, review_job):
@@ -202,6 +210,9 @@ def test_confirmation_retains_cross_codec_reservations(client, review_job):
         db.commit()
     response = client.post(f"/api/jobs/{review_job}/screenshots/selection", json={"candidate_ids": [1]})
     assert response.status_code == 409 and "other codec" in response.text
+    assert "x264 selected frame 2400" in response.json()["detail"]
+    assert response.json()["detail"].count("candidate #1, 00:01:40.000") == 2
+    assert "same source frame" in response.json()["detail"]
 
 
 def test_single_confirmed_pair_can_still_be_replaced(client, review_job):
@@ -218,6 +229,36 @@ def test_single_confirmed_pair_can_still_be_replaced(client, review_job):
     job = client.get(f"/api/jobs/{review_job}").json()
     assert job["analysis"]["screenshot_selection"]["candidate_ids"] == [2]
     assert job["analysis"]["screenshot_selection"]["count"] == 1
+
+
+def test_replacement_warning_identifies_the_conflicting_pair_and_preserves_selection(client, review_job):
+    response = client.post(f"/api/jobs/{review_job}/screenshots/selection", json={"candidate_ids": [1, 3]})
+    assert response.status_code == 200, response.text
+    gate(review_job, "COMPLETE")
+    with session() as db:
+        old = db.scalar(
+            select(Screenshot).where(Screenshot.job_id == review_job, Screenshot.candidate_id == 3)
+        )
+        replacement = db.scalar(
+            select(Screenshot).where(Screenshot.job_id == review_job, Screenshot.candidate_id == 2)
+        )
+        replacement.info = {**replacement.info, "source_frame_number": 2700, "timeline_seconds": 112.5}
+        old_id = old.id
+        db.commit()
+    response = client.post(f"/api/jobs/{review_job}/screenshots/{old_id}/replace", json={"candidate_id": 2})
+    assert response.status_code == 409, response.text
+    message = response.json()["detail"]
+    assert "frame 2400 (candidate #1, 00:01:40.000)" in message
+    assert "frame 2700 (candidate #2, 00:01:52.500)" in message
+    assert "12.500 seconds apart; minimum 30 seconds" in message
+    assert "frame 7200" not in message
+    with session() as db:
+        selected = db.scalars(
+            select(Screenshot.candidate_id).where(
+                Screenshot.job_id == review_job, Screenshot.selected.is_(True)
+            )
+        ).all()
+        assert sorted(selected) == [1, 3]
 
 
 def test_shortlist_review_of_completed_job_preserves_existing_exports(client, review_job):

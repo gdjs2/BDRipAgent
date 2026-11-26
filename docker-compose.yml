@@ -9,6 +9,7 @@ x-app-env: &app-env
   API_TOKEN: ${API_TOKEN:?Set API_TOKEN in .env}
   AGENT_TOKEN: ${AGENT_TOKEN:?Set AGENT_TOKEN in .env}
   WORKER_CAPACITY: ${WORKER_CAPACITY:-8}
+  QUALITY_THREADS: ${QUALITY_THREADS:-8}
   OUTPUT_BACKUP_DAYS: ${OUTPUT_BACKUP_DAYS:-3}
 
 x-app-build-args: &app-build-args

@@ -53,8 +53,8 @@ export function Release({
   const task = [...job.tasks]
     .filter((t) => t.type === "generate_release")
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-  const active = job.tasks.some((t) =>
-    ["QUEUED", "RUNNING"].includes(t.status),
+  const active = job.tasks.some(
+    (t) => t.lane !== "quality" && ["QUEUED", "RUNNING"].includes(t.status),
   );
   const available = !job.tasks.some(
     (t) =>
@@ -166,6 +166,11 @@ export function Release({
             .
           </>
         )}
+      </p>
+      <p className={shared?.approved ? "muted" : ""}>
+        {shared?.approved
+          ? "Release information approved for all encodes of this source. Each release starts automatically when its final screenshots are ready."
+          : "Generating a release also approves this information for every encode of this source. Saving details alone keeps it as a draft."}
       </p>
       {staleShared && (
         <div className="callout needs-input" role="alert">

@@ -2,6 +2,9 @@ from enum import StrEnum
 
 
 class Stage(StrEnum):
+    INDEXING_SCREENSHOT_FRAMES = "INDEXING_SCREENSHOT_FRAMES"
+    ADDING_SCREENSHOT = "ADDING_SCREENSHOT"
+    MEASURING_QUALITY = "MEASURING_QUALITY"
     SYNCING_SCREENSHOTS = "SYNCING_SCREENSHOTS"
     NEW = "NEW"
     ANALYZING_SOURCE = "ANALYZING_SOURCE"
@@ -29,6 +32,9 @@ STAGES = [
     for stage in Stage
     if stage
     not in (
+        Stage.INDEXING_SCREENSHOT_FRAMES,
+        Stage.ADDING_SCREENSHOT,
+        Stage.MEASURING_QUALITY,
         Stage.SYNCING_SCREENSHOTS,
         Stage.ANALYZING_TRACKS,
         Stage.FINDING_SUBTITLES,
@@ -57,6 +63,9 @@ SCREENSHOT_SYNC_STATES = {
 }
 
 TASK_TYPES = {
+    Stage.INDEXING_SCREENSHOT_FRAMES: "index_screenshot_frames",
+    Stage.ADDING_SCREENSHOT: "capture_screenshot",
+    Stage.MEASURING_QUALITY: "measure_quality",
     Stage.SYNCING_SCREENSHOTS: "sync_screenshots",
     Stage.ANALYZING_SOURCE: "analyze",
     Stage.ANALYZING_TRACKS: "review_tracks",

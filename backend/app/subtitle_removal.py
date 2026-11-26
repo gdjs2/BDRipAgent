@@ -17,7 +17,9 @@ def removal_status(db, job):
         .join(MovieJob, MovieJob.id == Task.job_id)
         .where(
             *source_peers(job),
-            Task.type.in_(["discover_subtitles", "review_uploaded_subtitle", "review_tracks", "prepare_tracks", "mux"]),
+            Task.type.in_(
+                ["discover_subtitles", "review_uploaded_subtitle", "review_tracks", "prepare_tracks", "mux"]
+            ),
             Task.status.in_(["QUEUED", "RUNNING"]),
         )
     )

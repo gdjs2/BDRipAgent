@@ -22,10 +22,12 @@ from worker.adapters.source_tracks import extract_tracks, link_file
 from worker.adapters.subtitles import classify as classify_subtitle
 from worker.adapters.subtitles import prepare as prepare_subtitle
 from worker.adapters.track_review import review_tracks
+from worker.adapters.video_quality import measure as measure_quality
 from worker.pipeline.subtitle_discovery import discover_subtitles
 from worker.pipeline.subtitle_imports import review_uploaded_subtitle
 from worker.pipeline.track_analysis import analyze_tracks
-from worker.pipeline.validation import EncodeValidator, timeline
+from worker.pipeline.validation import EncodeValidator
+from worker.pipeline.validation import timeline as timeline
 from worker.progress import plan as progress_plan
 
 
@@ -269,32 +271,15 @@ def validate(ctx):
         steps["metadata"].done("Encoded metadata ready")
         ctx.log("Decoding source and encoded video to validate frame counts and timestamp correspondence")
 
-        def decode(path, step, video, label):
-            duration = video.get("duration", 0)
-            step.progress(0 if duration else None, phase=label)
+        from worker.adapters.frame_preview import inspect_video, save_preview_index, source_inspection
 
-            def report(frames, seconds):
-                fraction = seconds / duration if duration else None
-                step.progress(
-                    100 * fraction if fraction is not None else None,
-                    phase=label,
-                    decoded_frames=frames,
-                    decoded_seconds=round(seconds, 2),
-                    duration_seconds=duration,
-                    indeterminate=fraction is None or fraction >= 1,
-                )
-
-            points = timeline(path, ctx.check, on_progress=report)
-            step.done(label + " complete", decoded_frames=len(points))
-            return points
-
-        source_pts = decode(
-            ctx.source(), steps["source"], ctx.job.analysis["video"], "Validating source frames"
-        )
+        original = source_inspection(ctx, steps["source"])
+        source_pts = original[0]
         index_path = ctx.output("encode", "source-frame-pts.npy")
         np.save(index_path, source_pts)
         frame_index["source_frame_index"] = ctx.artifact(index_path, "SOURCE_FRAME_INDEX")
-        encoded_pts = decode(encoded, steps["encoded"], metadata, "Validating encoded frames")
+        output = inspect_video(ctx, encoded, steps["encoded"], metadata, "Validating encoded frames")
+        encoded_pts = output[0]
         steps["checks"].progress(None, phase="Checking frame correspondence and encode settings")
         result = EncodeValidator().validate(
             ctx.job.analysis["video"],
@@ -305,6 +290,10 @@ def validate(ctx):
             encoded_pts,
             encoded.stat().st_size,
         )
+        if result["valid"]:
+            frame_index["frame_preview_index"] = save_preview_index(
+                ctx, ctx.source(), encoded, original, output
+            )
     result["metrics"]["average_qp"] = ctx.job.analysis.get("encoder_average_qp", {})
     path = ctx.output("encode", "validation.json")
     write_json(path, result)
@@ -532,7 +521,22 @@ def sync_screenshots(ctx):
     return sync_shared_pool(ctx)
 
 
+def capture_screenshot(ctx):
+    from worker.pipeline.screenshots import capture_frame
+
+    return capture_frame(ctx)
+
+
+def index_screenshot_frames(ctx):
+    from worker.adapters.frame_preview import prepare_frame_index
+
+    return prepare_frame_index(ctx)
+
+
 HANDLERS = {
+    "index_screenshot_frames": index_screenshot_frames,
+    "measure_quality": measure_quality,
+    "capture_screenshot": capture_screenshot,
     "sync_screenshots": sync_screenshots,
     "discover_subtitles": discover_subtitles,
     "review_uploaded_subtitle": review_uploaded_subtitle,

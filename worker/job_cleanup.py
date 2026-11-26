@@ -13,7 +13,7 @@ from backend.app import queue
 from backend.app.track_choices import source_key, source_peers
 from shared.config import get_settings
 from shared.db import session
-from shared.models import Artifact, Event, MovieJob, SourceTrackChoices, Task, now
+from shared.models import Artifact, Event, MovieJob, SourceScreenshotChoices, SourceTrackChoices, Task, now
 from shared.paths import contained
 
 logger = logging.getLogger(__name__)
@@ -120,8 +120,11 @@ def purge_job(db, job, settings):
         ):
             keys.update(cache_keys(settings, peer))
         for cache_key in keys - live_keys:
-            for directory in ("source-tracks", "track-analysis"):
+            for directory in ("source-tracks", "track-analysis", "frame-inspection"):
                 remove_owned(settings.cache_root, f"{directory}/{cache_key}", sources)
+        screenshot_choices = db.get(SourceScreenshotChoices, key)
+        if screenshot_choices:
+            db.delete(screenshot_choices)
         choices = db.get(SourceTrackChoices, key)
         if choices:
             db.delete(choices)  # Never restore selections pointing at deleted uploads.

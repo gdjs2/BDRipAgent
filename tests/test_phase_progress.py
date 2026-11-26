@@ -99,9 +99,16 @@ def test_runtime_preserves_completed_work_during_activity_and_reserves_100(new_j
 def test_validation_reports_decoded_frames_and_relative_timeline(monkeypatch):
     from worker.pipeline import validation
 
-    frames = [SimpleNamespace(pts=1000 + i, time_base=1 / 24) for i in range(481)]
+    frames = [
+        SimpleNamespace(
+            pts=1000 + i, time_base=1 / 24, pict_type=1 if i % 24 == 0 else 3, key_frame=i % 24 == 0
+        )
+        for i in range(481)
+    ]
 
     class Container:
+        streams = SimpleNamespace(video=[SimpleNamespace(codec_context=SimpleNamespace())])
+
         def __enter__(self):
             return self
 
@@ -113,11 +120,16 @@ def test_validation_reports_decoded_frames_and_relative_timeline(monkeypatch):
 
     monkeypatch.setattr(validation.av, "open", lambda _: Container())
     updates = []
-    points = validation.timeline("video.mkv", on_progress=lambda *args: updates.append(args))
+    types, keys = [], []
+    points = validation.timeline(
+        "video.mkv", on_progress=lambda *args: updates.append(args), frame_types=types, keyframes=keys
+    )
     assert len(points) == 481
     assert updates[0] == (1, 0)
     assert updates[-1] == pytest.approx((481, 20))
     assert len(updates) >= 3
+    assert types == [frame.pict_type for frame in frames]
+    assert keys == list(range(0, 481, 24))
 
 
 def test_release_publication_reports_actual_bytes_for_copy_fallback(environment, monkeypatch):

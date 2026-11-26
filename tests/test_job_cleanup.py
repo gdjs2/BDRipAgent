@@ -97,6 +97,7 @@ def test_shared_files_are_removed_with_last_source_job(client, new_job, environm
         file(environment.cache_root / "subtitle-discovery" / logical / ".lock"),
         file(environment.cache_root / "source-tracks" / physical / "track.sup"),
         file(environment.cache_root / "track-analysis" / physical / "analysis.json"),
+        file(environment.cache_root / "frame-inspection" / physical / "source.npz"),
     ]
     remove(client, new_job["id"])
     cleanup_deleted_jobs()

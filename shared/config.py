@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     mediainfo_bin: str = "mediainfo"
     ffprobe_bin: str = "ffprobe"
     ffmpeg_bin: str = "ffmpeg"
+    quality_ffmpeg_bin: str = "/opt/quality/bin/ffmpeg"
+    quality_threads: int = Field(default=8, ge=1, le=64)
     crf_studio_bin: str = "/opt/crf-studio/.venv/bin/bdrip"
     sup2sup_bin: str = "/opt/sup2sup/.venv/bin/sup2sup"
     subtitleedit_bin: str = "/opt/subtitleedit/seconv"

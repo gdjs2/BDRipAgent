@@ -193,12 +193,12 @@ class MediaPreview:
 
         return find(video, "video"), find(audio, "audio", True), find(subtitle, "subtitle", True)
 
-    async def segment(self, path, info, index, video, audio, subtitle):
+    async def segment(self, path, info, index, video, audio, subtitle, *, native_rate=False):
         v, a, sub = self.selection(info, video, audio, subtitle)
         start = index * SEGMENT_SECONDS
         if start >= info["duration"]:
             raise HTTPException(404, "Preview segment is outside the video")
-        key = ("segment", info["version"], index, video, audio, subtitle)
+        key = ("segment", info["version"], index, video, audio, subtitle, native_rate)
         if cached := self.cached(key):
             return cached
         length = min(SEGMENT_SECONDS, info["duration"] - start)
@@ -236,7 +236,9 @@ class MediaPreview:
                 source = "[captioned]"
             filters.append(
                 source
-                + "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,fps=24,format=yuv420p[v]"
+                + "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,"
+                + ("" if native_rate else "fps=24,")
+                + "format=yuv420p[v]"
             )
             command += ["-filter_complex", ";".join(filters), "-map", "[v]"]
             if a:
