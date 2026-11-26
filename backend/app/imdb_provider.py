@@ -5,6 +5,17 @@ import json
 import sys
 
 
+def report_error(error):
+    # Report categories/status only; HTTP exceptions may contain proxy credentials.
+    status = getattr(error, "status_code", None)
+    print(
+        json.dumps(
+            {"error_type": type(error).__name__, "http_status": status if type(status) is int else None}
+        ),
+        file=sys.stderr,
+    )
+
+
 def main():
     import imdbinfo
 
@@ -28,8 +39,10 @@ def main():
         )
         return 0
     except imdbinfo.HTTPError as error:
+        report_error(error)
         return 4 if error.status_code == 404 else 3
-    except Exception:
+    except Exception as error:
+        report_error(error)
         return 3
 
 

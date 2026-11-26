@@ -313,6 +313,7 @@ def test_source_is_required_even_for_existing_release_details(client, ready_rele
     "name,expected",
     [
         ("Movie.Name.2026.1080p.Blu-ray.AVC.DTS-HD.MA.5.1@GROUP", "1080p Blu-ray AVC DTS-HD MA 5.1-GROUP"),
+        ("Movie.Name.2026.1080p.Blu-ray.AVC.DTS-HD.MA5.1@GROUP", "1080p Blu-ray AVC DTS-HD MA 5.1-GROUP"),
         ("Movie.2026.2160p.UHD.Blu-ray.HEVC.TrueHD.7.1@GROUP", "2160p UHD Blu-ray HEVC TrueHD 7.1-GROUP"),
         ("1080p Blu-ray AVC DTS-HD MA 5.1-GROUP", "1080p Blu-ray AVC DTS-HD MA 5.1-GROUP"),
         ("Disc.2.0-GROUP", "Disc 2.0-GROUP"),

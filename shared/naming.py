@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from html import unescape
 
 from langcodes import Language
 
@@ -11,12 +12,16 @@ def source_description(name: str) -> str:
 
     The upstream helper takes root.name; this API accepts that name directly so
     a manually entered description containing a slash is not treated as a path.
-    Keep in sync with BDRip_Scripts revision 529552b7 (native parity test).
+    Also accept older DTS MA names without a separator before the channel count.
     """
     match = re.search(r"\.\d{4}\.(.+)$", name)
     value = match.group(1) if match else name
-    value = value.replace("@", "-").replace(".", " ")
-    value = re.sub(r"\b([257]) ([01])\b", r"\1.\2", value)
+    value = re.sub(r"\b(DTS(?:-HD)?\.MA)(?=\d+\.\d+\b)", r"\1.", value, flags=re.IGNORECASE)
+    value = value.replace("@", "-")
+    value = "".join(
+        part if index % 2 else part.replace(".", " ")
+        for index, part in enumerate(re.split(r"(\b\d+(?:\.\d+)+\b)", value))
+    )
     return re.sub(r"\s+", " ", value).strip()
 
 
@@ -172,23 +177,37 @@ def release_audio_token(tracks):
     t = max(tracks, key=priority)
     fmt, layout = audio_format(t), audio_channels(t)
     layout = "" if layout == "Unknown" else layout
-    if fmt == "DTS-HD MA":
-        # Keep the full DTS-HD MA identity in filenames as well as track labels.
-        return f"DTS-HD.MA{layout}"
     codec = {
         "Dolby Atmos": "Atmos.TrueHD",
         "Dolby TrueHD": "TrueHD",
         "DTS:X": "DTS-X.DTS-HD.MA",
+        "DTS-HD MA": "DTS-HD.MA",
         "DTS-HD HRA": "DTS-HD",
     }.get(fmt, fmt)
     return ".".join(p for p in (codec, layout) if p)
 
 
+def scene_title(title):
+    """Normalize title punctuation without losing conjunctions or compound words."""
+    title = unicodedata.normalize("NFKD", unescape(title))
+    # Apostrophes join a word; typographic hyphens still join compound names.
+    title = title.translate(str.maketrans({"'": "", "’": "", "‘": "", "`": "", "\u2010": "-"}))
+    title = title.replace("&", " and ")
+    title = "".join(
+        "." if ord(char) > 127 and (unicodedata.category(char).startswith("P") or char.isspace()) else char
+        for char in title
+    )
+    ascii_title = title.encode("ascii", "ignore").decode()
+    title = re.sub(r"[^A-Za-z0-9-]+", ".", ascii_title)
+    # Preserve single hyphens inside words, while standalone dashes delimit words.
+    title = re.sub(r"(?<![A-Za-z0-9])-|-(?![A-Za-z0-9])", ".", title)
+    return re.sub(r"\.+", ".", title).strip(".")
+
+
 def release_name(title, year, codec, audio_tracks=()):
     if year is None:
         raise ValueError("A release year is required for WiKi naming")
-    ascii_title = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
-    title = re.sub(r"[^A-Za-z0-9]+", ".", ascii_title).strip(".")
+    title = scene_title(title)
     if not title:
         raise ValueError("Supply a romanized movie title for the WiKi release name")
     if codec not in ("x264", "x265"):

@@ -4,6 +4,7 @@ Reuse its upload cache, templates, MediaInfo formatting, MD5 and torrent verifie
 Paths and inputs are prepared by the trusted worker; no shell commands are used.
 """
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -13,9 +14,40 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import date
+from datetime import UTC, date, datetime
+from importlib.metadata import version
 from pathlib import Path
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, urlparse
+
+METADATA_SCHEMA = 2
+METADATA_FIELDS = ("name", "genre", "rating", "imdb_url", "release_date", "plot", "poster_url")
+
+
+def metadata_provider():
+    return f"imdbinfo {version('imdbinfo')}"
+
+
+def checked_metadata(record, imdb_id, provider):
+    if (
+        not isinstance(record, dict)
+        or record.get("schema_version") != METADATA_SCHEMA
+        or record.get("imdb_id") != imdb_id
+        or record.get("provider") != provider
+    ):
+        raise ValueError("IMDb metadata cache identity/version changed")
+    info = record.get("metadata")
+    if not isinstance(info, dict) or any(not isinstance(info.get(field), str) for field in METADATA_FIELDS):
+        raise ValueError("IMDb returned incomplete release metadata")
+    if not info["name"].strip() or type(info.get("year")) is not int:
+        raise ValueError("IMDb returned no usable title/year")
+    url = urlparse(info["imdb_url"])
+    if (
+        url.scheme not in ("http", "https")
+        or url.hostname not in ("imdb.com", "www.imdb.com", "m.imdb.com")
+        or url.path.rstrip("/") != f"/title/{imdb_id}"
+    ):
+        raise ValueError("IMDb returned release metadata for a different title")
+    return dict(info)
 
 
 def write_json(path, value):
@@ -62,12 +94,14 @@ class Progress:
 def metadata(request, progress):
     cache = Path(request["metadata_cache"])
     imdb_id = request.get("imdb_id")
+    provider = metadata_provider()
+    if request.get("metadata_provider", provider) != provider:
+        raise RuntimeError("The application and release IMDb clients differ; update the worker image")
     if imdb_id and cache.is_file():
         try:
             saved = json.loads(cache.read_text())
-            if saved.get("imdb_id") == imdb_id:
-                return saved["metadata"], []
-        except (ValueError, KeyError):
+            return checked_metadata(saved, imdb_id, provider), []
+        except (ValueError, KeyError, OSError):
             pass
     if imdb_id:
         progress.report(10, "Reading IMDb release metadata", indeterminate=True)
@@ -78,12 +112,34 @@ def metadata(request, progress):
                 text=True,
                 timeout=request.get("metadata_timeout", 25),
                 check=True,
+                env={
+                    key: value
+                    for key, value in os.environ.items()
+                    if key
+                    in (
+                        "PATH",
+                        "LANG",
+                        "SSL_CERT_FILE",
+                        "SSL_CERT_DIR",
+                        "REQUESTS_CA_BUNDLE",
+                        "HTTP_PROXY",
+                        "HTTPS_PROXY",
+                        "NO_PROXY",
+                        "http_proxy",
+                        "https_proxy",
+                        "no_proxy",
+                    )
+                },
             )
-            value = json.loads(response.stdout)
-            write_json(cache, {"imdb_id": imdb_id, "metadata": value})
+            record = json.loads(response.stdout)
+            value = checked_metadata(record, imdb_id, provider)
+            write_json(cache, record)
             return value, []
         except (subprocess.SubprocessError, ValueError):
-            warning = "IMDb release metadata unavailable; saved title/year used, other movie details marked Unknown."
+            raise RuntimeError(
+                "IMDb release metadata unavailable or invalid. Retry release generation; "
+                "BBCode and NFO were not generated with placeholder movie details."
+            ) from None
     else:
         warning = "No IMDb ID on this job; saved title/year used, other movie details marked Unknown."
     return {
@@ -103,16 +159,32 @@ def movie_release_date(request, info):
     record = {}
     cache = request.get("release_date_cache")
     if cache and Path(cache).is_file():
-        saved = json.loads(Path(cache).read_text())
-        if saved.get("imdb_id") == request.get("imdb_id"):
-            record = saved
-    value = record.get("release_date", info.get("release_date"))
-    try:
-        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-            raise ValueError("Missing full release date")
-        return date.fromisoformat(value).isoformat(), record.get("source_url") or info.get("imdb_url")
-    except ValueError:
-        return "Unknown", None
+        try:
+            saved = json.loads(Path(cache).read_text())
+            if isinstance(saved, dict) and saved.get("imdb_id") == request.get("imdb_id"):
+                record = saved
+        except (ValueError, OSError):
+            pass
+    for value, source in (
+        (record.get("release_date"), record.get("source_url") or info.get("imdb_url")),
+        (info.get("release_date"), info.get("imdb_url")),
+    ):
+        try:
+            if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                raise ValueError("Missing full release date")
+            return date.fromisoformat(value).isoformat(), source
+        except ValueError:
+            pass
+    return "Unknown", None
+
+
+def display_release_name(name):
+    """Render channels as decimals, including older undotted DTS MA names."""
+    name = re.sub(r"\b(DTS(?:-HD)?\.MA)(?=\d+\.\d+\b)", r"\1.", name, flags=re.IGNORECASE)
+    return "".join(
+        part if index % 2 else part.replace(".", " ")
+        for index, part in enumerate(re.split(r"(\b\d+(?:\.\d+)+\b)", name))
+    )
 
 
 def run(request, token):
@@ -249,7 +321,7 @@ def run(request, token):
         "screenshots_dir": str(comparison.parent),
         "imdb_id": request.get("imdb_id") or "unavailable",
         "movie_name": request["title"],
-        "english_name": release_name.replace(".", " "),
+        "english_name": display_release_name(release_name),
         **details,
         "encoder": encoder,
         "source": source,
@@ -309,6 +381,7 @@ def run(request, token):
         "infohash": infohash,
         "movie_release_date": info["release_date"],
         "movie_release_date_source": date_source,
+        "metadata_provider": metadata_provider(),
         "md5": checksum,
         "uploaded_images": total if upload_enabled else 0,
         "upload_screenshots": upload_enabled,
@@ -340,7 +413,30 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--metadata":
         from bdrip.release.media import imdb_metadata
 
-        print(json.dumps(imdb_metadata(sys.argv[2]), ensure_ascii=False))
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                info = imdb_metadata(sys.argv[2])
+            value = {
+                "schema_version": METADATA_SCHEMA,
+                "imdb_id": sys.argv[2],
+                "provider": metadata_provider(),
+                "fetched_at": datetime.now(UTC).isoformat(),
+                "metadata": info,
+            }
+            checked_metadata(value, sys.argv[2], metadata_provider())
+        except Exception as error:
+            status = getattr(error, "status_code", None)
+            print(
+                json.dumps(
+                    {
+                        "error_type": type(error).__name__,
+                        "http_status": status if type(status) is int else None,
+                    }
+                ),
+                file=sys.stderr,
+            )
+            raise SystemExit(3) from None
+        print(json.dumps(value, ensure_ascii=False))
         return
     request = json.loads(Path(sys.argv[1]).read_text())
     token = os.environ.get("TU_TTG_TOKEN", "")

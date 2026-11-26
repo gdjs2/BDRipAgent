@@ -17,7 +17,9 @@ creation, and screenshot uploads, described below.
 
 ## IMDb metadata
 
-The API reuses the `imdbinfo==0.9.1` client used by BDRip_Scripts'
+The API and worker use `imdbinfo==0.15.1`. The worker also installs that exact application
+version inside BDRip_Scripts' separate Python environment, overriding only its older
+IMDb dependency. This covers its catalog, BBCode, and NFO interfaces in
 [`release/catalog.py`](https://github.com/gdjs2/BDRip_Scripts/blob/529552b7b219f3fb9d7df8ce651c4e5fb265d484/src/bdrip/release/catalog.py).
 It reads IMDb's public title data; it is not the paid official IMDb API and requires
 no additional API key. The New movie job form accepts a `tt` title ID or IMDb title
@@ -28,8 +30,9 @@ The existing WiKi naming function generates both codec filename previews.
 Authenticated clients can use `GET /api/metadata/imdb?imdb_id=tt0133093`. Job creation
 accepts `imdb_id` with optional title/year; the server resolves metadata itself and
 checks any chosen title/year against the lookup. Paired jobs share one snapshot.
-The ID and snapshot are saved in the database and job manifest, so later stages
-do not need another network request. Leaving the ID empty preserves manual entry.
+The ID and snapshot are saved in the database and job manifest, so track analysis
+and naming can reuse the resolved identity. Release documents fetch their richer
+fields through the bounded lookup described below. Leaving the ID empty preserves manual entry.
 
 Lookups have a 25-second total deadline, configurable with `IMDB_TIMEOUT_SECONDS`
 (1–55 seconds), and successful results are cached for one hour, up to 128 titles
@@ -41,6 +44,19 @@ preserves existing jobs and their filenames.
 The lookup subprocess runs in Python isolated mode (`-I`), keeping application
 modules such as `backend/app/queue.py` out of the IMDb client's import path so
 they cannot shadow standard-library modules.
+The application lockfile supplies the shared IMDb version, so transport changes
+do not require upgrading the encoding/release tools. Metadata records include the actual
+installed client version. Provider failures log their exception category and HTTP
+status without logging HTTP response bodies or proxy credentials.
+
+Release generation fetches full movie metadata once in a bounded, isolated subprocess,
+then supplies the same snapshot to the BBCode and NFO renderers. Its persistent cache
+records the schema, IMDb ID, and client version; legacy or mismatched entries are
+refetched. If a job has an IMDb ID and fetching fails, generation stops for retry
+instead of publishing placeholder plot/genre/rating/date values. Manual jobs without
+an IMDb ID retain the manual fallback. Verified movie-date overrides take precedence;
+an invalid override cannot hide a valid IMDb release date. Updating an NFO also
+requires a regenerated torrent, which the normal release retry produces.
 
 ## Track extraction
 
@@ -242,7 +258,10 @@ remains a smoke job; create another job to perform real encoding.
 `Title.Year.1080p.BluRay.x265.10bit[.Audio]-WiKi`. Title punctuation becomes dots,
 Latin accents are normalized, and a usable romanized title/year are required.
 Core audio is preferred for the release token; plain Dolby Digital omits the token.
-DTS uses `.DTS`, while lossless DTS-HD MA uses e.g. `.DTS-HD.MA5.1` when no core is retained.
+DTS uses `.DTS`, while lossless DTS-HD MA uses e.g. `.DTS-HD.MA.5.1` when no core is retained.
+The separator before the channel count matches TrueHD and differs from the pinned
+BDRip_Scripts builder's undotted DTS MA token. Older undotted names remain valid
+as source-description inputs and are rendered with a separated channel count.
 The token is calculated from the selected audio, not discarded source tracks.
 The upstream naming scheme assumes 1080p Blu-ray; other release classes remain a
 question in `open-questions.md`. The application does not upscale video to 1080p.

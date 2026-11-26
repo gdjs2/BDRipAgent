@@ -1,5 +1,7 @@
 import copy
+import json
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -77,6 +79,22 @@ def test_metadata_preview_uses_upstream_title_order_and_release_naming(client, i
     }
     client.headers.clear()
     assert client.get("/api/metadata/imdb", params={"imdb_id": "tt0133093"}).status_code == 401
+
+
+@pytest.mark.parametrize("codec", ["x264", "x265"])
+def test_scene_title_rules_match_metadata_preview_and_created_job(client, environment, imdb_provider, codec):
+    imdb_provider[0].update(title="Love & Mercy", title_akas=[], year=2014)
+    movie = client.get("/api/metadata/imdb", params={"imdb_id": "tt0133093"}).json()
+    (environment.source_root / "Movie.mkv").write_bytes(b"fixture")
+    response = client.post(
+        "/api/jobs",
+        json={"source_path": "Movie.mkv", "imdb_id": "tt0133093", "analysis_profile": f"{codec}-live"},
+    )
+    assert response.status_code == 201, response.text
+    job = response.json()
+    assert job["title"] == "Love & Mercy"
+    assert job["release_name"] + ".mkv" == movie["title_options"][0]["filenames"][codec]
+    assert job["release_name"].startswith("Love.and.Mercy.2014.")
 
 
 def test_cache_is_bounded_in_time_and_results_cannot_be_modified(imdb_provider, monkeypatch):
@@ -212,3 +230,98 @@ def test_provider_errors_are_normalized(monkeypatch, exit_code, status):
     with pytest.raises(metadata.IMDbLookupError) as caught:
         metadata.fetch_movie("tt0133093")
     assert caught.value.status_code == status
+
+
+@pytest.mark.parametrize(
+    "diagnostic",
+    [
+        '{"error_type":"HTTPError","http_status":405}',
+        '{"error_type":"unsafe\\npassword","http_status":"secret"}',
+        "[]",
+        "provider response with password",
+    ],
+)
+def test_provider_diagnostics_are_logged_without_upstream_response_secrets(monkeypatch, caplog, diagnostic):
+    monkeypatch.setattr(
+        metadata.subprocess,
+        "run",
+        lambda *a, **k: SimpleNamespace(
+            returncode=3, stdout="", stderr="private response body\n" + diagnostic
+        ),
+    )
+    with pytest.raises(metadata.IMDbLookupError) as caught:
+        metadata.fetch_movie("tt16426418")
+    assert caught.value.status_code == 502
+    assert "IMDb lookup failed for tt16426418" in caplog.text
+    assert "password" not in caplog.text and "private response body" not in caplog.text
+    if '"HTTPError"' in diagnostic:
+        assert "error=HTTPError http_status=405" in caplog.text
+
+
+def provider_stub(monkeypatch, get_movie):
+    from backend.app import imdb_provider
+
+    class HTTPError(Exception):
+        def __init__(self, status):
+            self.status_code = status
+            super().__init__("private HTTP response with proxy password")
+
+    monkeypatch.setitem(sys.modules, "imdbinfo", SimpleNamespace(get_movie=get_movie, HTTPError=HTTPError))
+    monkeypatch.setattr(sys, "argv", ["imdb_provider.py", "tt16426418"])
+    return imdb_provider, HTTPError
+
+
+def test_provider_writes_only_required_movie_fields_to_json(monkeypatch, capsys):
+    calls = []
+
+    def get_movie(ident, locale):
+        calls.append((ident, locale))
+        print("upstream diagnostic")
+        return SimpleNamespace(
+            imdbId=ident,
+            title="Challengers",
+            title_localized="Challengers",
+            title_akas=["Desafiantes"],
+            year=2024,
+            languages=["en", "ro"],
+        )
+
+    provider, _ = provider_stub(monkeypatch, get_movie)
+    assert provider.main() == 0
+    output = capsys.readouterr()
+    assert json.loads(output.out) == {
+        "imdb_id": "tt16426418",
+        "title": "Challengers",
+        "title_localized": "Challengers",
+        "title_akas": ["Desafiantes"],
+        "year": 2024,
+        "original_languages": ["en", "ro"],
+    }
+    assert "upstream diagnostic" in output.err
+    assert calls == [("tt16426418", "en")]
+
+
+@pytest.mark.parametrize("status,exit_code", [(404, 4), (405, 3), (429, 3)])
+def test_provider_reports_status_without_leaking_http_response(monkeypatch, capsys, status, exit_code):
+    provider, error_type = provider_stub(monkeypatch, lambda *a, **k: None)
+
+    def fail(*a, **k):
+        raise error_type(status)
+
+    sys.modules["imdbinfo"].get_movie = fail
+    assert provider.main() == exit_code
+    output = capsys.readouterr()
+    assert not output.out
+    assert json.loads(output.err) == {"error_type": "HTTPError", "http_status": status}
+    assert "password" not in output.err
+
+
+def test_provider_reports_unexpected_errors_and_does_not_call_them_missing_titles(monkeypatch, capsys):
+    def fail(*a, **k):
+        raise ValueError("private response body")
+
+    provider, _ = provider_stub(monkeypatch, fail)
+    assert provider.main() == 3
+    output = capsys.readouterr()
+    assert not output.out
+    assert json.loads(output.err) == {"error_type": "ValueError", "http_status": None}

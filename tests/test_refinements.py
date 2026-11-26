@@ -5,10 +5,18 @@ from agent.schemas import Selection, validate_selection
 from shared.config import ScreenshotPolicy
 from shared.db import session
 from shared.models import MovieJob, Screenshot, Task
-from shared.naming import audio_channels, language_name, release_audio_token, release_name, track_name
+from shared.naming import (
+    audio_channels,
+    language_name,
+    release_audio_token,
+    release_name,
+    source_description,
+    track_name,
+)
 from shared.screenshot_rules import check_other_variants, conflicts, other_variant_frames
 from tests.test_agent import fixture_selection
 from worker.adapters.media import validate_sdr_progressive
+from worker.adapters.release_runner import display_release_name
 
 
 def audio(codec, codec_id, **extra):
@@ -77,10 +85,12 @@ def test_release_naming_uses_full_dts_hd_ma_token_and_core_first_rules():
     )
     assert (
         release_name("Amélie: A Film", 2001, "x265", [ma])
-        == "Amelie.A.Film.2001.1080p.BluRay.x265.10bit.DTS-HD.MA7.1-WiKi"
+        == "Amelie.A.Film.2001.1080p.BluRay.x265.10bit.DTS-HD.MA.7.1-WiKi"
     )
     assert release_audio_token([ma, dd]) == ""
     assert release_audio_token([audio("DTS", "A_DTS")]) == "DTS"
+    assert release_audio_token([audio("DTS-HD Master Audio", "A_DTS")]) == "DTS-HD.MA.5.1"
+    assert release_audio_token([audio("TrueHD", "A_TRUEHD")]) == "TrueHD.5.1"
     assert (
         release_audio_token([audio("TrueHD", "A_TRUEHD", commercial_name="Dolby TrueHD with Dolby Atmos")])
         == "Atmos.TrueHD.5.1"
@@ -219,6 +229,23 @@ def test_master_audio_label_keeps_custom_description_and_other_formats():
 def test_star_wars_release_filename_keeps_full_master_audio_identity(codec):
     ma = audio("DTS-HD Master Audio", "A_DTS", channels=7, channel_layout="6.1", format_features="ES XCh XLL")
     name = release_name("Star Wars: Episode V - The Empire Strikes Back", 1980, codec, [ma])
-    assert name.endswith(".DTS-HD.MA6.1-WiKi")
+    assert name.endswith(".DTS-HD.MA.6.1-WiKi")
     assert ".DTS.MA" not in name
     assert track_name(ma) == "English DTS-HD MA 6.1"
+
+
+@pytest.mark.parametrize(
+    "codec,format_name,channels",
+    [
+        ("DTS-HD.MA.5.1", "DTS-HD MA", "5.1"),
+        ("DTS-HD.MA5.1", "DTS-HD MA", "5.1"),
+        ("DTS-HD.MA.6.1", "DTS-HD MA", "6.1"),
+        ("Atmos.TrueHD.5.1.2", "Atmos TrueHD", "5.1.2"),
+        ("TrueHD.5.1", "TrueHD", "5.1"),
+    ],
+)
+def test_audio_channel_separators_are_readable_in_release_descriptions(codec, format_name, channels):
+    name = f"Movie.2026.1080p.BluRay.x264.{codec}-WiKi"
+    expected = f"Movie 2026 1080p BluRay x264 {format_name} {channels}-WiKi"
+    assert display_release_name(name) == expected
+    assert source_description(name) == expected.removeprefix("Movie 2026 ")

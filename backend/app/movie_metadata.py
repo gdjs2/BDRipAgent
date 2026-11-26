@@ -2,6 +2,7 @@
 
 import copy
 import json
+import logging
 import os
 import re
 import subprocess
@@ -11,6 +12,7 @@ import threading
 import time
 from collections import OrderedDict
 from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -20,6 +22,7 @@ from shared.original_languages import canonical_languages
 
 _cache = OrderedDict()
 _cache_lock = threading.Lock()
+logger = logging.getLogger(__name__)
 
 
 class IMDbLookupError(Exception):
@@ -75,10 +78,29 @@ def fetch_movie(imdb_id):
                 timeout=get_settings().imdb_timeout_seconds,
             )
         except subprocess.TimeoutExpired:
+            logger.warning("IMDb lookup timed out for %s", imdb_id)
             raise IMDbLookupError("IMDb lookup timed out. Please try again.", 504) from None
     if result.returncode == 4:
         raise IMDbLookupError(f"IMDb did not find {imdb_id}. Check the title ID.", 404)
     if result.returncode:
+        try:
+            diagnostic = json.loads(getattr(result, "stderr", "").splitlines()[-1])
+        except (ValueError, IndexError):
+            diagnostic = {}
+        if not isinstance(diagnostic, dict):
+            diagnostic = {}
+        category = diagnostic.get("error_type")
+        if not isinstance(category, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,79}", category):
+            category = "ProviderProcessError"
+        status = diagnostic.get("http_status")
+        status = status if type(status) is int and 100 <= status <= 599 else None
+        logger.warning(
+            "IMDb lookup failed for %s: provider_exit=%s error=%s http_status=%s",
+            imdb_id,
+            result.returncode,
+            category,
+            status,
+        )
         raise IMDbLookupError(
             "IMDb lookup is unavailable. Please try again or enter the title and year manually."
         )
@@ -128,7 +150,7 @@ def normalize_movie(imdb_id, raw):
         "title_options": options,
         "original_title": raw.get("title"),
         "original_languages": canonical_languages(raw.get("original_languages")),
-        "provider": "imdbinfo 0.9.1",
+        "provider": f"imdbinfo {version('imdbinfo')}",
         "fetched_at": datetime.now(UTC).isoformat(),
     }
 

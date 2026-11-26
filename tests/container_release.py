@@ -13,7 +13,7 @@ from bdrip.release.torrent import verify_torrent
 from PIL import Image
 from torf import Torrent
 
-from worker.adapters.release_runner import run
+from worker.adapters.release_runner import METADATA_SCHEMA, metadata_provider, run
 
 
 def main():
@@ -94,12 +94,14 @@ def main():
         (root / "metadata.json").write_text(
             json.dumps(
                 {
+                    "schema_version": METADATA_SCHEMA,
+                    "provider": metadata_provider(),
                     "imdb_id": "tt0000001",
                     "metadata": {
                         "name": "Movie",
                         "year": 2026,
                         "genre": "Drama",
-                        "rating": "N/A",
+                        "rating": "7.0/10 (100 votes)",
                         "imdb_url": "https://www.imdb.com/title/tt0000001/",
                         "release_date": "1999-03-31",
                         "plot": "Fixture plot",
@@ -170,6 +172,9 @@ def main():
         assert "RELEASE DATE..............:[/font] 1999-03-31" in post
         assert "RELEASE DATE.........: 1999-03-31" in nfo
         assert result["movie_release_date"] == "1999-03-31"
+        assert result["metadata_provider"] == metadata_provider()
+        assert "Fixture plot" in post and "Drama" in post and "Drama" in nfo
+        assert "7.0/10 (100 votes)" in post and "7.0/10 (100 votes)" in nfo
         assert "Movie.2026.1080p" not in nfo
         assert "320x180" in nfo
         with patch.object(

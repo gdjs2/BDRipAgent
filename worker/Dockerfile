@@ -74,6 +74,10 @@ ARG SUP2SUP_REV=608477404527f68d7c4764f694a01118b39c67ba
 RUN git init /opt/crf-studio && git -C /opt/crf-studio remote add origin https://github.com/gdjs2/BDRip_Scripts.git && \
     git -C /opt/crf-studio fetch --depth 1 origin "$BDRIP_SCRIPTS_REV" && git -C /opt/crf-studio checkout FETCH_HEAD && \
     uv sync --frozen --no-dev --project /opt/crf-studio --python /usr/local/bin/python
+# IMDb is shared with the application pin; the upstream release environment must
+# receive transport fixes too. Keep the media tools' other locked dependencies.
+RUN imdb_version="$(/app/.venv/bin/python -c 'from importlib.metadata import version; print(version("imdbinfo"))')" && \
+    uv pip install --python /opt/crf-studio/.venv/bin/python "imdbinfo==$imdb_version"
 RUN git init /opt/sup2sup && git -C /opt/sup2sup remote add origin https://github.com/gdjs2/Sup2Sup.git && \
     git -C /opt/sup2sup fetch --depth 1 origin "$SUP2SUP_REV" && git -C /opt/sup2sup checkout FETCH_HEAD && \
     uv sync --frozen --no-dev --project /opt/sup2sup --python /usr/local/bin/python

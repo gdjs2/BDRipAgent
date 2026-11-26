@@ -193,6 +193,12 @@ never overwritten. The Release tab previews BBCode, NFO, MD5, and encoder notes
 inline and offers the torrent download. Torrent generation does not submit to the
 tracker or start seeding.
 
+Automatic release titles expand `&` to `and` (`Love & Mercy` → `Love.and.Mercy`),
+remove apostrophes within words (`Schindler's` → `Schindlers`), and preserve
+hyphenated names such as `Spider-Man`. Spaces and other punctuation become single
+dots, accented Latin letters are normalized to ASCII, and unusable titles require
+a romanized title. Filename previews and generated release files use the same formatter.
+
 The **Encode Status** tab shows the completed encoder summary (the same content
 exported as `*.encoder.txt`), including frame counts and average QP. Existing jobs
 can read this summary from their retained encoding logs. **Overview → Source

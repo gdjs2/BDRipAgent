@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from importlib.metadata import version
 from pathlib import Path
 
 from sqlalchemy import select
@@ -66,6 +67,7 @@ def generate(ctx):
             "output_dir": str(output.parent),
             "metadata_cache": str(contained(ctx.workspace, "release-cache/movie-metadata.json")),
             "metadata_timeout": ctx.settings.imdb_timeout_seconds,
+            "metadata_provider": f"imdbinfo {version('imdbinfo')}",
             "release_date_cache": str(
                 contained(ctx.settings.cache_root, f"movie-release-dates/{ctx.job.imdb_id}.json")
             )
