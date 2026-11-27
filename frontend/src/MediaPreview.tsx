@@ -16,6 +16,7 @@ type MediaTrack = {
   channels?: number;
 };
 type MediaInfo = {
+  display_transform?: string | null;
   filename: string;
   version: string;
   duration: number;
@@ -82,6 +83,11 @@ function MediaDetails({ file }: { file: Artifact }) {
   return (
     <>
       <p className="artifact-path">{file.path.split("/").pop()}</p>
+      {info.data?.display_transform && (
+        <p className="muted">
+          {info.data.display_transform}. The downloadable video retains HDR.
+        </p>
+      )}
       <p className="muted">
         Compatibility preview, up to 720p with stereo audio. Selected subtitles
         are rendered into the preview. The downloadable MKV retains its original

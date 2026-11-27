@@ -10,6 +10,11 @@ The workflow implements [docs/impl.md](docs/impl.md) and the refinements in
 [docs/impl-add.md](docs/impl-add.md). The worker includes pinned builds of
 BDRip_Scripts (CRF Studio) and Sup2Sup. Live visual selection requires Codex login.
 See [remaining decisions](docs/open-questions.md) for the assumptions to review.
+The [expansion roadmap](docs/product-roadmap.md) covers functional gaps, website
+organization and the [4K HDR/DoVi workflow](docs/4k-foundation.md). Select **x265-uhd**
+for explicit per-job HEVC Main10 settings, HDR metadata preservation and validation.
+Preset and quality target remain empty until you choose them. DoVi Profile 7 requires
+explicit Profile 8.1 base-layer conversion; its enhancement layer is not retained.
 
 ## Run with Docker
 
@@ -49,12 +54,20 @@ Only the frontend port is published, bound to localhost by default. For a remote
 browser, use an SSH tunnel or configure `BIND_ADDRESS` and your HTTPS reverse proxy.
 Set `COOKIE_SECURE=true` for HTTPS. The API uses an HttpOnly SameSite cookie; clients
 can also send `Authorization: Bearer <API_TOKEN>`. Credentials never appear in SSE
-or artifact URLs. The source mount is read-only. Removing a job requires confirmation,
+or artifact URLs. Media workers mount sources read-only. The API has a writable incoming
+mount for explicitly confirmed removal of unused files. Removing a job requires confirmation,
 cancels its queued tasks, and retains source and generated files. A running task
 must be cancelled and allowed to stop before its job can be removed.
 
 Transfer movies as `Movie.mkv.partial` and rename to `Movie.mkv` after copying.
 The application cannot determine that a directly copied `.mkv` is complete.
+
+**Incoming files** in the sidebar browses folders, shows file sizes and job references,
+and offers **Delete file** with a permanent-deletion dialog. Any source referenced by a
+retained job, including a completed job, is protected. Remove those jobs before deleting
+their source. Deletion rechecks job references and file identity; refresh after a file
+changes. Folders, symlinks and special files are browse-only. This is a separate action
+from removing a job and never deletes files merely because an encode completed.
 
 ## Workflow
 
@@ -738,15 +751,16 @@ B-frame candidate review, screenshot selection and release generation run again
 for the new video. Replaced videos are removed after their replacements succeed;
 other release metadata follows `OUTPUT_BACKUP_DAYS`. Sibling encodes are not restarted.
 
-In **Tracks → Find missing subtitles → Agent-found subtitle tracks**, use
-**Remove subtitle track** to remove an unwanted discovery from the shared source
+In **Tracks → Find missing subtitles**, use the removal controls to remove
+an unwanted uploaded or agent-found subtitle from the shared source
 inventory and future track choices across all encodes. Review and confirm the
 remaining tracks afterward. The search report marks that result as removed.
 Existing MKVs and their saved mux snapshots remain unchanged; use **Edit tracks &
 remux** to update an existing video. Retained subtitle files are preserved for
 older outputs. Removal waits while discovery, track review, track preparation or
-remux work is queued/running for this source. Source-native and manually uploaded
-tracks cannot be removed through this action. Removed IDs are never reused.
+remux work is queued/running for this source. Embedded source tracks remain immutable.
+Use **Find alternative** for a chosen language even when a track already exists;
+the existing track remains until you choose or remove it. Removed IDs are never reused.
 
 
 Every audio and subtitle row offers **Download track** in its expanded details.

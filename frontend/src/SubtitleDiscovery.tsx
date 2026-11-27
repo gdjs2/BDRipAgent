@@ -167,14 +167,12 @@ export function SubtitleProvenance({ value }: { value: DiscoveredSubtitle }) {
 export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
   const query = useQueryClient();
   const state = job.subtitle_discovery;
-  const found = job.tracks.filter((track) => track.info.origin === "discovery");
+  const found = job.tracks.filter((track) =>
+    ["upload", "discovery"].includes(track.info.origin ?? ""),
+  );
   const remove = useMutation({
     mutationFn: (id: number) =>
-      api<Job>(
-        `/jobs/${job.id}/subtitles/discovered/${id}`,
-        undefined,
-        "DELETE",
-      ),
+      api<Job>(`/jobs/${job.id}/subtitles/${id}`, undefined, "DELETE"),
     onSuccess: (updated) => {
       query.setQueryData(["job", job.id], updated);
       query.invalidateQueries({ queryKey: ["job"] });
@@ -195,10 +193,12 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
       : (state?.report?.task_id ?? latest?.id);
   const refresh = () => query.invalidateQueries({ queryKey: ["job", job.id] });
   const search = useMutation({
-    mutationFn: () =>
+    mutationFn: (alternativeLanguage?: string) =>
       api<Job>(`/jobs/${job.id}/subtitles/discover`, {
         enabled: state?.policy.enabled ?? false,
         original_languages: originals.split(/[,\s]+/).filter(Boolean),
+        target_languages: alternativeLanguage ? [alternativeLanguage] : [],
+        search_mode: alternativeLanguage ? "alternatives" : "missing",
       }),
     onSuccess: refresh,
   });
@@ -271,7 +271,7 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
           type="button"
           className="secondary"
           disabled={!state.allowed || !!active || search.isPending}
-          onClick={() => search.mutate()}
+          onClick={() => search.mutate(undefined)}
         >
           {search.isPending
             ? "Queuing…"
@@ -291,6 +291,40 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
               : "Cancel search"}
           </button>
         )}
+      </div>
+      <div className="subtitle-alternatives">
+        <h4>Need a better subtitle?</h4>
+        <p className="muted">
+          Search a language even when a track already exists. Existing tracks
+          stay available until you choose a replacement.
+        </p>
+        <div className="screenshot-actions">
+          {Array.from(
+            new Set([
+              ...originals.split(/[,\s]+/).filter(Boolean),
+              ...job.tracks
+                .filter(
+                  (track) =>
+                    track.kind === "subtitles" && track.info.language !== "und",
+                )
+                .map((track) => track.info.language)
+                .filter(Boolean),
+              "en",
+              "zh-Hans",
+              "zh-Hant",
+            ]),
+          ).map((code) => (
+            <button
+              type="button"
+              className="secondary"
+              key={code}
+              disabled={!state.allowed || !!active || search.isPending}
+              onClick={() => search.mutate(code)}
+            >
+              Find alternative · {language(code)}
+            </button>
+          ))}
+        </div>
       </div>
       {active && (
         <p role="status">
@@ -324,7 +358,7 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
       )}
       {found.length > 0 && (
         <div className="discovered-track-list">
-          <h4>Agent-found subtitle tracks</h4>
+          <h4>Added subtitle tracks</h4>
           <p className="muted">
             Removal applies to all encodes of this source. Existing videos keep
             their tracks until remuxed; retained subtitle files are preserved.
@@ -336,12 +370,14 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
                   #{track.track_id} · {language(track.info.language)}
                 </strong>
                 {" · "}
+                {track.info.origin === "upload" ? "Uploaded" : "Agent-found"}
+                {" · "}
                 {track.info.original_filename ?? track.info.name}
               </p>
               <button
                 type="button"
                 className="secondary danger"
-                aria-label={`Remove agent-found track #${track.track_id}`}
+                aria-label={`Remove ${track.info.origin === "upload" ? "uploaded" : "agent-found"} track #${track.track_id}`}
                 disabled={
                   !state.removal?.allowed || remove.isPending || !!active
                 }

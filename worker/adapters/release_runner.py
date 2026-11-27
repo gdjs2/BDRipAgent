@@ -187,6 +187,39 @@ def display_release_name(name):
     )
 
 
+def uhd_encoder_summary(path, expected_frames):
+    """x265 summaries vary by preset; require complete actual frame statistics."""
+    lines = Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    patterns = [
+        r"Main .* profile, Level-",
+        r"frame I:",
+        r"frame P:",
+        r"frame B:",
+        r"Weighted P-Frames:",
+        r"Weighted B-Frames:",
+        r"consecutive B-frames:",
+    ]
+    selected = []
+    for pattern in patterns:
+        found = [
+            match.group(0).strip()
+            for line in lines
+            if (match := re.search(r"x265 \[info\]: " + pattern + r".*", line))
+        ]
+        selected.append(found[-1] if found else None)
+    frame_counts = [
+        int(match[1]) for line in selected if line and (match := re.search(r"frame [IPB]:\s*(\d+)", line))
+    ]
+    if (
+        not selected[0]
+        or not frame_counts
+        or type(expected_frames) is not int
+        or sum(frame_counts) != expected_frames
+    ):
+        raise ValueError("The UHD x265 summary does not account for all validated encoded frames")
+    return "\n".join(line for line in selected if line)
+
+
 def run(request, token):
     from bdrip.release import bbcode, media, nfo, screenshots
     from bdrip.release.pipeline import extract_encoder_info
@@ -243,7 +276,11 @@ def run(request, token):
             "SMOKE TEST: video encoding and encode validation were skipped. Source video was reused."
         )
     elif request.get("encoder_log"):
-        encoder_info = extract_encoder_info(Path(request["encoder_log"]), request["codec"])
+        encoder_info = (
+            uhd_encoder_summary(request["encoder_log"], request.get("validated_frames"))
+            if request.get("workflow") == "uhd"
+            else extract_encoder_info(Path(request["encoder_log"]), request["codec"])
+        )
     else:
         raise ValueError("The successful encoding task log is required for the release summary")
     encoder_path = output / "encoder-info.txt"
@@ -370,7 +407,7 @@ def run(request, token):
         "imdb": info["imdb_url"],
         "source": source,
         "release_date": info["release_date"],
-        "hdr_format": None,
+        "hdr_format": request.get("hdr_format"),
         "language": technical["languages"],
         "framerate": technical["frame_rate"],
         "resolution": f"{technical['resolution']} ({technical['aspect_ratio']})",

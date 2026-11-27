@@ -1,0 +1,12 @@
+workflow: uhd
+codec: x265
+encoder: x265_10bit
+bit_depth: 10
+video_profile: main10
+# Performance and quality settings are chosen explicitly for each job.
+preset: ''
+tune: null
+extra_options: ''
+level: null
+crf_min: 0
+crf_max: 51

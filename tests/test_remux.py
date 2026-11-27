@@ -456,8 +456,10 @@ def test_native_remux_and_release_regeneration(client, environment, monkeypatch,
     assert actual[1]["properties"]["track_name"] == "Japanese commentary"
     assert actual[1]["properties"]["language_ietf"] == "ja"
     assert actual[1]["properties"]["flag_commentary"]
-    execute_next("render_screenshots")
-    assert client.post(f"/api/jobs/{job_id}/release", json=details).status_code == 202
+    rendered = execute_next("render_screenshots")
+    assert rendered["state"] == "GENERATING_RELEASE", (
+        "Approved release details must resume generation after remux"
+    )
     final = execute_next("generate_release")
     second = final["analysis"]["release_result"]
     assert final["state"] == "COMPLETE" and second["bundle_path"] != first["bundle_path"]

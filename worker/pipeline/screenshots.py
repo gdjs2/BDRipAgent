@@ -29,6 +29,10 @@ PICTURE_DISPLAY = {"I": "I", "P": "P (Predicted)", "B": "B (Bi-dir predicted)"}
 
 
 def rgb_image(frame, video=None):
+    from shared.hdr import hdr_info, review_image
+
+    if video and hdr_info(video)["hdr"]:
+        return review_image(frame, video)
     if not video:
         return frame.to_image()
     spaces = {
@@ -917,6 +921,9 @@ def render_pairs(ctx, selected, *, review=False):
                     "picture_type": picture,
                     "overlay_label": label,
                     "pts_seconds": float(frame.pts * frame.time_base),
+                    "display_transform": "SDR Hable tone map of HDR base layer"
+                    if ctx.job.analysis.get("workflow") == "uhd" and ctx.job.analysis.get("hdr_label")
+                    else "native SDR",
                 },
             )
         updates[shot.id] = output

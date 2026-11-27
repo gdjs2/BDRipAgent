@@ -1,6 +1,7 @@
 import json
 import re
 
+from shared.config import profiles
 from shared.media_details import video_bitrate
 from shared.naming import track_name
 from worker.adapters.handbrake import parse_scan
@@ -112,14 +113,20 @@ def analyze(ctx):
     crop.dimensions(video["width"], video["height"])
     if video["sample_aspect_ratio"] not in ["1:1", "N/A"]:
         raise ValueError("Anamorphic source needs an explicit pixel-aspect policy; V1 accepts square pixels")
-    validate_sdr_progressive(video)
-    if video.get("color_space") in ["bt2020nc", "bt2020c", "ictcp"]:
+    profile = profiles()[ctx.job.analysis_profile]
+    if profile.get("workflow") == "uhd":
+        from shared.hdr import validate_uhd_source
+        from worker.adapters.hdr import inspect
+
+        video = inspect(ctx, source, video, "source-metadata")
+        validate_uhd_source(video)
+    else:
+        validate_sdr_progressive(video)
+    if profile.get("workflow") != "uhd" and video.get("color_space") in ["bt2020nc", "bt2020c", "ictcp"]:
         raise ValueError(
             "Wide-gamut sources need an explicit RGB comparison policy; V1 currently accepts SDR BT.709/601"
         )
-    from shared.config import profiles
-
-    if profiles()[ctx.job.analysis_profile]["bit_depth"] < video["bit_depth"]:
+    if profile["bit_depth"] < video["bit_depth"]:
         raise ValueError(
             "Selected profile would reduce source bit depth; create a job with a suitable profile"
         )

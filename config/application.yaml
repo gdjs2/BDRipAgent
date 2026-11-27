@@ -1,4 +1,16 @@
 task_lease_seconds: 120
+uhd_preparation:
+  codec: null
+  encoder: null
+  preset: null
+  bit_depth: null
+  tune: null
+  extra_options: null
+  video_profile: null
+  level: null
+  crf_min: null
+  crf_max: null
+  dolby_vision_output_profile: null
 command_timeout_seconds: 259200
 candidate_count: 200
 candidate_sample_seconds: 0.5

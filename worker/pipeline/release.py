@@ -11,6 +11,7 @@ from backend.app.schemas import ReleaseSource
 from shared.config import profiles
 from shared.db import session
 from shared.encoding import is_smoke_test
+from shared.hdr import describe_hdr
 from shared.models import Task
 from shared.paths import artifact_root, contained, job_dir, write_json
 from shared.release import selected_pairs
@@ -63,6 +64,9 @@ def generate(ctx):
             "imdb_id": ctx.job.imdb_id,
             "smoke_test": is_smoke_test(ctx.job),
             "codec": profiles()[ctx.job.analysis_profile]["codec"],
+            "workflow": ctx.job.analysis.get("workflow"),
+            "validated_frames": ctx.job.validation.get("metrics", {}).get("encoded_frames"),
+            "hdr_format": describe_hdr(ctx.job.analysis.get("encoded_video", {})),
             "video_quality": quality,
             "movie_path": str(movie),
             "package_dir": str(package),

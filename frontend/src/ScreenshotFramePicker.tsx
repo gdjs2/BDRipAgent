@@ -4,6 +4,7 @@ import { api, clock } from "./api";
 import type { Job, Task } from "./types";
 
 type Preview = {
+  display_transform?: string | null;
   indexed: boolean;
   version: string;
   duration: number;
@@ -539,6 +540,7 @@ function Picker({
         </button>
       </div>
       <p className="muted frame-picker-help">
+        {info.display_transform && `${info.display_transform}. `}
         Silent preview. Frame numbers start at 0. Previous/Next skips I- and
         P-frames until both original and encoded frames are B. Added frames
         appear in New batch; add your favorites to Best.

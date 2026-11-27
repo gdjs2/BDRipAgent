@@ -34,9 +34,10 @@ const {chromium} = require('playwright');
         saved=route.request().postDataJSON();
         job={...job,track_selection:saved,subtitle_discovery:{...job.subtitle_discovery,review_required:false}};
         body=job;
-      } else if(path==='/api/jobs/fixture/subtitles/discovered/1000000') {
+      } else if(/^\/api\/jobs\/fixture\/subtitles\/\d+$/.test(path)) {
         assert.equal(route.request().method(),'DELETE');
-        job={...job,tracks:job.tracks.filter(t=>t.track_id!==1000000),subtitle_discovery:{...job.subtitle_discovery,report:{...job.subtitle_discovery.report,added_tracks:[],candidates:job.subtitle_discovery.report.candidates.map(c=>c.track_id===1000000?{...c,status:'removed'}:c)}}};body=job;
+        const removed=Number(path.split('/').at(-1));
+        job={...job,tracks:job.tracks.filter(t=>t.track_id!==removed),subtitle_discovery:{...job.subtitle_discovery,report:{...job.subtitle_discovery.report,added_tracks:[],candidates:job.subtitle_discovery.report.candidates.map(c=>c.track_id===removed?{...c,status:'removed'}:c)}}};body=job;
       }
       else if(path==='/api/jobs/fixture') body=job;
       else if(path==='/api/queue') body={running:[],queued:[],paused:false,max_encoding_tasks:1,max_other_tasks:3,max_crf_tasks:1,effective_encoding_limit:1,effective_other_limit:3,effective_crf_limit:1,running_encoding_tasks:0,running_other_tasks:0,running_crf_tasks:0};
@@ -60,7 +61,7 @@ const {chromium} = require('playwright');
     await page.getByLabel('Subtitle search original languages').fill('en');
     await page.getByRole('button',{name:'Find missing subtitles',exact:true}).click();
     await page.getByText('Searching & aligning',{exact:true}).waitFor();
-    assert.deepEqual(requested,{enabled:false,original_languages:['en']});
+    assert.deepEqual(requested,{enabled:false,original_languages:['en'],target_languages:[],search_mode:'missing'});
     await page.getByText(/Matching dialogue across the source timeline/).waitFor();
     assert.equal(await page.getByRole('button',{name:'Update track choices',exact:true}).isDisabled(),true,'Confirming choices must wait for discovery');
     assert.equal(await page.getByRole('button',{name:'Cancel search',exact:true}).isEnabled(),true);
@@ -108,6 +109,14 @@ const {chromium} = require('playwright');
     await page.getByRole('button',{name:'Save choices & remux',exact:true}).waitFor();
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Save choices & remux'&&!b.disabled));
     assert.equal(await page.getByRole('button',{name:'Search again',exact:true}).isEnabled(),true);
+    job={...job,tracks:[...job.tracks,track(1000002,'subtitles','Uploaded English PGS','en',{origin:'upload',original_filename:'English.sup'})]};
+    await page.reload();
+    await page.getByRole('button',{name:'Remove uploaded track #1000002',exact:true}).click();
+    await page.getByText('Subtitle track removed from this source. Remux existing videos to update their tracks.',{exact:true}).waitFor();
+    assert.equal(await page.locator('#include-track-1000002').count(),0);
+    await page.getByRole('button',{name:'Find alternative · English',exact:true}).click();
+    await page.getByText('Searching & aligning',{exact:true}).waitFor();
+    assert.deepEqual(requested,{enabled:false,original_languages:['en'],target_languages:['en'],search_mode:'alternatives'});
     assert.deepEqual(errors,[]);
     console.log('Subtitle discovery browser acceptance passed: opt-in, manual search, confirmation gate, provenance, mobile layout.');
   } finally {await browser.close();try{process.kill(-server.pid,'SIGTERM');}catch{}}

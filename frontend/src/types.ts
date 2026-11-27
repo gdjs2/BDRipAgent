@@ -1,4 +1,5 @@
 export type Profile = {
+  workflow?: "uhd";
   codec: string;
   encoder: string;
   preset: string;
@@ -80,7 +81,12 @@ export type SubtitleDiscovery = {
   removal?: { allowed: boolean; reason?: string | null };
   allowed: boolean;
   review_required?: boolean;
-  policy: { enabled: boolean; original_languages: string[] };
+  policy: {
+    enabled: boolean;
+    original_languages: string[];
+    target_languages?: string[];
+    search_mode?: "missing" | "alternatives";
+  };
   missing: string[];
   original_language_unknown: boolean;
   active_task?: {
@@ -224,7 +230,11 @@ export type IMDbMovie = {
   title: string;
   year: number;
   url: string;
-  title_options: { title: string; filenames: Record<string, string> }[];
+  title_options: {
+    title: string;
+    filenames: Record<string, string>;
+    filenames_2160p?: Record<string, string>;
+  }[];
 };
 export type AudioComparison = {
   summary: string;
@@ -278,6 +288,8 @@ export type Job = {
   id: string;
   title: string;
   source_path: string;
+  source_size?: number;
+  source_mtime_ns?: string;
   release_name: string;
   year?: number;
   imdb_id?: string;
@@ -300,6 +312,8 @@ export type Job = {
   artifacts: Artifact[];
   screenshot_policy: Policy;
   analysis: {
+    workflow?: "uhd";
+    hdr_label?: string | null;
     source_frame_index?: string;
     frame_preview_index?: string;
     encoded_path?: string;
@@ -335,6 +349,8 @@ export type Job = {
     release_result?: ReleaseResult;
     smoke_test?: boolean;
     video?: {
+      color_transfer?: string;
+      side_data_list?: Record<string, unknown>[];
       bit_rate?: number | null;
       codec: string;
       width: number;

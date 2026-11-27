@@ -6,7 +6,9 @@ from uuid import uuid4
 import numpy as np
 
 from shared.frame_preview_index import INDEX_VERSION, TOLERANCE, file_identity, write_frame_preview_index
+from shared.hdr import hdr_info
 from shared.screenshot_frames import frame_source
+from worker.adapters.hdr import FrameHDRStats
 from worker.adapters.source_tracks import source_key, source_lock
 from worker.pipeline.validation import timeline
 from worker.progress import plan
@@ -28,9 +30,17 @@ def inspect_video(ctx, path, step, video, label):
         )
 
     types, keyframes = [], []
-    points = timeline(path, ctx.check, on_progress=report, frame_types=types, keyframes=keyframes)
+    hdr_stats = FrameHDRStats() if hdr_info(video)["hdr"] else None
+    points = timeline(
+        path, ctx.check, on_progress=report, frame_types=types, keyframes=keyframes, hdr_stats=hdr_stats
+    )
     step.done(label + " complete", decoded_frames=len(points))
-    return np.asarray(points), np.asarray(types, dtype=np.uint8), np.asarray(keyframes, dtype=np.int64)
+    return (
+        np.asarray(points),
+        np.asarray(types, dtype=np.uint8),
+        np.asarray(keyframes, dtype=np.int64),
+        hdr_stats.result() if hdr_stats is not None else None,
+    )
 
 
 def source_inspection(ctx, step):
@@ -44,10 +54,18 @@ def source_inspection(ctx, step):
                 with np.load(path, allow_pickle=False) as saved:
                     if int(saved["version"]) == INDEX_VERSION and str(saved["identity"]) == identity:
                         arrays = saved["pts"], saved["types"], saved["keyframes"]
+                        hdr_stats = (
+                            json.loads(str(saved["hdr_statistics"])) if "hdr_statistics" in saved else None
+                        )
+                        if (
+                            hdr_info(ctx.job.analysis["video"])["hdr"]
+                            and (hdr_stats or {}).get("schema_version") != 1
+                        ):
+                            raise ValueError("Rebuilding the source inspection with HDR frame metadata")
                         if len(arrays[0]) > 1 and arrays[0].shape == arrays[1].shape:
                             ctx.log("Reusing the verified source frame timestamps and picture types.")
                             step.done("Source frame inspection reused", decoded_frames=len(arrays[0]))
-                            return arrays
+                            return (*arrays, hdr_stats)
             except (KeyError, ValueError, OSError):
                 pass
         arrays = inspect_video(ctx, source, step, ctx.job.analysis["video"], "Inspecting source frames")
@@ -61,6 +79,7 @@ def source_inspection(ctx, step):
                     pts=arrays[0],
                     types=arrays[1],
                     keyframes=arrays[2],
+                    hdr_statistics=json.dumps(arrays[3]),
                 )
             ctx.check()
             temporary.replace(path)

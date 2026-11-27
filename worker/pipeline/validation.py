@@ -6,7 +6,7 @@ import av
 from worker.adapters.handbrake import Crop
 
 
-def timeline(path, check=lambda: None, *, on_progress=None, frame_types=None, keyframes=None):
+def timeline(path, check=lambda: None, *, on_progress=None, frame_types=None, keyframes=None, hdr_stats=None):
     points = []
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
@@ -21,6 +21,8 @@ def timeline(path, check=lambda: None, *, on_progress=None, frame_types=None, ke
             if points and pts <= points[-1]:
                 raise ValueError("Video presentation timestamps are not strictly increasing")
             points.append(pts)
+            if hdr_stats is not None:
+                hdr_stats.record(frame, index)
             if frame_types is not None:
                 frame_types.append(int(frame.pict_type))
             if keyframes is not None and frame.key_frame:
@@ -64,7 +66,11 @@ class EncodeValidator:
         }
         source_hdr = [s for s in source["side_data_list"] if s.get("side_data_type") in hdr_types]
         encoded_hdr = [s for s in encoded["side_data_list"] if s.get("side_data_type") in hdr_types]
-        if source_hdr != encoded_hdr:
+        if profile.get("workflow") == "uhd":
+            from shared.hdr import hdr_errors
+
+            errors.extend(hdr_errors(source, encoded, profile.get("dolby_vision_policy", "preserve")))
+        elif source_hdr != encoded_hdr:
             errors.append("HDR metadata changed")
         if len(source_pts) != len(encoded_pts):
             errors.append("Decoded frame count changed")

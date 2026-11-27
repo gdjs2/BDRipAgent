@@ -1,4 +1,4 @@
-"""Remove discovered tracks from the shared source inventory without deleting files."""
+"""Remove added tracks from the shared source inventory without deleting files."""
 
 from copy import deepcopy
 
@@ -31,7 +31,7 @@ def removal_status(db, job):
     }
 
 
-def remove_discovered(db, job_id, track_id):
+def remove_subtitle(db, job_id, track_id, *, origins=("upload", "discovery")):
     from backend.app.services import event, get_job
 
     queue.settings(db, lock=True)
@@ -44,12 +44,12 @@ def remove_discovered(db, job_id, track_id):
     )
     if not track:
         if record and any(
-            t["track_id"] == track_id and t.get("origin") == "discovery"
+            t["track_id"] == track_id and t.get("origin") in origins
             for t in record.data.get("removed_uploads", [])
         ):
             return job
-        raise LookupError("Agent-found subtitle track not found for this source")
-    if track.get("origin") != "discovery":
+        raise LookupError("Added subtitle track not found for this source")
+    if track.get("origin") not in origins:
         raise ValueError("Only subtitles found by the agent can be removed with this action")
     status = removal_status(db, job)
     if not status["allowed"]:
@@ -111,10 +111,17 @@ def remove_discovered(db, job_id, track_id):
         event(
             db,
             peer.id,
-            "discovered_subtitle_removed",
+            "discovered_subtitle_removed"
+            if track.get("origin") == "discovery"
+            else "uploaded_subtitle_removed",
             track_id=track_id,
             source_job_id=job.id,
             files_retained=True,
         )
     db.commit()
     return job
+
+
+def remove_discovered(db, job_id, track_id):
+    # Retain the original endpoint's scope for existing clients.
+    return remove_subtitle(db, job_id, track_id, origins=("discovery",))

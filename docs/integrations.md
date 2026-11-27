@@ -613,7 +613,11 @@ image's own decoded frame; both overlays use the same source frame number.
 Both images use the same source-derived SDR matrix and range for RGB conversion.
 If source color metadata is absent, the explicit fallback is limited range with
 BT.709 for HD and BT.601 for SD. Validation records missing metadata as warnings.
-HDR/wide-gamut comparison conversion remains outside the current accepted media scope.
+The explicit UHD workflow uses the same fixed Hable HDR-to-SDR transform for both
+images and labels browser playback as an SDR review preview. Encoded output retains
+its HDR transfer and metadata; review previews do not simulate Dolby Vision display
+processing. Standard 1080p profiles retain their SDR source restrictions. See the
+[UHD workflow contract](4k-foundation.md) for supported profiles and validation.
 
 ## Tool references
 

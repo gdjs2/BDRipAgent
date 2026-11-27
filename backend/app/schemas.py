@@ -1,4 +1,5 @@
 import unicodedata
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -49,6 +50,24 @@ class CreateJob(StrictModel):
 
 class CreatePair(CreateJob):
     second_profile: str = "x264-live"
+
+
+class SelectUHDEncode(EncodeTarget):
+    preset: Literal[
+        "ultrafast",
+        "superfast",
+        "veryfast",
+        "faster",
+        "fast",
+        "medium",
+        "slow",
+        "slower",
+        "veryslow",
+        "placebo",
+    ]
+    tune: Literal["grain", "animation", "fastdecode", "zerolatency", "psnr", "ssim"] | None = None
+    extra_options: str = Field(default="", max_length=8000)
+    dolby_vision_policy: Literal["preserve", "profile_81_base_layer"] = "preserve"
 
 
 class SelectTracks(StrictModel):

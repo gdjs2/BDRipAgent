@@ -1068,6 +1068,7 @@ pre {
     height: auto;
     padding: 16px;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     border-bottom: 1px solid #333;
   }
@@ -2655,6 +2656,87 @@ label.track:has(> input[type="checkbox"]) {
 .subtitle-review-guidance blockquote p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.incoming-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.incoming-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid #303840;
+}
+.incoming-row .grow {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.incoming-name {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+@media (max-width: 700px) {
+  .incoming-row {
+    flex-wrap: wrap;
+  }
+}
+.library-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+.library-toolbar > label {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.library-filters button {
+  padding: 0.55rem 0.8rem;
+  font-size: 0.85rem;
+}
+.library-source {
+  border: 1px solid #333c43;
+  border-radius: 10px;
+  margin-top: 1rem;
+  overflow: hidden;
+}
+.library-source-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  background: #222b31;
+  color: #b5c2cc;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.library-source .job-row {
+  margin: 0;
+  border-radius: 0;
+}
+.subtitle-alternatives {
+  padding: 1rem;
+  margin: 1rem 0;
+  border: 1px solid #35434a;
+  border-radius: 10px;
+  background: #1c252b;
+}
+.subtitle-alternatives h4 {
+  margin-top: 0;
 }
 
 /* Full-reference video metrics, with readable neutral scores rather than arbitrary grades. */

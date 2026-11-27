@@ -155,6 +155,8 @@ class MediaPreview:
                     "default": bool(stream.get("disposition", {}).get("default")),
                     "width": stream.get("width"),
                     "height": stream.get("height"),
+                    "color_transfer": stream.get("color_transfer"),
+                    "side_data_list": stream.get("side_data_list", []),
                     "channels": stream.get("channels"),
                     "supported": kind != "subtitle" or codec in BITMAP_SUBTITLES | TEXT_SUBTITLES,
                     "subtitle_index": subtitle_index if kind == "subtitle" else None,
@@ -170,6 +172,9 @@ class MediaPreview:
             "version": fingerprint,
             "duration": duration,
             "tracks": tracks,
+            "display_transform": "HDR to SDR review preview"
+            if any(t.get("color_transfer") in ("smpte2084", "arib-std-b67") for t in tracks)
+            else None,
             "text": info[: 1024 * 1024],
             "truncated": len(info) > 1024 * 1024,
             "chapters": [
@@ -225,8 +230,15 @@ class MediaPreview:
             ]
             source = f"[0:{video}]"
             filters = []
+            from shared.hdr import review_filter
+
+            if transform := review_filter(v):
+                filters.append(source + transform + ",format=yuv420p[display]")
+                source = "[display]"
             if sub and sub["codec"] in BITMAP_SUBTITLES:
-                filters.append(f"{source}[0:{subtitle}]overlay=eof_action=pass:repeatlast=0[captioned]")
+                # Blu-ray PGS can retain a 1080p canvas on a 2160p video.
+                filters.append(f"[0:{subtitle}]{source}scale2ref[caption][base]")
+                filters.append("[base][caption]overlay=eof_action=pass:repeatlast=0[captioned]")
                 source = "[captioned]"
             elif sub:
                 # Input seeking makes timestamps relative; libass needs original movie times.

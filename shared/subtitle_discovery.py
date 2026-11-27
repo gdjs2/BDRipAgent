@@ -30,8 +30,10 @@ class Strict(BaseModel):
 class DiscoveryPolicy(Strict):
     enabled: bool = False
     original_languages: list[str] = Field(default_factory=list, max_length=6)
+    target_languages: list[str] = Field(default_factory=list, max_length=12)
+    search_mode: Literal["missing", "alternatives"] = "missing"
 
-    @field_validator("original_languages")
+    @field_validator("original_languages", "target_languages")
     @classmethod
     def languages(cls, values):
         return list(dict.fromkeys(language_tag(value.strip()) for value in values))
@@ -106,7 +108,7 @@ def covers(actual, required):
     return actual.split("-")[0] == required.split("-")[0]
 
 
-def missing_languages(tracks, originals):
+def missing_languages(tracks, originals, targets=None):
     languages = [
         t.get("language", "und")
         for t in tracks
@@ -114,7 +116,7 @@ def missing_languages(tracks, originals):
     ]
     return [
         code
-        for code in dict.fromkeys([*originals, "en", "zh-Hans", "zh-Hant"])
+        for code in dict.fromkeys(targets or [*originals, "en", "zh-Hans", "zh-Hant"])
         if not any(covers(actual, code) for actual in languages)
     ]
 

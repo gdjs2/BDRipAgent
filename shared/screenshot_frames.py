@@ -31,6 +31,7 @@ class FrameSource:
     crop: dict
     version: str
     preview: FramePreviewIndex | None = None
+    display_video: dict | None = None
 
     @property
     def duration(self):
@@ -99,7 +100,17 @@ def frame_source(settings, job):
         or abs(preview.encoded_pts[0] - encoded_first) > TOLERANCE
     ):
         preview = None
-    return FrameSource(source, encoded, points, first, encoded_first, crop, fingerprint, preview)
+    return FrameSource(
+        source,
+        encoded,
+        points,
+        first,
+        encoded_first,
+        crop,
+        fingerprint,
+        preview,
+        job.analysis.get("encoded_video", job.analysis.get("video")),
+    )
 
 
 def decode_window(path, start, end, *, deadline=None):

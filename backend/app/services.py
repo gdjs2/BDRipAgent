@@ -95,7 +95,11 @@ def enqueue(db, job, *, retry_of=None, stage=None):
 
 def advance(db, job):
     if job.state == Stage.ANALYZING_SOURCE:
-        job.state = Stage.RUNNING_CRF_ANALYSIS.value
+        job.state = (
+            Stage.WAITING_FOR_ENCODE_SELECTION.value
+            if job.analysis.get("workflow") == "uhd"
+            else Stage.RUNNING_CRF_ANALYSIS.value
+        )
         ensure_track_analysis(db, job)
     elif job.state == Stage.PREPARING_TRACKS and not (
         job.validation.get("valid") or job.validation.get("smoke_test")

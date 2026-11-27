@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 from sqlalchemy import select
 
+from shared.agent_prompts import CATALOG, snapshot
 from shared.db import session
 from shared.models import MovieJob, Task
 from shared.paths import write_json
@@ -16,12 +17,15 @@ from worker.runtime import Interrupted, TaskContext
 
 
 @pytest.fixture
-def request_context():
+def request_context(tmp_path):
     logs, progress = [], []
     return SimpleNamespace(
         settings=SimpleNamespace(agent_url="http://agent:8001", agent_token="internal-test-token"),
         job=SimpleNamespace(id="job"),
         task_id="attempt",
+        workspace=tmp_path,
+        agent_prompts={key: snapshot(key) for key in CATALOG},
+        _subtitle_guidance=[],
         check=lambda: None,
         log=logs.append,
         progress=lambda value, **detail: progress.append(detail),

@@ -204,7 +204,7 @@ def scene_title(title):
     return re.sub(r"\.+", ".", title).strip(".")
 
 
-def release_name(title, year, codec, audio_tracks=()):
+def release_name(title, year, codec, audio_tracks=(), *, resolution_class="1080p", dynamic_range=None):
     if year is None:
         raise ValueError("A release year is required for WiKi naming")
     title = scene_title(title)
@@ -212,16 +212,21 @@ def release_name(title, year, codec, audio_tracks=()):
         raise ValueError("Supply a romanized movie title for the WiKi release name")
     if codec not in ("x264", "x265"):
         raise ValueError("WiKi releases require x264 or x265")
+    if resolution_class not in ("1080p", "2160p"):
+        raise ValueError("Unsupported release resolution class")
+    if dynamic_range not in (None, "HDR", "HDR10Plus", "HLG", "DV.HDR", "DV.HLG"):
+        raise ValueError("Unsupported release dynamic range label")
     name = (
         ".".join(
             p
             for p in (
                 title,
                 str(year),
-                "1080p",
+                resolution_class,
                 "BluRay",
                 codec,
                 "10bit" if codec == "x265" else "",
+                dynamic_range,
                 release_audio_token(audio_tracks),
             )
             if p

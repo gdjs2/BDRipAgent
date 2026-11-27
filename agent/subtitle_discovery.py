@@ -31,6 +31,12 @@ class CodexSubtitleDiscovery:
         )
         selected_prompt = request_prompt(inventory, name.removesuffix(".md"))
         prompt = selected_prompt["text"]
+        if search and inventory.get("search_mode") == "alternatives":
+            prompt += (
+                "\nThe user explicitly requests alternative subtitles for target_languages. "
+                "Search those languages even when existing_subtitles already contains them. "
+                "Find different candidates; existing coverage is not a reason to skip the search."
+            )
         guidance = inventory.get("review_guidance", {})
         if guidance.get("messages"):
             prompt += "\nUser continuation instructions (apply to this review):\n" + json.dumps(

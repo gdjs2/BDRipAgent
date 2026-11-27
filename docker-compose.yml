@@ -50,7 +50,8 @@ services:
       - /proc/stat:/host/proc/stat:ro
       - /proc/loadavg:/host/proc/loadavg:ro
       - /proc/cpuinfo:/host/proc/cpuinfo:ro
-      - ${STORAGE_ROOT:-./data}/incoming:/source:ro
+      # Only the API manages unused incoming files; media workers retain read-only mounts.
+      - ${STORAGE_ROOT:-./data}/incoming:/source
       - ${STORAGE_ROOT:-./data}/jobs:/workspace
       - ${STORAGE_ROOT:-./data}/completed:/completed:ro
       - ${STORAGE_ROOT:-./data}/artifacts:/artifacts:ro

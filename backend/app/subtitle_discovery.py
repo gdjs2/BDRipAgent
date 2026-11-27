@@ -68,6 +68,9 @@ def request_discovery(db, job, policy=None, *, manual=True):
     )
     if active:
         if active.type == "discover_subtitles":
+            current = DiscoveryPolicy.model_validate(job.analysis.get("subtitle_discovery_policy", {}))
+            if policy is not None and policy.model_fields_set and policy != current:
+                raise ValueError("Wait for the current subtitle search to finish before changing its targets")
             return active
         raise ValueError("Wait for the current track review to finish")
     if not status(db, job)["allowed"]:

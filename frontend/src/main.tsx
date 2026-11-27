@@ -1,4 +1,6 @@
 import { VideoQuality } from "./VideoQuality";
+import { Incoming } from "./Incoming";
+import { UHDEncoding } from "./UHDEncoding";
 import { AgentLive } from "./AgentLive";
 import { AgentPrompts } from "./AgentPrompts";
 import { EncoderSummary } from "./EncoderSummary";
@@ -7,6 +9,12 @@ import { CpuMonitor } from "./CpuMonitor";
 import { taskProgress } from "./task-progress";
 import { Tracks } from "./Tracks";
 import { automaticLogTask, failedTasks, taskPage } from "./job-status";
+import {
+  filterLibrary,
+  groupLibrary,
+  needsInput,
+  type LibraryFilter,
+} from "./library";
 import { Artifacts } from "./Artifacts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -26,6 +34,7 @@ import {
   useNavigate,
   useLocation,
   useParams,
+  useSearchParams,
 } from "react-router-dom";
 import { EncodingConfiguration } from "./EncodingConfiguration";
 import { EncodeTargetEditor } from "./EncodeTargetEditor";
@@ -107,6 +116,7 @@ function App() {
           ▦ &nbsp; Dashboard
         </NavLink>
         <NavLink to="/new">＋ &nbsp; New movie job</NavLink>
+        <NavLink to="/incoming">▣ &nbsp; Incoming files</NavLink>
         <NavLink to="/queue">☷ &nbsp; Queue</NavLink>
         <NavLink to="/agent" end>
           ✦ &nbsp; Agent Live
@@ -134,6 +144,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/new" element={<NewJob config={config.data} />} />
+          <Route path="/incoming" element={<Incoming />} />
           <Route path="/queue" element={<QueuePage />} />
           <Route path="/agent" element={<AgentLive />} />
           <Route path="/agent/prompts" element={<AgentPrompts />} />
@@ -184,20 +195,33 @@ function Login({ onLogin }: { onLogin: () => void }) {
 }
 
 function Dashboard() {
+  const [params, setParams] = useSearchParams();
+  const text = params.get("q") ?? "";
+  const selectedFilter = params.get("filter") ?? "all";
+  const filter: LibraryFilter = [
+    "all",
+    "input",
+    "active",
+    "complete",
+    "failed",
+  ].includes(selectedFilter)
+    ? (selectedFilter as LibraryFilter)
+    : "all";
+  function updateFilter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value && !(key === "filter" && value === "all")) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  }
   const jobs = useQuery({
     queryKey: ["jobs"],
     queryFn: () => api<Job[]>("/jobs"),
     refetchInterval: 5000,
   });
   const data = jobs.data ?? [];
-  const waiting = data.filter(
-    (j) =>
-      j.state.startsWith("WAITING") ||
-      (j.tracks_editable &&
-        j.track_analysis_complete &&
-        (!j.track_selection || j.subtitle_discovery?.review_required)),
-  );
+  const waiting = data.filter(needsInput);
   const failed = data.flatMap(failedTasks);
+  const visible = filterLibrary(data, text, filter);
   return (
     <>
       <header>
@@ -231,34 +255,95 @@ function Dashboard() {
       <section>
         <div className="section-heading">
           <h2>Movie jobs</h2>
-          <span>{data.length} in your library</span>
+          <span>
+            {visible.length} of {data.length} encodes
+          </span>
+        </div>
+        <div className="library-toolbar">
+          <label>
+            Search library
+            <input
+              type="search"
+              value={text}
+              placeholder="Movie, year, source or profile"
+              onChange={(event) => updateFilter("q", event.target.value)}
+            />
+          </label>
+          <div
+            className="library-filters"
+            role="group"
+            aria-label="Library status"
+          >
+            {(
+              [
+                ["all", "All"],
+                ["input", "Needs input"],
+                ["active", "In progress"],
+                ["complete", "Completed"],
+                ["failed", "Needs attention"],
+              ] as [LibraryFilter, string][]
+            ).map(([value, label]) => (
+              <button
+                type="button"
+                key={value}
+                className={filter === value ? "" : "secondary"}
+                aria-pressed={filter === value}
+                onClick={() => updateFilter("filter", value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         {data.length === 0 ? (
           <Empty title="Your first encode starts here">
             Copy a completed MKV into your incoming folder, then create a job.
           </Empty>
         ) : (
-          data.map((j) => (
-            <div className="job-row" key={j.id}>
-              <div className="film-icon">▤</div>
-              <Link to={`/jobs/${j.id}`} className="grow">
-                <h3>
-                  {j.title} {j.year && <span className="muted">{j.year}</span>}
-                </h3>
-                <span className="muted">
-                  {j.analysis_profile} · {j.source_path}
-                </span>
-              </Link>
-              <JobStatus job={j} />
-              {j.analysis.smoke_test && <Badge>SMOKE TEST</Badge>}
-              {failedTasks(j).length > 0 && <Badge>NEEDS ATTENTION</Badge>}
-              {!j.state.startsWith("WAITING") &&
-                j.tracks_editable &&
-                j.track_analysis_complete &&
-                !j.track_selection && <Badge>TRACK SELECTION NEEDED</Badge>}
-              <RemoveJob job={j} />
+          groupLibrary(visible).map((group) => (
+            <div className="library-source" key={group[0].id}>
+              <div className="library-source-heading">
+                <span>{group[0].source_path}</span>
+                <small>
+                  {group.length} {group.length === 1 ? "encode" : "variants"}
+                </small>
+              </div>
+              {group.map((j) => (
+                <div className="job-row" key={j.id}>
+                  <div className="film-icon">▤</div>
+                  <Link to={`/jobs/${j.id}`} className="grow">
+                    <h3>
+                      {j.title}{" "}
+                      {j.year && <span className="muted">{j.year}</span>}
+                    </h3>
+                    <span className="muted">
+                      {j.analysis_profile} · {j.source_path}
+                    </span>
+                  </Link>
+                  <JobStatus job={j} />
+                  {j.analysis.smoke_test && <Badge>SMOKE TEST</Badge>}
+                  {failedTasks(j).length > 0 && <Badge>NEEDS ATTENTION</Badge>}
+                  {!j.state.startsWith("WAITING") &&
+                    j.tracks_editable &&
+                    j.track_analysis_complete &&
+                    !j.track_selection && <Badge>TRACK SELECTION NEEDED</Badge>}
+                  <RemoveJob job={j} />
+                </div>
+              ))}
             </div>
           ))
+        )}
+        {data.length > 0 && visible.length === 0 && (
+          <div className="empty">
+            <h3>No matching movies</h3>
+            <p>Try another search or status filter.</p>
+            <button
+              className="secondary"
+              onClick={() => setParams({}, { replace: true })}
+            >
+              Clear filters
+            </button>
+          </div>
         )}
       </section>
     </>
@@ -301,15 +386,23 @@ function NewJob({ config }: { config: Config }) {
     return rank(a) - rank(b) || a.localeCompare(b);
   });
   const firstProfile =
-    profileNames.find((name) => config.profiles[name].codec === "x265") ??
+    profileNames.find(
+      (name) =>
+        config.profiles[name].workflow !== "uhd" &&
+        config.profiles[name].codec === "x265",
+    ) ??
+    profileNames.find((name) => config.profiles[name].workflow !== "uhd") ??
     profileNames[0] ??
     "";
   const otherProfile =
     profileNames.find(
       (name) =>
+        config.profiles[name].workflow !== "uhd" &&
         config.profiles[name].codec !== config.profiles[firstProfile]?.codec,
     ) ?? "";
-  const [paired, setPaired] = useState(Boolean(otherProfile));
+  const [paired, setPaired] = useState(
+    Boolean(otherProfile) && config.profiles[firstProfile]?.workflow !== "uhd",
+  );
   const [audioRounds, setAudioRounds] = useState(
     config.audio_review?.max_rounds ?? 6,
   );
@@ -493,7 +586,12 @@ function NewJob({ config }: { config: Config }) {
                 </a>
                 <p>Release filename{paired ? "s" : ""}</p>
                 {previewCodecs.map((codec) => (
-                  <code key={codec}>{titleOption.filenames[codec]}</code>
+                  <code key={codec}>
+                    {config.profiles[profile]?.workflow === "uhd"
+                      ? (titleOption.filenames_2160p?.[codec] ??
+                        "2160p filename will be finalized after source analysis")
+                      : titleOption.filenames[codec]}
+                  </code>
                 ))}
                 <small>The audio tag is finalized after track selection.</small>
               </div>
@@ -505,20 +603,26 @@ function NewJob({ config }: { config: Config }) {
                 value={profile}
                 onChange={(e) => {
                   setProfile(e.target.value);
+                  if (config.profiles[e.target.value].workflow === "uhd")
+                    setPaired(false);
                   const codec = config.profiles[e.target.value].codec;
                   setSecondProfile((current) =>
                     config.profiles[current] &&
+                    config.profiles[current].workflow !== "uhd" &&
                     config.profiles[current].codec !== codec
                       ? current
                       : (profileNames.find(
-                          (name) => config.profiles[name].codec !== codec,
+                          (name) =>
+                            config.profiles[name].workflow !== "uhd" &&
+                            config.profiles[name].codec !== codec,
                         ) ?? ""),
                   );
                 }}
               >
                 {Object.entries(config.profiles).map(([name, p]) => (
                   <option key={name} value={name}>
-                    {name} · {p.bit_depth}-bit · {p.preset}
+                    {name} · {p.bit_depth}-bit ·{" "}
+                    {p.preset || "choose settings per job"}
                   </option>
                 ))}
               </select>
@@ -527,7 +631,9 @@ function NewJob({ config }: { config: Config }) {
               <input
                 type="checkbox"
                 checked={paired}
-                disabled={!otherProfile}
+                disabled={
+                  !otherProfile || config.profiles[profile]?.workflow === "uhd"
+                }
                 onChange={(e) => setPaired(e.target.checked)}
               />
               Create both x264 and x265 encodes
@@ -542,7 +648,9 @@ function NewJob({ config }: { config: Config }) {
                 >
                   {Object.entries(config.profiles)
                     .filter(
-                      ([, p]) => p.codec !== config.profiles[profile]?.codec,
+                      ([, p]) =>
+                        p.workflow !== "uhd" &&
+                        p.codec !== config.profiles[profile]?.codec,
                     )
                     .map(([name, p]) => (
                       <option key={name} value={name}>
@@ -765,6 +873,8 @@ function JobPage({ config }: { config: Config }) {
       "task_failed",
       "task_completed",
       "tracks_updated",
+      "discovered_subtitle_removed",
+      "uploaded_subtitle_removed",
       "artifact_created",
       "screenshot_best_updated",
       "screenshot_decoder_selected",
@@ -847,7 +957,10 @@ function JobPage({ config }: { config: Config }) {
         {[
           ["", "Overview"],
           ["tracks", "Tracks"],
-          ["crf", "CRF analysis"],
+          [
+            "crf",
+            j.analysis.workflow === "uhd" ? "Encode settings" : "CRF analysis",
+          ],
           ["encode", "Encode status"],
           ["screenshots", "Screenshots"],
           ["release", "Release"],
@@ -943,7 +1056,9 @@ function Overview({ job, stages }: { job: Job; stages: string[] }) {
         )}
         {job.state === "WAITING_FOR_ENCODE_SELECTION" && (
           <Callout to="crf" title="Your encode decision is ready">
-            Choose a CRF or two-pass bitrate to start encoding.
+            {job.analysis.workflow === "uhd"
+              ? "Choose a UHD preset and a CRF or two-pass bitrate to start encoding."
+              : "Choose a CRF or two-pass bitrate to start encoding."}
           </Callout>
         )}
         {job.state === "WAITING_FOR_SCREENSHOT_SELECTION" && (
@@ -1006,7 +1121,12 @@ function Overview({ job, stages }: { job: Job; stages: string[] }) {
             <summary>All workflow steps</summary>
             <div className="timeline">
               {stages
-                .filter((s) => s !== "NEW")
+                .filter(
+                  (s) =>
+                    s !== "NEW" &&
+                    (job.analysis.workflow !== "uhd" ||
+                      s !== "RUNNING_CRF_ANALYSIS"),
+                )
                 .map((s) => (
                   <div
                     key={s}
@@ -1109,6 +1229,14 @@ function Callout({
 }
 
 function CRF({ job }: { job: Job }) {
+  return job.analysis.workflow === "uhd" ? (
+    <UHDEncoding key={job.id} job={job} />
+  ) : (
+    <SDRCRF job={job} />
+  );
+}
+
+function SDRCRF({ job }: { job: Job }) {
   const [mode, setMode] = useState<RateControl>(
     job.encode_config?.data.rate_control ?? "crf",
   );

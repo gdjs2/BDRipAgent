@@ -18,6 +18,7 @@ from backend.app.agent_activity import router as agent_activity_router
 from backend.app.agent_prompts import router as agent_prompts_router
 from backend.app.auth import authenticated, issue_cookie
 from backend.app.cpu_monitor import CpuMonitor
+from backend.app.incoming import router as incoming_router
 from backend.app.media_preview import MediaPreview
 from backend.app.media_preview import router as media_preview_router
 from backend.app.movie_metadata import IMDbLookupError, job_identity, lookup_imdb
@@ -45,6 +46,7 @@ from backend.app.schemas import (
     SelectScreenshots,
     SelectScreenshotStrategy,
     SelectTracks,
+    SelectUHDEncode,
     UpdateQueue,
 )
 from backend.app.screenshot_preview import ScreenshotPreview
@@ -178,7 +180,12 @@ def logout(response: Response):
 
 @api.get("/config")
 def configuration():
+    from shared.uhd import UHDEncodingOptions, preparation
+
     return {
+        "uhd_preparation": preparation(
+            UHDEncodingOptions.model_validate(behavior().get("uhd_preparation", {}))
+        ),
         "profiles": profiles(),
         "screenshots": behavior()["screenshots"],
         "stages": STAGES,
@@ -280,6 +287,7 @@ def initialize_job(body: CreateJob, db, identity):
     if body.analysis_profile not in profiles():
         raise ValueError("Unknown analysis profile")
     stat = source.stat()
+    uhd = profiles()[body.analysis_profile].get("workflow") == "uhd"
     policy = body.screenshot_policy or ScreenshotPolicy.model_validate(behavior()["screenshots"])
     if policy.count != 7:
         raise ValueError("Each encode requires exactly seven comparison frames")
@@ -289,9 +297,13 @@ def initialize_job(body: CreateJob, db, identity):
         source_mtime_ns=str(stat.st_mtime_ns),
         **identity,
         release_name=release_name(
-            identity["title"], identity["year"], profiles()[body.analysis_profile]["codec"]
+            identity["title"],
+            identity["year"],
+            profiles()[body.analysis_profile]["codec"],
+            resolution_class="2160p" if uhd else "1080p",
         ),
         analysis={
+            **({"workflow": "uhd"} if uhd else {}),
             "subtitle_discovery_policy": body.subtitle_discovery.model_dump(),
             "audio_review_policy": {
                 "max_rounds": body.audio_review_max_rounds
@@ -338,6 +350,8 @@ def create_job(body: CreateJob, db: DB):
 def create_pair(body: CreatePair, db: DB):
     available = profiles()
     names = [body.analysis_profile, body.second_profile]
+    if any(available.get(n, {}).get("workflow") == "uhd" for n in names):
+        raise ValueError("Create UHD encodes individually with explicit per-job settings")
     if any(n not in available for n in names) or {available[n]["codec"] for n in names} != {"x264", "x265"}:
         raise ValueError("Choose one x264 profile and one x265 profile")
     base = body.model_dump(exclude={"second_profile"})
@@ -452,6 +466,15 @@ def remove_discovered_subtitle(job_id: UUID, track_id: int, db: DB):
     return job_detail(db, job)
 
 
+@api.delete("/jobs/{job_id}/subtitles/{track_id}")
+def remove_added_subtitle(job_id: UUID, track_id: int, db: DB):
+    from backend.app.subtitle_removal import remove_subtitle
+
+    job = remove_subtitle(db, str(job_id), track_id)
+    manifest(db, job)
+    return job_detail(db, job)
+
+
 @api.post("/jobs/{job_id}/subtitles/discover", status_code=202)
 def discover_subtitles(job_id: UUID, body: DiscoveryPolicy, db: DB):
     from backend.app.subtitle_discovery import request_discovery
@@ -543,6 +566,46 @@ def select_encode(job_id: UUID, body: SelectEncode, db: DB):
             job_id=job.id,
             data={
                 **body.model_dump(exclude_none=True),
+                "profile_snapshot": profile,
+                "selected_by": "user",
+                "selected_at": now().isoformat(),
+            },
+        )
+    )
+    advance(db, job)
+    db.commit()
+    manifest(db, job)
+    return job_detail(db, job)
+
+
+@api.post("/jobs/{job_id}/uhd-encode-selection", status_code=202)
+def select_uhd_encode(job_id: UUID, body: SelectUHDEncode, db: DB):
+    from shared.hdr import validate_extra_options, validate_hdr_policy, validate_uhd_source
+
+    queue.settings(db, lock=True)
+    job = get_job(db, str(job_id), lock=True)
+    require_stage(job.state, Stage.WAITING_FOR_ENCODE_SELECTION)
+    if job.analysis.get("workflow") != "uhd":
+        raise ValueError("This job uses the standard encoding workflow")
+    video = job.analysis["video"]
+    validate_uhd_source(video)
+    validate_hdr_policy(video, body.dolby_vision_policy)
+    validate_extra_options(body.extra_options)
+    profile = {
+        **profiles()[job.analysis_profile],
+        "preset": body.preset,
+        "tune": body.tune,
+        "extra_options": body.extra_options,
+        "dolby_vision_policy": body.dolby_vision_policy,
+    }
+    target = EncodeTarget.model_validate(body.model_dump(include={"rate_control", "crf", "bitrate_kbps"}))
+    db.add(
+        EncodeConfig(
+            job_id=job.id,
+            data={
+                **target.model_dump(exclude_none=True),
+                "codec": "x265",
+                "profile": job.analysis_profile,
                 "profile_snapshot": profile,
                 "selected_by": "user",
                 "selected_at": now().isoformat(),
@@ -1283,6 +1346,7 @@ async def events(job_id: UUID, request: Request, db: DB):
 
 
 api.include_router(media_preview_router)
+api.include_router(incoming_router)
 api.include_router(screenshot_preview_router)
 api.include_router(agent_activity_router)
 api.include_router(agent_prompts_router)

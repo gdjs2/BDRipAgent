@@ -93,7 +93,11 @@ def agent_request(ctx, inventory):
     elif inventory["mode"] == "align":
         phase = f"Aligning {inventory['candidate']['language']} subtitles against source dialogue"
     else:
-        phase = "Searching for missing subtitles"
+        phase = (
+            "Searching for alternative subtitles"
+            if inventory.get("search_mode") == "alternatives"
+            else "Searching for missing subtitles"
+        )
     if guidance and not guidance[-1]["recheck_completed"]:
         saved = subtitle_resume.load(ctx, inventory)
         if saved is not None:
@@ -326,6 +330,8 @@ def discover_subtitles(ctx):
         "title": ctx.job.title,
         "year": ctx.job.year,
         "original_languages": policy.original_languages,
+        "target_languages": policy.target_languages,
+        "search_mode": policy.search_mode,
     }
     limits = behavior()["integrations"].get("subtitle_discovery", {})
     timeout = subtitle_processing_timeout_seconds(discovery=True)
@@ -363,6 +369,8 @@ def discover_subtitles(ctx):
             "status": "searching",
             "signature": signature,
             "original_languages": policy.original_languages,
+            "target_languages": policy.target_languages,
+            "search_mode": policy.search_mode,
             "original_language_sources": [],
             "candidates": [],
             "added_tracks": [],
@@ -372,9 +380,18 @@ def discover_subtitles(ctx):
             "started_at": now().isoformat(),
         }
         checkpoint(ctx, report)
-        ctx.progress(None, phase="Searching for missing original-language, English and Chinese subtitles")
+        ctx.progress(
+            None,
+            phase="Searching for alternative subtitles"
+            if policy.search_mode == "alternatives"
+            else "Searching for missing original-language, English and Chinese subtitles",
+        )
         references = source_references(ctx)
-        if policy.original_languages and not missing_languages(tracks, policy.original_languages):
+        if (
+            policy.search_mode == "missing"
+            and (policy.original_languages or policy.target_languages)
+            and not missing_languages(tracks, policy.original_languages, policy.target_languages)
+        ):
             report.update(
                 status="complete",
                 missing=[],
@@ -392,6 +409,8 @@ def discover_subtitles(ctx):
                     "mode": "search",
                     "movie": {"title": ctx.job.title, "year": ctx.job.year, "imdb_id": ctx.job.imdb_id},
                     "original_languages": policy.original_languages,
+                    "target_languages": policy.target_languages,
+                    "search_mode": policy.search_mode,
                     "duration_seconds": ctx.job.analysis["video"]["duration"],
                     "source_fps": ctx.job.analysis["video"]["fps"],
                     "existing_subtitles": [
@@ -399,7 +418,12 @@ def discover_subtitles(ctx):
                         for t in tracks
                         if t["kind"] == "subtitles"
                     ],
-                    "known_missing": missing_languages(tracks, policy.original_languages),
+                    "known_missing": (
+                        policy.target_languages
+                        or list(dict.fromkeys([*policy.original_languages, "en", "zh-Hans", "zh-Hant"]))
+                        if policy.search_mode == "alternatives"
+                        else missing_languages(tracks, policy.original_languages, policy.target_languages)
+                    ),
                 },
             )["decision"]
         )
@@ -412,7 +436,11 @@ def discover_subtitles(ctx):
             summary=search.summary,
             status="processing",
         )
-        missing = missing_languages(tracks, originals)
+        missing = (
+            policy.target_languages or list(dict.fromkeys([*originals, "en", "zh-Hans", "zh-Hant"]))
+            if policy.search_mode == "alternatives"
+            else missing_languages(tracks, originals, policy.target_languages)
+        )
         remaining = set(missing)
         # Preserve the agent's quality/edition ranking; ASS or ZIP may contain
         # a better matching translation than a lower-ranked direct SRT.
@@ -438,6 +466,9 @@ def discover_subtitles(ctx):
                         acquired = process_file(
                             ctx, candidate, path, filename, receipt, references, index * 3 + file_index
                         )
+                        if policy.search_mode == "alternatives" and acquired["duplicate"]:
+                            entry["issues"].append(f"{filename}: this subtitle is already in the inventory")
+                            continue
                         report["added_tracks"].append(acquired)
                         remaining = {code for code in remaining if not covers(candidate.language, code)}
                         entry.update(status="added", track_id=acquired["track_id"], filename=filename)

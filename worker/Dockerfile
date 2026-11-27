@@ -1,8 +1,12 @@
 FROM ghcr.io/astral-sh/uv:0.9.6 AS uv
+FROM rust:1.88.0-slim-bookworm AS rust-toolchain
 
 # Build the official stable CLI on the same Debian release as the runtime.
 # Bookworm's handbrake-cli is 1.6.1; keep this release and checksum pinned together.
 FROM debian:bookworm-slim AS handbrake-build
+COPY --from=rust-toolchain /usr/local/cargo /usr/local/cargo
+COPY --from=rust-toolchain /usr/local/rustup /usr/local/rustup
+ENV CARGO_HOME=/usr/local/cargo RUSTUP_HOME=/usr/local/rustup PATH="/usr/local/cargo/bin:$PATH"
 ARG HANDBRAKE_VERSION=1.11.2
 ARG HANDBRAKE_SHA256=12b046350f2422dc28783ff94229aff4ba5fe5e683431e057355d36163b2593a
 ARG HANDBRAKE_BUILD_JOBS=4
@@ -12,8 +16,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libharfbuzz-dev libjansson-dev liblzma-dev libmp3lame-dev libnuma-dev \
     libogg-dev libopus-dev libsamplerate0-dev libspeex-dev libtheora-dev \
     libtool libtool-bin libturbojpeg0-dev libvorbis-dev libx264-dev libxml2-dev \
-    libvpx-dev m4 make meson nasm ninja-build patch pkg-config python3 tar zlib1g-dev \
+    libvpx-dev libssl-dev m4 make meson nasm ninja-build patch pkg-config python3 tar zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
+RUN cargo install cargo-c --version 0.10.13 --locked
 WORKDIR /build
 RUN curl --fail --location --retry 3 \
     "https://github.com/HandBrake/HandBrake/releases/download/${HANDBRAKE_VERSION}/HandBrake-${HANDBRAKE_VERSION}-source.tar.bz2" \
@@ -22,7 +27,7 @@ RUN curl --fail --location --retry 3 \
     && mkdir source && tar -xjf handbrake.tar.bz2 --strip-components=1 -C source \
     && rm handbrake.tar.bz2
 WORKDIR /build/source
-RUN ./configure --disable-gtk && make --directory=build --jobs=1 contrib.fetch
+RUN ./configure --disable-gtk --enable-libdovi && make --directory=build --jobs=1 contrib.fetch
 RUN make --directory=build --jobs="${HANDBRAKE_BUILD_JOBS}" \
     && install -D build/HandBrakeCLI /opt/handbrake/bin/HandBrakeCLI \
     && install -D COPYING /opt/handbrake/share/COPYING \

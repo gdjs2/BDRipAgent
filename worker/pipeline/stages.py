@@ -42,12 +42,36 @@ def analyze_source(ctx):
     result = (
         ctx.job.analysis if all(k in ctx.job.analysis for k in ("video", "crop", "tracks")) else analyze(ctx)
     )
+    if ctx.job.analysis.get("workflow") == "uhd":
+        from shared.hdr import hdr_info, validate_uhd_source
+
+        validate_uhd_source(result["video"])
+        info = hdr_info(result["video"])
+        label = (
+            "DV.HLG"
+            if info["dolby_vision"] and info["transfer"] == "arib-std-b67"
+            else "DV.HDR"
+            if info["dolby_vision"]
+            else "HDR10Plus"
+            if info["hdr10plus"]
+            else "HLG"
+            if info["transfer"] == "arib-std-b67"
+            else "HDR"
+            if info["hdr"]
+            else None
+        )
+        result = {**result, "hdr_label": label}
     path = ctx.output("metadata", "source-scan.json")
     write_json(path, result)
     ctx.artifact(path, "SOURCE_METADATA")
     from worker.pipeline.track_analysis import save_analysis
 
-    return lambda db, job: save_analysis(db, job, result)
+    def save(db, job):
+        save_analysis(db, job, result)
+        if ctx.job.analysis.get("workflow") == "uhd":
+            job.analysis = {**job.analysis, "hdr_label": result.get("hdr_label")}
+
+    return save
 
 
 def review_source_tracks(ctx):
@@ -147,6 +171,8 @@ def prepare_tracks(ctx):
         ctx.job.year,
         profiles()[ctx.job.analysis_profile]["codec"],
         [t for t in prepared if t["kind"] == "audio"],
+        resolution_class="2160p" if ctx.job.analysis.get("workflow") == "uhd" else "1080p",
+        dynamic_range=ctx.job.analysis.get("hdr_label"),
     )
 
     def save(db, job):
@@ -219,8 +245,29 @@ def encode(ctx):
         else "encode"
     )
     output = ctx.output(encode_dir, "video.mkv")
-    ctx.run(
-        encode_command(
+    if config["profile_snapshot"].get("workflow") == "uhd":
+        from shared.encoding import EncodeTarget
+        from shared.uhd import UHDEncodingOptions
+        from worker.adapters.uhd import encode_uhd_command
+
+        snapshot = config["profile_snapshot"]
+        command = encode_uhd_command(
+            ctx.settings.handbrake_bin,
+            ctx.source(),
+            output,
+            ctx.job.analysis["video"],
+            Crop(**ctx.job.analysis["crop"]),
+            UHDEncodingOptions.model_validate(
+                {key: value for key, value in snapshot.items() if key in UHDEncodingOptions.model_fields}
+            ),
+            EncodeTarget.model_validate(
+                {key: config[key] for key in ("rate_control", "crf", "bitrate_kbps") if key in config}
+            ),
+            dolby_vision_policy=snapshot.get("dolby_vision_policy", "preserve"),
+        )
+        ctx.progress(None, phase="Encoding UHD video with native HDR/DoVi metadata passthrough")
+    else:
+        command = encode_command(
             ctx.settings.handbrake_bin,
             ctx.source(),
             output,
@@ -230,7 +277,9 @@ def encode(ctx):
             config.get("crf"),
             rate_control=config.get("rate_control", "crf"),
             bitrate_kbps=config.get("bitrate_kbps"),
-        ),
+        )
+    ctx.run(
+        command,
         progress_parser=parse_progress,
         pausable=True,
     )
@@ -268,6 +317,10 @@ def validate(ctx):
         encoded = contained(ctx.workspace, ctx.job.analysis["encoded_path"], exists=True)
         steps["metadata"].progress(None, phase="Reading encoded video metadata")
         metadata = video_metadata(probe(ctx, encoded, "encoded-probe.json"))
+        if config["profile_snapshot"].get("workflow") == "uhd":
+            from worker.adapters.hdr import inspect
+
+            metadata = inspect(ctx, encoded, metadata, "encoded-metadata")
         steps["metadata"].done("Encoded metadata ready")
         ctx.log("Decoding source and encoded video to validate frame counts and timestamp correspondence")
 
@@ -290,6 +343,25 @@ def validate(ctx):
             encoded_pts,
             encoded.stat().st_size,
         )
+        from shared.hdr import hdr_info
+
+        if config["profile_snapshot"].get("workflow") == "uhd" and hdr_info(ctx.job.analysis["video"])["hdr"]:
+            from worker.adapters.hdr import validate_frame_metadata
+
+            report = validate_frame_metadata(
+                ctx.job.analysis["video"],
+                metadata,
+                original[3],
+                output[3],
+                Crop(**ctx.job.analysis["crop"]),
+                config["profile_snapshot"].get("dolby_vision_policy", "preserve"),
+            )
+            result["hdr_validation"] = report
+            result["errors"].extend(report["errors"])
+            result["valid"] = not result["errors"]
+            path = ctx.output("hdr", "frame-validation.json")
+            write_json(path, report)
+            ctx.artifact(path, "HDR_FRAME_VALIDATION")
         if result["valid"]:
             frame_index["frame_preview_index"] = save_preview_index(
                 ctx, ctx.source(), encoded, original, output
@@ -376,12 +448,6 @@ def mux_command(ctx, output):
 
 
 def mux(ctx):
-    # Legacy prepared jobs may predate the source-wide movie-language snapshot.
-    if "original_languages" not in ctx.job.analysis:
-        from backend.app.track_choices import original_languages
-
-        with session() as db:
-            ctx.job.analysis = {**ctx.job.analysis, "original_languages": original_languages(db, ctx.job)}
     smoke = is_smoke_test(ctx.job)
     smoke_ready = (
         ctx.job.analysis.get("encoding_skipped") is True
@@ -395,6 +461,12 @@ def mux(ctx):
         raise ValueError("Smoke remux requires a readable source and explicitly skipped encode validation")
     if not smoke and not ctx.job.validation.get("valid"):
         raise ValueError("Remux requires a passing validation report")
+    # Legacy prepared jobs may predate the source-wide movie-language snapshot.
+    if "original_languages" not in ctx.job.analysis:
+        from backend.app.track_choices import original_languages
+
+        with session() as db:
+            ctx.job.analysis = {**ctx.job.analysis, "original_languages": original_languages(db, ctx.job)}
     unresolved = [
         t
         for t in ctx.job.analysis["prepared_tracks"]
@@ -472,6 +544,16 @@ def mux(ctx):
         ):
             if bool(p.get(flag, False)) != bool(expected.get(key, False)):
                 raise ValueError(f"Final mux did not preserve {key}")
+    if ctx.job.analysis.get("workflow") == "uhd" and not smoke:
+        from worker.adapters.hdr import verify_mux
+
+        verify_mux(
+            ctx,
+            contained(ctx.workspace, ctx.job.analysis["encoded_path"], exists=True),
+            temporary,
+            ctx.job.analysis["encoded_video"],
+            video_metadata(probe(ctx, temporary, "final-probe.json")),
+        )
     ctx.check()
     temporary.replace(output)
     ctx.artifact(output, "SMOKE_TEST_MKV" if smoke else "FINAL_MKV", storage="completed")

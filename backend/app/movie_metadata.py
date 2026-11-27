@@ -135,7 +135,16 @@ def normalize_movie(imdb_id, raw):
             filenames = {codec: release_name(title, year, codec) + ".mkv" for codec in ("x264", "x265")}
         except ValueError:
             continue  # An IMDb-provided romanized AKA may still form a usable filename.
-        options.append({"title": title, "filenames": filenames})
+        options.append(
+            {
+                "title": title,
+                "filenames": filenames,
+                "filenames_2160p": {
+                    codec: release_name(title, year, codec, resolution_class="2160p") + ".mkv"
+                    for codec in ("x264", "x265")
+                },
+            }
+        )
         if len(options) == 50:
             break
     if not options:

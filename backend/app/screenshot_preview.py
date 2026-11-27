@@ -93,7 +93,9 @@ class ScreenshotPreview:
             number = indexed_number(points, pts)
             if number is None or not first <= number <= last:
                 continue
-            image = frame.to_image()
+            from shared.hdr import review_image
+
+            image = review_image(frame, source.display_video or {})
             image.thumbnail((1280, 720))
             data = io.BytesIO()
             image.save(data, format="JPEG", quality=90)
@@ -162,7 +164,9 @@ class ScreenshotPreview:
             raise HTTPException(422, "This source frame has no matching encoded frame")
         info = pair_info(source, number, pairs[number])
         # The still image shows the exact encoded frame, not a frame from the preview transcode.
-        image = pairs[number][1].to_image()
+        from shared.hdr import review_image
+
+        image = review_image(pairs[number][1], source.display_video or {})
         image.thumbnail((1280, 720))
         data = io.BytesIO()
         image.save(data, format="JPEG", quality=90)
@@ -179,6 +183,7 @@ async def info(job_id: UUID, request: Request, db: DB):
         "indexed": source.preview is not None,
         "version": source.version,
         "duration": source.duration,
+        "display_transform": media.get("display_transform"),
         "frames": len(source.points),
         "video": video,
         "playback": f"/api/jobs/{job_id}/screenshots/preview/playback/index.m3u8?v={source.version}&video={video}",
