@@ -105,7 +105,7 @@ def main():
                         "imdb_url": "https://www.imdb.com/title/tt0000001/",
                         "release_date": "1999-03-31",
                         "plot": "Fixture plot",
-                        "poster_url": "",
+                        "poster_url": "https://m.media-amazon.com/images/M/MV5Bdefault@._V1_.jpg",
                     },
                 }
             )
@@ -184,6 +184,7 @@ def main():
         # Disabling uploads must ignore even successfully cached URLs and work
         # without a token, while retaining the upstream empty section heading.
         offline = {**request, "details": {**request["details"], "upload_screenshots": False}}
+        offline["poster_url"] = "https://img9.doubanio.com/view/photo/l/public/p111.jpg"
         with patch.object(
             screenshots, "upload_screenshots_cached", side_effect=AssertionError("No uploads requested")
         ):
@@ -191,6 +192,8 @@ def main():
         offline_post = (root / "output" / (movie.stem + ".bbcode.txt")).read_text()
         assert ".Comparisons" in offline_post and "[URL=" not in offline_post
         assert "images.example" not in offline_post
+        assert "https://m.media-amazon.com/images/M/MV5Bdefault@._V1_.jpg" in offline_post
+        assert "doubanio.com" not in offline_post
         assert offline_result["uploaded_images"] == 0 and offline_result["screenshots"] == []
         assert offline_result["upload_screenshots"] is False
         assert verify_torrent(torrent_path, package)
@@ -209,7 +212,7 @@ def main():
             "[b]自定义电影介绍[/b]\nFirst paragraph.\n\nSecond paragraph with [i]formatting[/i]."
         )
         normal_request["details"] = {**normal_request["details"], "movie_description": custom_description}
-        chosen_poster = "https://img9.doubanio.com/view/photo/l/public/p111.jpg"
+        chosen_poster = "https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg"
         normal_request["poster_url"] = chosen_poster
         with patch.object(screenshots, "upload_image", upload):
             normal_result = run(normal_request, "fixture-token")

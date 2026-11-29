@@ -1,16 +1,19 @@
-"""Find poster alternatives at the current, identity-checked movie information URL."""
+"""Find IMDb/Amazon posters independently of the Chinese description provider."""
 
 import asyncio
+import re
 from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import Field
+from starlette.concurrency import run_in_threadpool
 
-from backend.app.release_description import GenerateDescription, generate_for_naming, request_ptgen, resource
+from backend.app.movie_metadata import IMDbLookupError, fetch_movie
+from backend.app.release_description import GenerateDescription, generate_for_naming, resource
 from shared.db import session
-from shared.posters import checked_image, poster_url
+from shared.posters import amazon_poster, checked_image, poster_key
 from shared.release_naming import check_identity
 
 router = APIRouter()
@@ -67,58 +70,55 @@ class FindPosters(GenerateDescription):
 async def find(job_id: UUID, body: FindPosters):
     from backend.app.services import get_job
 
-    _, _, canonical = resource(body.url)
+    provider, ident, canonical = resource(body.url)
     with session() as db:
         job = get_job(db, str(job_id))
         imdb_id, draft = job.imdb_id, dict(job.analysis.get("release_naming", {}))
-    if draft.get("source_url") == canonical and draft.get("description"):
-        generated = {"description": draft["description"], "source_url": canonical}
-    else:
+    if provider == "imdb":
+        if imdb_id and imdb_id != ident:
+            raise ValueError("The movie link belongs to a different IMDb title.")
+        imdb_id = ident
+    elif draft.get("source_url") == canonical and draft.get("description"):
+        check_identity(draft["description"], imdb_id)
+    # Existing jobs use their IMDb identity even when the description URL is Douban.
+    # Manual jobs need an explicit IMDb link or an unambiguous PT-Gen cross-reference.
+    if not imdb_id:
         generated = await generate_for_naming(GenerateDescription(url=canonical))
-    check_identity(generated["description"], imdb_id)
-    provider, ident, source_url = resource(generated["source_url"])
-    posters, warnings, more = [], [], False
-    current = poster_url(generated["description"])
-    if current and body.page == 0:
-        try:
-            checked_image(current)
-            posters.append({"url": current, "thumbnail_url": current, "label": "Provider default"})
-        except ValueError:
-            pass
-    if provider in {"douban", "tmdb"}:
-        try:
-            gallery = await request_ptgen(f"/poster-gallery/{provider}/{ident}?page={body.page}")
-            candidates = gallery.get("posters")
-            if not isinstance(candidates, list):
-                raise HTTPException(502, "The poster provider returned an invalid gallery")
-            for item in candidates[:30]:
-                try:
-                    url = checked_image(item["url"])
-                    thumbnail = checked_image(item["thumbnail_url"])
-                except (ValueError, KeyError, TypeError):
-                    continue
-                posters.append(
-                    {"url": url, "thumbnail_url": thumbnail, "label": str(item.get("label", "Poster"))[:120]}
-                )
-            more = gallery.get("has_more") is True and body.page < 9
-        except HTTPException as error:
-            if not posters:
-                raise
-            warnings.append(str(error.detail))
-    else:
-        warnings.append(
-            "Only the current IMDb poster is available. Use a Douban or TMDB movie link to browse alternatives."
-        )
-    # CDN hosts and sizes can differ for the same Douban photograph.
+        ids = set(re.findall(r"imdb\.com/title/(tt\d{7,10})", generated["description"], re.I))
+        if len(ids) != 1:
+            raise ValueError("Enter this movie's IMDb URL to find Amazon-hosted posters.")
+        imdb_id = ids.pop().lower()
+    try:
+        gallery = await run_in_threadpool(fetch_movie, imdb_id, posters=True)
+    except IMDbLookupError as error:
+        raise HTTPException(
+            error.status_code, "IMDb posters are unavailable. Your saved poster is unchanged."
+        ) from None
+    if (
+        not isinstance(gallery, dict)
+        or gallery.get("imdb_id") != imdb_id
+        or not isinstance(gallery.get("posters"), list)
+    ):
+        raise HTTPException(502, "IMDb returned an invalid poster gallery")
     unique = {}
-    for item in posters:
-        key = item["url"].rsplit("/", 1)[-1] if ".doubanio.com/" in item["url"] else item["url"]
-        unique[key] = item
+    for item in gallery["posters"][:51]:
+        if not isinstance(item, dict):
+            continue
+        url, thumbnail = amazon_poster(item.get("url")), amazon_poster(item.get("thumbnail_url"))
+        if url and thumbnail:
+            unique.setdefault(
+                poster_key(url),
+                {
+                    "url": url,
+                    "thumbnail_url": thumbnail,
+                    "label": str(item.get("label", "IMDb poster"))[:120],
+                },
+            )
     return {
         "posters": list(unique.values()),
-        "source_url": source_url,
-        "provider": provider,
-        "page": body.page,
-        "has_more": more,
-        "warnings": warnings,
+        "source_url": f"https://www.imdb.com/title/{imdb_id}/",
+        "provider": "imdb",
+        "page": 0,
+        "has_more": False,
+        "warnings": gallery.get("warnings", []),
     }

@@ -674,15 +674,18 @@ after a failure. The release tab exposes task status, source evidence and the
 agent transcript. Missing Chinese metadata or an identity conflict requires
 manual review; it never silently substitutes a different movie.
 
-Use **Movie poster → Choose poster** to browse the current movie-information
-URL's poster gallery. Douban supports additional pages; TMDB uses its movie
-poster collection and the configured API key. IMDb links use an identity-checked
-Douban match when available, otherwise keep the current poster. Cards show the
+Use **Movie poster → Choose poster** to browse IMDb posters hosted on Amazon
+(`m.media-amazon.com`). The job's IMDb identity determines the posters, even
+when the description comes from Douban. Releases use IMDb's default cover
+automatically; alternative posters are available when IMDb permits gallery access.
+Gallery failures retain the default cover, without switching image providers. Cards show the
 selected image and link to full-size previews. Choosing a poster replaces only
 the leading image in the editable BBCode, preserving your description and inline
 images. **Save details** shares the choice across encodes of the same source.
-Release generation uses it as the post's header poster and avoids duplicating
-that image inside the description. Failed gallery requests leave the current
+Release generation uses an Amazon-hosted selection as the post's header poster
+and avoids duplicating that image inside the description. Legacy Douban/TMDB
+leading images are replaced with the IMDb default in generated releases;
+description text and inline images are preserved. Failed gallery requests leave the current
 poster and text intact.
 Review the result and use **Save release details** to share it across encodes
 of that source. Generation failures leave your text unchanged. A failed default

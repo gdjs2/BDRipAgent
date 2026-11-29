@@ -16,7 +16,7 @@ from shared.encoding import is_smoke_test
 from shared.hdr import describe_hdr
 from shared.models import Task
 from shared.paths import artifact_root, contained, job_dir, write_json
-from shared.posters import poster_url, without_poster
+from shared.posters import amazon_poster, poster_url, without_poster
 from shared.release import selected_pairs
 from worker.adapters.release_progress import ReleaseProgressReader
 from worker.pipeline.artifact_archives import ARCHIVE_KIND
@@ -105,7 +105,7 @@ def generate(ctx):
         request,
         {
             "details": {**details, "movie_description": without_poster(details.get("movie_description", ""))},
-            "poster_url": poster_url(details.get("movie_description", "")),
+            "poster_url": amazon_poster(poster_url(details.get("movie_description", ""))),
             "title": ctx.job.title,
             "release_name": ctx.job.release_name,
             "year": ctx.job.year,

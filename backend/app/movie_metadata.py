@@ -44,7 +44,7 @@ def normalize_imdb_id(value):
     return value.lower()
 
 
-def fetch_movie(imdb_id):
+def fetch_movie(imdb_id, *, posters=False):
     # imdbinfo has no per-call timeout. A separate process gives the entire
     # lookup a deadline and isolates its client/cache state from API requests.
     env = {
@@ -70,14 +70,29 @@ def fetch_movie(imdb_id):
             result = subprocess.run(
                 # Exclude the script directory from sys.path: app/queue.py
                 # must not shadow the stdlib queue used by the HTTP client.
-                [sys.executable, "-I", str(Path(__file__).with_name("imdb_provider.py")), imdb_id],
+                [sys.executable, "-I", str(Path(__file__).with_name("imdb_provider.py")), imdb_id]
+                + (["--posters"] if posters else []),
                 cwd=directory,
                 env=env,
                 capture_output=True,
                 text=True,
                 timeout=get_settings().imdb_timeout_seconds,
             )
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as error:
+            if posters and error.stdout:
+                try:
+                    partial = json.loads(error.stdout.splitlines()[-1])
+                    if (
+                        isinstance(partial, dict)
+                        and partial.get("imdb_id") == imdb_id
+                        and partial.get("posters")
+                    ):
+                        partial["warnings"] = [
+                            "IMDb poster alternatives timed out. Showing the default cover."
+                        ]
+                        return partial
+                except (ValueError, TypeError, IndexError):
+                    pass
             logger.warning("IMDb lookup timed out for %s", imdb_id)
             raise IMDbLookupError("IMDb lookup timed out. Please try again.", 504) from None
     if result.returncode == 4:
@@ -105,8 +120,8 @@ def fetch_movie(imdb_id):
             "IMDb lookup is unavailable. Please try again or enter the title and year manually."
         )
     try:
-        return json.loads(result.stdout)
-    except (ValueError, TypeError):
+        return json.loads(result.stdout.splitlines()[-1] if posters else result.stdout)
+    except (ValueError, TypeError, IndexError):
         raise IMDbLookupError("IMDb returned an unreadable response. Please try again.") from None
 
 

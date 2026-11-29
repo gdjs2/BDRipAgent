@@ -32,3 +32,17 @@ def checked_image(value):
 def without_poster(description):
     match = LEADING_POSTER.match(description)
     return description[match.end() :].lstrip() if match else description
+
+
+def amazon_poster(value):
+    """Only IMDb's Amazon-hosted covers may override the release header."""
+    try:
+        checked_image(value)
+    except (ValueError, TypeError):
+        return ""
+    return value if urlsplit(value).hostname in {"m.media-amazon.com", "ia.media-amazon.com"} else ""
+
+
+def poster_key(value):
+    parsed = urlsplit(value)
+    return parsed.path.split("._", 1)[0] if amazon_poster(value) else value

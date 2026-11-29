@@ -202,12 +202,26 @@ def test_changed_details_clear_stale_release_results(client, ready_release):
 
 
 @pytest.mark.parametrize("automatic_description", [False, True])
+@pytest.mark.parametrize(
+    "selected_poster",
+    [
+        "",
+        "https://img9.doubanio.com/view/photo/l/public/p111.jpg",
+        "https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg",
+    ],
+)
 def test_worker_uses_only_selected_pairs_and_registers_outputs(
-    client, ready_release, environment, monkeypatch, automatic_description
+    client, ready_release, environment, monkeypatch, automatic_description, selected_poster
 ):
     from worker.runtime import TaskContext
     from worker.tasks import execute
 
+    text = (
+        "[b]Automatically generated movie description[/b]"
+        if automatic_description
+        else "User-edited description"
+    )
+    description = f"[img]{selected_poster}[/img]\n\n{text}" if selected_poster else text
     if automatic_description:
         from backend.app import release_description
 
@@ -218,10 +232,11 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
 
         async def generate_description(body):
             assert body.url == "tt27811632"
-            return {"description": "[b]Automatically generated movie description[/b]"}
+            return {"description": description}
 
         monkeypatch.setattr(release_description, "generate", generate_description)
-    job = client.post(f"/api/jobs/{ready_release}/release", json=DETAILS).json()
+    details = {**DETAILS, "movie_description": "" if automatic_description else description}
+    job = client.post(f"/api/jobs/{ready_release}/release", json=details).json()
     task_id = next(t["id"] for t in job["tasks"] if t["type"] == "generate_release")
     from tests.test_source_sharing import peer
 
@@ -235,10 +250,8 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
         request = json.loads(Path(command[-1]).read_text())
         requests.append(request)
         assert request["details"]["source"] == DETAILS["source"]
-        if automatic_description:
-            assert (
-                request["details"]["movie_description"] == "[b]Automatically generated movie description[/b]"
-            )
+        assert request["details"]["movie_description"] == text
+        assert request["poster_url"] == (selected_poster if "media-amazon.com/" in selected_poster else "")
         assert request["details"]["source"] != Path(ctx.job.source_path).name
         assert "source" not in request  # One authoritative user-entered source.
         assert [p["candidate_id"] for p in request["pairs"]] == [1]
@@ -278,6 +291,7 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
     assert any(a["artifact_type"] == "RELEASE_BBCODE" for a in job["artifacts"])
     assert len(requests) == 1
     result = job["analysis"]["release_result"]
+    assert result["details"]["movie_description"] == description
     assert result["package_storage"] == "artifacts"
     assert Path(result["package_path"]).name == job["release_name"]
     assert " [ART] " in result["bundle_path"]

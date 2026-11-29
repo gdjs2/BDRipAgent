@@ -1,14 +1,15 @@
 import httpx
 import pytest
-from fastapi import HTTPException
 
 from backend.app import release_posters
+from backend.app.movie_metadata import IMDbLookupError
 from shared.db import session
 from shared.models import MovieJob
-from shared.posters import checked_image, poster_url, without_poster
+from shared.posters import amazon_poster, checked_image, poster_url, without_poster
 
-DEFAULT = "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p111.jpg"
-ALTERNATIVE = "https://img3.doubanio.com/view/photo/l/public/p222.jpg"
+DEFAULT = "https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg"
+ALTERNATIVE = "https://m.media-amazon.com/images/M/MV5B222@._V1_.jpg"
+DOUBAN = "https://img9.doubanio.com/view/photo/l/public/p111.jpg"
 DESCRIPTION = (
     f"[img]{DEFAULT}[/img]\n\n◎片　　名　测试电影\nhttps://www.imdb.com/title/tt27811632/\n\n用户修改的简介。"
 )
@@ -48,27 +49,126 @@ def setup_movie(new_job):
     return ident
 
 
+def test_legacy_provider_posters_cannot_override_the_amazon_release_cover():
+    from worker.adapters.release_runner import release_poster
+
+    for value in [
+        DOUBAN,
+        "https://image.tmdb.org/t/p/original/a.jpg",
+        "https://m.media-amazon.com.evil/a.jpg",
+        "",
+    ]:
+        assert amazon_poster(value) == ""
+        assert release_poster(value, DEFAULT) == DEFAULT
+    assert amazon_poster(ALTERNATIVE) == ALTERNATIVE
+    assert release_poster(ALTERNATIVE, DEFAULT) == ALTERNATIVE
+
+
+def test_gallery_failure_keeps_imdb_default_and_does_not_use_douban(client, new_job, monkeypatch):
+    ident = setup_movie(new_job)
+    with session() as db:
+        job = db.get(MovieJob, ident)
+        job.analysis = {
+            **job.analysis,
+            "release_naming": {
+                "source_url": "https://movie.douban.com/subject/26967871/",
+                "description": DESCRIPTION.replace(DEFAULT, DOUBAN),
+            },
+        }
+        db.commit()
+    monkeypatch.setattr(
+        release_posters,
+        "fetch_movie",
+        lambda *a, **k: {
+            "imdb_id": "tt27811632",
+            "posters": [{"url": DEFAULT, "thumbnail_url": DEFAULT}],
+            "warnings": ["Gallery unavailable"],
+        },
+    )
+    result = client.post(
+        f"/api/jobs/{ident}/release/posters", json={"url": "https://movie.douban.com/subject/26967871/"}
+    )
+    assert result.status_code == 200
+    assert [p["url"] for p in result.json()["posters"]] == [DEFAULT]
+    assert result.json()["warnings"]
+
+
+def test_gallery_identity_mismatch_is_rejected(client, new_job, monkeypatch):
+    ident = setup_movie(new_job)
+    monkeypatch.setattr(
+        release_posters, "fetch_movie", lambda *a, **k: {"imdb_id": "tt1234567", "posters": []}
+    )
+    assert client.post(f"/api/jobs/{ident}/release/posters", json={"url": "tt27811632"}).status_code == 502
+
+
+def test_poster_subprocess_retains_flushed_default_on_gallery_timeout(monkeypatch):
+    import json
+    import subprocess
+
+    from backend.app import movie_metadata
+
+    payload = {"imdb_id": "tt27811632", "posters": [{"url": DEFAULT}], "warnings": []}
+
+    def timeout(argv, **kwargs):
+        assert argv[-1] == "--posters" and "-I" in argv
+        raise subprocess.TimeoutExpired(argv, 25, output=(json.dumps(payload) + "\n").encode())
+
+    monkeypatch.setattr(movie_metadata.subprocess, "run", timeout)
+    result = movie_metadata.fetch_movie("tt27811632", posters=True)
+    assert result["posters"] == payload["posters"] and result["warnings"]
+
+
+def test_imdb_gallery_includes_only_posters_and_retains_default_on_errors(capsys):
+    import json
+    from types import SimpleNamespace
+
+    from backend.app.imdb_provider import posters
+
+    movie = SimpleNamespace(imdbId="tt27811632", cover_url=DEFAULT)
+    gallery = SimpleNamespace(
+        imdb_id="27811632",
+        items=[
+            SimpleNamespace(type="poster", url=ALTERNATIVE, caption="Alternative poster"),
+            SimpleNamespace(type="still_frame", url=DOUBAN, caption="A scene"),
+        ],
+    )
+    provider = SimpleNamespace(get_media_gallery=lambda *a, **k: gallery)
+    posters(provider, movie)
+    result = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert [p["url"] for p in result["posters"]] == [DEFAULT, ALTERNATIVE]
+    gallery.imdb_id = "1234567"
+    posters(provider, movie)
+    result = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert [p["url"] for p in result["posters"]] == [DEFAULT] and result["warnings"]
+
+
 def test_poster_gallery_is_read_only_bound_to_current_movie_and_deduplicated(client, new_job, monkeypatch):
     ident = setup_movie(new_job)
     before = client.get(f"/api/jobs/{ident}").json()
 
-    async def request(path):
-        assert path == "/poster-gallery/douban/26967871?page=0"
+    def request(imdb_id, *, posters):
+        assert imdb_id == "tt27811632" and posters
         return {
+            "imdb_id": imdb_id,
             "posters": [
-                {"url": DEFAULT.replace("m_ratio_poster", "l"), "thumbnail_url": DEFAULT, "label": "Main"},
+                {"url": DEFAULT, "thumbnail_url": DEFAULT, "label": "IMDb default"},
+                {"url": DEFAULT.replace("._V1_", "._V1_SX300_"), "thumbnail_url": DEFAULT},
                 {"url": ALTERNATIVE, "thumbnail_url": ALTERNATIVE, "label": "Alternative"},
+                {"url": DOUBAN, "thumbnail_url": DOUBAN},
                 {"url": "https://evil.example/a.jpg", "thumbnail_url": DEFAULT},
             ],
-            "has_more": True,
+            "warnings": [],
         }
 
-    monkeypatch.setattr(release_posters, "request_ptgen", request)
+    monkeypatch.setattr(release_posters, "fetch_movie", request)
     response = client.post(
         f"/api/jobs/{ident}/release/posters", json={"url": "https://movie.douban.com/subject/26967871/"}
     )
     assert response.status_code == 200, response.text
-    assert len(response.json()["posters"]) == 2 and response.json()["has_more"]
+    assert len(response.json()["posters"]) == 2 and not response.json()["has_more"]
+    assert response.json()["source_url"] == "https://www.imdb.com/title/tt27811632/"
+    assert response.json()["provider"] == "imdb"
+    assert response.json()["posters"][0]["url"] == DEFAULT
     assert client.get(f"/api/jobs/{ident}").json() == before
     body = {
         "chinese_name": "测试电影",
@@ -84,21 +184,16 @@ def test_poster_gallery_is_read_only_bound_to_current_movie_and_deduplicated(cli
 def test_posters_preserve_current_choice_when_provider_is_unavailable(client, new_job, monkeypatch):
     ident = setup_movie(new_job)
 
-    async def fail(path):
-        raise HTTPException(502, "Poster provider unavailable")
+    def fail(*args, **kwargs):
+        raise IMDbLookupError("Poster provider unavailable")
 
-    monkeypatch.setattr(release_posters, "request_ptgen", fail)
+    monkeypatch.setattr(release_posters, "fetch_movie", fail)
+    before = client.get(f"/api/jobs/{ident}").json()
     result = client.post(
         f"/api/jobs/{ident}/release/posters", json={"url": "https://movie.douban.com/subject/26967871/"}
-    ).json()
-    assert result["posters"][0]["url"] == DEFAULT and result["warnings"]
-    assert (
-        client.post(
-            f"/api/jobs/{ident}/release/posters",
-            json={"url": "https://movie.douban.com/subject/26967871/", "page": 1},
-        ).status_code
-        == 502
     )
+    assert result.status_code == 502
+    assert client.get(f"/api/jobs/{ident}").json() == before
 
 
 def test_poster_routes_reject_other_movies_arbitrary_urls_and_unauthenticated_requests(
@@ -106,11 +201,7 @@ def test_poster_routes_reject_other_movies_arbitrary_urls_and_unauthenticated_re
 ):
     ident = setup_movie(new_job)
 
-    async def other(body):
-        return {"description": DESCRIPTION.replace("tt27811632", "tt1234567"), "source_url": body.url}
-
-    monkeypatch.setattr(release_posters, "generate_for_naming", other)
-    for url in ["https://movie.douban.com/subject/12345/", "http://127.0.0.1/admin"]:
+    for url in ["https://www.imdb.com/title/tt1234567/", "http://127.0.0.1/admin"]:
         assert client.post(f"/api/jobs/{ident}/release/posters", json={"url": url}).status_code == 409
     assert (
         client.post(f"/api/jobs/{ident}/release/posters", json={"url": "tt27811632", "page": 10}).status_code
@@ -124,7 +215,7 @@ def test_poster_preview_sends_provider_referer_without_operator_credentials(clie
     original = httpx.AsyncClient
 
     def response(request):
-        assert request.headers["referer"] == "https://movie.douban.com/"
+        assert request.headers["referer"] == "https://www.imdb.com/"
         assert "authorization" not in request.headers and "cookie" not in request.headers
         return httpx.Response(200, content=b"poster-bytes", headers={"content-type": "image/jpeg"})
 

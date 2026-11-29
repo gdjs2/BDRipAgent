@@ -27,6 +27,22 @@ def metadata_provider():
     return f"imdbinfo {version('imdbinfo')}"
 
 
+def release_poster(selected, default):
+    # This bridge runs in the pinned renderer environment, outside the app package.
+    if isinstance(selected, str) and not re.search(r"[\s\[\]\x00-\x1f]", selected):
+        try:
+            url = urlparse(selected)
+            if (
+                url.scheme == "https"
+                and url.hostname in {"m.media-amazon.com", "ia.media-amazon.com"}
+                and not (url.username or url.password or url.port or url.fragment)
+            ):
+                return selected
+        except ValueError:
+            pass
+    return default
+
+
 def checked_metadata(record, imdb_id, provider):
     if (
         not isinstance(record, dict)
@@ -376,7 +392,7 @@ def run(request, token):
         "movie_name": request["title"],
         "english_name": display_release_name(release_name),
         **details,
-        "poster_url": request.get("poster_url") or info["poster_url"],
+        "poster_url": release_poster(request.get("poster_url"), info["poster_url"]),
         "encoder": encoder,
         "source": source,
         "encoder_info": encoder_info,

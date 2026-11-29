@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "./api";
-import { descriptionPoster, posterKey, selectPoster } from "./posters";
+import {
+  amazonPoster,
+  descriptionPoster,
+  posterKey,
+  selectPoster,
+} from "./posters";
 
 type Poster = { url: string; thumbnail_url: string; label: string };
 type Gallery = {
@@ -56,7 +61,8 @@ export function PosterPicker({
   const version = useRef(0);
   const currentUrl = useRef(url);
   currentUrl.current = url;
-  const current = descriptionPoster(description);
+  const saved = amazonPoster(descriptionPoster(description));
+  const current = saved || gallery?.posters[0]?.url || "";
   const search = useMutation({
     mutationFn: (request: { url: string; page: number; version: number }) =>
       api<Gallery>(`/jobs/${jobId}/release/posters`, {
@@ -96,14 +102,16 @@ export function PosterPicker({
     <section className="poster-picker" aria-label="Movie poster selection">
       <h3>Movie poster</h3>
       <p>
-        Browse posters for the movie at the current information URL. Your
-        selection changes only the leading poster image; the rest of your
-        description is preserved.
+        Browse IMDb posters hosted on Amazon. Release BBCode uses the IMDb
+        default cover unless you choose another poster here. Your description
+        text is preserved; Douban images are replaced in the release header.
       </p>
       {current && (
         <div className="poster-current">
           <PosterImage url={current} label="Current movie poster" />
-          <span>Current poster</span>
+          <span>
+            {saved ? "Current poster" : "IMDb default (used automatically)"}
+          </span>
         </div>
       )}
       <button
@@ -127,7 +135,7 @@ export function PosterPicker({
               disabled={disabled || search.isPending || !url.trim()}
               onClick={() => find()}
             >
-              Find posters at current URL
+              Find IMDb posters
             </button>
           </div>
           {search.isPending && <p role="status">Finding movie posters…</p>}
@@ -140,13 +148,7 @@ export function PosterPicker({
             <>
               <p className="muted">
                 {gallery.posters.length} poster
-                {gallery.posters.length === 1 ? "" : "s"} from{" "}
-                {gallery.provider === "tmdb"
-                  ? "TMDB"
-                  : gallery.provider === "douban"
-                    ? "Douban"
-                    : "IMDb"}
-                .{" "}
+                {gallery.posters.length === 1 ? "" : "s"} from IMDb (Amazon).{" "}
                 <a href={gallery.source_url} target="_blank" rel="noreferrer">
                   Open movie information
                 </a>
@@ -164,8 +166,8 @@ export function PosterPicker({
               ))}
               {!gallery.posters.length && (
                 <p role="status">
-                  No posters were found at this movie link. Try a Douban or TMDB
-                  movie URL.
+                  No Amazon-hosted posters were found for this movie. Check its
+                  IMDb entry and try again later.
                 </p>
               )}
               <div className="poster-grid">

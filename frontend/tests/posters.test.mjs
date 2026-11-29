@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {descriptionPoster, posterKey, selectPoster} from '../src/posters.ts';
+import {amazonPoster, descriptionPoster, posterKey, selectPoster} from '../src/posters.ts';
 
 const original='https://img9.doubanio.com/view/photo/m/public/p111.jpg';
 const chosen='https://img3.doubanio.com/view/photo/l/public/p222.jpg';
@@ -12,4 +12,12 @@ test('poster selection preserves edited text and inline images exactly',()=>{
   assert.equal(descriptionPoster(`[center][img]${original}[/img][/center]`),original);
   assert.equal(descriptionPoster(`[center][img]${original}[/img]Centered text[/center]`),'');
   assert.equal(posterKey(original),posterKey(original.replace('img9','img3').replace('/m/','/l/')));
+});
+
+test('release posters use Amazon covers and deduplicate resized versions',()=>{
+  const cover='https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg';
+  assert.equal(amazonPoster(cover),cover);
+  assert.equal(amazonPoster(original),'');
+  assert.equal(amazonPoster('https://m.media-amazon.com.evil/poster.jpg'),'');
+  assert.equal(posterKey(cover),posterKey(cover.replace('._V1_','._V1_SX300_')));
 });

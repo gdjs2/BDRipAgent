@@ -21,11 +21,29 @@ export function descriptionPoster(description: string): string {
 export function posterKey(url: string): string {
   try {
     const parsed = new URL(url);
+    if (amazonPoster(url)) return parsed.pathname.split("._", 1)[0];
     return /^img\d+\.doubanio\.com$/.test(parsed.hostname)
       ? parsed.pathname.split("/").at(-1) || url
       : url;
   } catch {
     return url;
+  }
+}
+
+export function amazonPoster(value: string): string {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      /^(m|ia)\.media-amazon\.com$/.test(url.hostname) &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      !url.hash &&
+      !/[\s\[\]\x00-\x1f]/.test(value)
+      ? value
+      : "";
+  } catch {
+    return "";
   }
 }
 
