@@ -2892,6 +2892,7 @@ label.track:has(> input[type="checkbox"]) {
 }
 .library-source .job-row {
   margin: 0;
+  padding-inline: 1rem;
   border-radius: 0;
 }
 .subtitle-alternatives {
