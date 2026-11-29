@@ -145,6 +145,7 @@ def register_upload(
                     999_999,
                     *native_ids,
                     *(t["track_id"] for t in [*uploads, *record.data.get("removed_uploads", [])]),
+                    *(e["track_id"] for e in record.data.get("audio_imports", []) if e.get("track_id")),
                 ]
             )
             + 1

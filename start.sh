@@ -54,8 +54,8 @@ awk -v app_uid="${APP_UID:-${SUDO_UID:-$(id -u)}}" -v app_gid="${APP_GID:-${SUDO
     return value
   }
   BEGIN {
-    keys[1] = "API_TOKEN"; keys[2] = "AGENT_TOKEN"; keys[3] = "POSTGRES_PASSWORD"
-    for (i = 1; i <= 3; i++) wanted[keys[i]] = 1
+    keys[1] = "API_TOKEN"; keys[2] = "AGENT_TOKEN"; keys[3] = "POSTGRES_PASSWORD"; keys[4] = "PTGEN_API_TOKEN"
+    for (i = 1; i <= 4; i++) wanted[keys[i]] = 1
   }
   {
     key = $0
@@ -93,7 +93,7 @@ awk -v app_uid="${APP_UID:-${SUDO_UID:-$(id -u)}}" -v app_gid="${APP_GID:-${SUDO
   }
   END {
     if (!failed) {
-      for (i = 1; i <= 3; i++) if (!seen[keys[i]]) print keys[i] "=" fresh()
+      for (i = 1; i <= 4; i++) if (!seen[keys[i]]) print keys[i] "=" fresh()
       if (!("APP_UID" in ids)) print "APP_UID=" app_uid
       if (!("APP_GID" in ids)) print "APP_GID=" app_gid
     }
@@ -164,7 +164,7 @@ with session() as db:
 fi
 
 printf 'Building application services; existing encoder containers will be preserved.\n'
-build_services=(api frontend worker crf agent permissions)
+build_services=(api frontend worker crf agent permissions ptgen douban-browser)
 if "$legacy_busy"; then build_services+=(general-upgrade); fi
 "${compose[@]}" build "${build_services[@]}"
 printf 'Preparing generated-file ownership for %s:%s (source videos are untouched).\n' "$app_uid" "$app_gid"
@@ -184,7 +184,7 @@ if not any("ok" in item.get(node, {}) for item in reply):
     raise SystemExit("Could not drain the legacy consumer; existing encodes remain running")
 '
 fi
-application_services=(api agent frontend crf)
+application_services=(api agent frontend crf ptgen douban-browser)
 if "$legacy_busy"; then application_services+=(general-upgrade); else application_services+=(worker); fi
 if ! "${compose[@]}" up -d --no-deps --wait --wait-timeout 180 "${application_services[@]}"; then
   printf '\nInspect startup errors with: docker compose logs --tail=100 api worker encoder crf agent postgres\n' >&2

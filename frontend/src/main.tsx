@@ -1,5 +1,6 @@
 import { VideoQuality } from "./VideoQuality";
 import { Incoming } from "./Incoming";
+import { SystemSettings } from "./SystemSettings";
 import { UHDEncoding } from "./UHDEncoding";
 import { AgentLive } from "./AgentLive";
 import { AgentPrompts } from "./AgentPrompts";
@@ -122,6 +123,7 @@ function App() {
           ✦ &nbsp; Agent Live
         </NavLink>
         <NavLink to="/agent/prompts">✎ &nbsp; Agent prompts</NavLink>
+        <NavLink to="/system">⚙ &nbsp; System settings</NavLink>
         <div className="sidebar-foot">
           <i /> Self-hosted encoding
           <br />
@@ -146,6 +148,7 @@ function App() {
           <Route path="/new" element={<NewJob config={config.data} />} />
           <Route path="/incoming" element={<Incoming />} />
           <Route path="/queue" element={<QueuePage />} />
+          <Route path="/system" element={<SystemSettings />} />
           <Route path="/agent" element={<AgentLive />} />
           <Route path="/agent/prompts" element={<AgentPrompts />} />
           <Route
@@ -366,12 +369,13 @@ function latestTask(job: Job) {
 }
 
 function NewJob({ config }: { config: Config }) {
+  const [params] = useSearchParams();
   const sources = useQuery({
     queryKey: ["sources"],
     queryFn: () => api<{ path: string; size: number }[]>("/sources"),
     refetchInterval: 10000,
   });
-  const [source, setSource] = useState(""),
+  const [source, setSource] = useState(params.get("source") ?? ""),
     [title, setTitle] = useState(""),
     [year, setYear] = useState("");
   // Prefer live-action profiles independently for each codec. Config keys are

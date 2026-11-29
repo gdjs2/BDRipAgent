@@ -1,11 +1,11 @@
 // Read-only page audit against a running app. Supply a session-cookie JSON file.
 const fs = require('node:fs');
-const {chromium} = require('playwright');
+const {launchBrowser} = require('./browser-engine.cjs');
 (async () => {
   const base = process.env.APP_BASE_URL || 'http://127.0.0.1:8080';
   const output = process.env.UI_SCREENSHOT_DIR || '/tmp/page-review';
   fs.mkdirSync(output, {recursive:true});
-  const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser = await launchBrowser({headless:true,args:['--no-sandbox']});
   const report = [];
   try {
     const context = await browser.newContext();
@@ -28,7 +28,7 @@ const {chromium} = require('playwright');
     const jobs=await response.json();
     const id=process.env.UI_JOB_ID || jobs.find(j=>j.title.includes('They Will Kill You'))?.id || jobs[0]?.id;
     if(!id) throw Error('No job available for page review');
-    const routes=[['dashboard','/'],['new-job','/new'],['queue','/queue'],...['','tracks','crf','encode','screenshots','release','artifacts'].map(tab=>[tab||'overview',`/jobs/${id}/${tab}`])];
+    const routes=[['dashboard','/'],['new-job','/new'],['incoming','/incoming'],['queue','/queue'],['agent','/agent'],['prompts','/agent/prompts'],...['','tracks','crf','encode','screenshots','release','artifacts'].map(tab=>[tab||'overview',`/jobs/${id}/${tab}`])];
     for(const [size,width,height] of [['desktop',1440,1000],['tablet',900,1000],['mobile',390,844]]) {
       await page.setViewportSize({width,height});
       for(const [name,path] of routes) {

@@ -1,10 +1,10 @@
 // Opt-in interactions against isolated acceptance jobs, never production jobs.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {chromium}=require('playwright');
+const {launchBrowser} = require('./browser-engine.cjs');
 (async()=>{
   const base=process.env.APP_BASE_URL || 'http://127.0.0.1:18081';
-  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser=await launchBrowser({headless:true,args:['--no-sandbox']});
   const output=process.env.UI_SCREENSHOT_DIR || '/review/interactions';
   fs.mkdirSync(output,{recursive:true});
   let pausedId;

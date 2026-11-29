@@ -209,11 +209,14 @@ def main():
             "[b]自定义电影介绍[/b]\nFirst paragraph.\n\nSecond paragraph with [i]formatting[/i]."
         )
         normal_request["details"] = {**normal_request["details"], "movie_description": custom_description}
+        chosen_poster = "https://img9.doubanio.com/view/photo/l/public/p111.jpg"
+        normal_request["poster_url"] = chosen_poster
         with patch.object(screenshots, "upload_image", upload):
             normal_result = run(normal_request, "fixture-token")
         normal_post = (root / "normal-output" / f"{normal_movie.stem}.bbcode.txt").read_text()
         assert custom_description in normal_post
         assert normal_post.count(custom_description) == 1
+        assert normal_post.count(f"[img]{chosen_poster}[/img]") == 1
         assert not normal_result["smoke_test"] and "frame I:" in normal_post
         assert "SMOKE TEST" not in normal_post and ".x264.Info" in normal_post
         # Date repair changes the NFO payload: repair its torrent pieces too.

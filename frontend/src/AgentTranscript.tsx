@@ -5,22 +5,27 @@ import type { Job } from "./types";
 export function AgentTranscript({
   job,
   subtitles = false,
+  naming = false,
 }: {
   job: Job;
   subtitles?: boolean;
+  naming?: boolean;
 }) {
   const tasks = job.tasks
     .filter((task) =>
-      subtitles
-        ? [
-            "analyze",
-            "review_tracks",
-            "discover_subtitles",
-            "review_uploaded_subtitle",
-            "prepare_tracks",
-            "mux",
-          ].includes(task.type)
-        : task.type === "select_screenshots",
+      naming
+        ? task.type === "name_release"
+        : subtitles
+          ? [
+              "analyze",
+              "review_tracks",
+              "discover_subtitles",
+              "review_uploaded_subtitle",
+              "review_uploaded_audio",
+              "prepare_tracks",
+              "mux",
+            ].includes(task.type)
+          : task.type === "select_screenshots",
     )
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   const [expanded, setExpanded] = useState(false);
@@ -61,12 +66,16 @@ export function AgentTranscript({
         onToggle={(event) => setExpanded(event.currentTarget.open)}
       >
         <summary>
-          {subtitles ? "Track review agent" : "Screenshot agent"}
+          {naming
+            ? "Chinese naming agent"
+            : subtitles
+              ? "Track review agent"
+              : "Screenshot agent"}
         </summary>
         {expanded && (
           <>
             <label>
-              {subtitles ? "Processing attempt" : "Selection attempt"}
+              {subtitles || naming ? "Processing attempt" : "Selection attempt"}
               <select
                 value={task.id}
                 onChange={(event) => setSelected(event.target.value)}
@@ -74,7 +83,7 @@ export function AgentTranscript({
                 {tasks.map((item) => (
                   <option key={item.id} value={item.id}>
                     {subtitles
-                      ? `${["analyze", "review_tracks"].includes(item.type) ? "Analysis" : item.type === "discover_subtitles" ? "Subtitle discovery" : item.type === "review_uploaded_subtitle" ? "Uploaded subtitle review" : item.type === "mux" ? "Mux" : "Preparation"} · `
+                      ? `${["analyze", "review_tracks"].includes(item.type) ? "Analysis" : item.type === "discover_subtitles" ? "Subtitle discovery" : item.type === "review_uploaded_subtitle" ? "Uploaded subtitle review" : item.type === "review_uploaded_audio" ? "Uploaded audio review" : item.type === "mux" ? "Mux" : "Preparation"} · `
                       : ""}
                     Attempt {item.attempt} ·{" "}
                     {new Date(item.created_at).toLocaleString()} · {item.status}
@@ -95,7 +104,7 @@ export function AgentTranscript({
             {runs.map((run, index) => (
               <article key={run.id}>
                 <h3>
-                  {subtitles
+                  {subtitles || naming
                     ? run.stage
                     : run.stage === "review"
                       ? "Review"

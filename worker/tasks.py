@@ -47,6 +47,9 @@ def dispatch():
         from backend.app.screenshot_sharing import ensure_shared_screenshots
 
         ensure_shared_screenshots(db)
+        from worker.pipeline.artifact_archives import ensure_archives
+
+        ensure_archives(db)
         config = queue.settings(db, lock=True)
         tasks = queue.available(db, config)
         for task in tasks:
@@ -135,9 +138,11 @@ def execute(task_id):
     try:
         context = TaskContext(task_id, token)
         if kind in {
+            "name_release",
             "review_tracks",
             "discover_subtitles",
             "review_uploaded_subtitle",
+            "review_uploaded_audio",
             "select_screenshots",
             "prepare_tracks",
             "mux",
@@ -148,6 +153,8 @@ def execute(task_id):
         result = HANDLERS[kind](context)
         context.check()
         with session() as db:
+            if kind == "review_uploaded_audio":
+                queue.settings(db, lock=True)
             job = get_job(db, context.job.id, lock=True)
             task = db.scalar(select(Task).where(Task.id == task_id).with_for_update())
             if task.run_token != token or task.status != "RUNNING" or task.cancel_requested:
@@ -173,7 +180,11 @@ def execute(task_id):
                 request_quality(db, job)
             if task.lane == "pipeline":
                 advance(db, job)
-            elif apply_shared_choices(db, job) and job.state == "WAITING_FOR_TRACK_SELECTION":
+            elif (
+                task.lane != "metadata"
+                and apply_shared_choices(db, job)
+                and job.state == "WAITING_FOR_TRACK_SELECTION"
+            ):
                 advance(db, job)
             db.commit()
             manifest(db, job)

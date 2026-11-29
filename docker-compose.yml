@@ -45,7 +45,10 @@ services:
       CPU_INFO_PATH: /host/proc/cpuinfo
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       IMDB_TIMEOUT_SECONDS: ${IMDB_TIMEOUT_SECONDS:-25}
+      INCOMING_UPLOAD_MAX_BYTES: ${INCOMING_UPLOAD_MAX_BYTES:-274877906944}
       TU_TTG_TOKEN: ${TU_TTG_TOKEN:-}
+      PTGEN_URL: http://ptgen:3000
+      PTGEN_API_TOKEN: ${PTGEN_API_TOKEN:-}
     volumes:
       - /proc/stat:/host/proc/stat:ro
       - /proc/loadavg:/host/proc/loadavg:ro
@@ -82,6 +85,7 @@ services:
       WORKER_POOL: other
       AGENT_URL: http://agent:8001
       TU_TTG_TOKEN: ${TU_TTG_TOKEN:-}
+      PTGEN_API_TOKEN: ${PTGEN_API_TOKEN:-}
     volumes:
       - ${STORAGE_ROOT:-./data}/incoming:/source:ro
       - ${STORAGE_ROOT:-./data}/jobs:/workspace
@@ -199,6 +203,52 @@ services:
       retries: 10
     restart: unless-stopped
 
+  ptgen:
+    user: *app-user
+    build:
+      context: .
+      dockerfile: ptgen/Dockerfile
+      args: *app-build-args
+    environment:
+      API_TOKEN: ${PTGEN_API_TOKEN:?Run ./start.sh or set PTGEN_API_TOKEN in .env}
+      DOUBAN_COOKIE: ${PTGEN_DOUBAN_COOKIE:-}
+      TMDB_API_KEY: ${PTGEN_TMDB_API_KEY:-}
+      IMDB_COOKIE: ${PTGEN_IMDB_COOKIE:-}
+      # The upstream static database can omit award nomination markers. Use
+      # provider pages for fresh extraction, then retain our normal local cache.
+      ENABLED_DATABASE: "false"
+      CACHE_TTL_SECONDS: 3600
+      RATE_LIMIT_MAX: 30
+    volumes: [ptgen-cache:/cache, douban-session:/session:ro]
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  douban-browser:
+    user: *app-user
+    build:
+      context: .
+      dockerfile: douban-browser/Dockerfile
+      args: *app-build-args
+    init: true
+    environment:
+      API_TOKEN: ${PTGEN_API_TOKEN:?Set PTGEN_API_TOKEN in .env}
+    volumes: [douban-profile:/profile, douban-session:/session]
+    shm_size: 256m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   redis:
     user: redis
     image: redis:7.4-alpine
@@ -215,3 +265,6 @@ volumes:
   postgres-data:
   redis-data:
   codex-auth:
+  ptgen-cache:
+  douban-profile:
+  douban-session:

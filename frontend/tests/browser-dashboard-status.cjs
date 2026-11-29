@@ -2,11 +2,11 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {mkdirSync} = require('node:fs');
-const {chromium} = require('playwright');
+const {launchBrowser} = require('./browser-engine.cjs');
 (async()=>{
   const base='http://127.0.0.1:4180';
   const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4180','--strictPort'],{stdio:'pipe',detached:true});
-  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser=await launchBrowser({headless:true,args:['--no-sandbox']});
   const output=process.env.UI_SCREENSHOT_DIR||'/tmp/dashboard-status-ui';
   mkdirSync(output,{recursive:true});
   try {
@@ -42,10 +42,12 @@ const {chromium} = require('playwright');
     assert.equal(await row('CRF waiting').locator('.badge.queued').count(),1);
     assert.equal(await row('Manual decision').locator('.badge.needs-input').count(),1);
     await page.getByRole('searchbox',{name:'Search library'}).fill('Encode');
+    await page.waitForFunction(()=>document.querySelectorAll('.job-row').length===2);
     assert.equal(await page.locator('.job-row').count(),2);
     await page.getByRole('searchbox',{name:'Search library'}).fill('all');
     await page.waitForFunction(()=>new URL(location.href).searchParams.get('q')==='all');
     await page.getByRole('searchbox',{name:'Search library'}).fill('Encode');
+    await page.waitForFunction(()=>new URL(location.href).searchParams.get('q')==='Encode');
     await page.getByRole('button',{name:'Needs input',exact:true}).click();
     await page.getByRole('heading',{name:'No matching movies',exact:true}).waitFor();
     await page.getByRole('button',{name:'Clear filters',exact:true}).click();

@@ -9,6 +9,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, readable } from "./api";
 import type { Artifact, Config, Job, ReleaseDetails } from "./types";
+import { ArtifactArchive } from "./ArtifactArchive";
+import { ReleaseDescription } from "./ReleaseDescription";
+import { ReleaseNaming } from "./ReleaseNaming";
+
+function releaseDraft(job: Job) {
+  const details: Partial<ReleaseDetails> = job.analysis.release_details ?? {};
+  const result = job.analysis.release_result;
+  return {
+    ...details,
+    ...(!details.movie_description?.trim() &&
+    result?.auto_movie_description &&
+    !job.analysis.shared_release_details?.snapshot_differs
+      ? { movie_description: result.details?.movie_description ?? "" }
+      : {}),
+  };
+}
 
 export function Release({
   job,
@@ -27,14 +43,34 @@ export function Release({
     tracker: "",
     source: "",
     upload_screenshots: false,
-    ...job.analysis.release_details,
+    ...releaseDraft(job),
   });
   const edited = useRef(false);
+  const nameEdited = useRef(false);
+  const descriptionEdited = useRef(false);
   const shared = job.analysis.shared_release_details;
   const sharedRevision = shared?.revision ?? 0;
   const [loadedRevision, setLoadedRevision] = useState(sharedRevision);
   const staleShared = edited.current && loadedRevision !== sharedRevision;
-  const savedDetails = JSON.stringify(job.analysis.release_details ?? {});
+  const savedDetails = JSON.stringify(releaseDraft(job));
+  const naming = job.analysis.release_naming;
+  useEffect(() => {
+    const suggested = naming?.result;
+    setDetails((current) => ({
+      ...current,
+      ...(!nameEdited.current &&
+      !current.chinese_name.trim() &&
+      suggested?.chinese_name &&
+      !suggested.needs_review
+        ? { chinese_name: suggested.chinese_name }
+        : {}),
+      ...(!descriptionEdited.current &&
+      !current.movie_description.trim() &&
+      naming?.description
+        ? { movie_description: naming.description }
+        : {}),
+    }));
+  }, [naming]);
   useEffect(() => {
     if (!edited.current) {
       setLoadedRevision(sharedRevision);
@@ -50,11 +86,14 @@ export function Release({
     }
   }, [savedDetails, sharedRevision]);
   const [saved, setSaved] = useState(false);
+  const [descriptionPending, setDescriptionPending] = useState(false);
   const task = [...job.tasks]
     .filter((t) => t.type === "generate_release")
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const active = job.tasks.some(
-    (t) => t.lane !== "quality" && ["QUEUED", "RUNNING"].includes(t.status),
+    (t) =>
+      !["quality", "metadata"].includes(t.lane ?? "pipeline") &&
+      ["QUEUED", "RUNNING"].includes(t.status),
   );
   const available = !job.tasks.some(
     (t) =>
@@ -97,6 +136,8 @@ export function Release({
   });
   function change(field: keyof ReleaseDetails, value: string | boolean) {
     edited.current = true;
+    if (field === "chinese_name") nameEdited.current = true;
+    if (field === "movie_description") descriptionEdited.current = true;
     setDetails({ ...details, [field]: value });
     setSaved(false);
     submit.reset();
@@ -104,7 +145,7 @@ export function Release({
   }
   function loadShared() {
     edited.current = false;
-    setDetails({ ...details, ...job.analysis.release_details });
+    setDetails({ ...details, ...releaseDraft(job) });
     setLoadedRevision(sharedRevision);
     setSaved(false);
     submit.reset();
@@ -112,7 +153,8 @@ export function Release({
   }
   function generate(event: FormEvent) {
     event.preventDefault();
-    if (canGenerate && available && !staleShared) submit.mutate(true);
+    if (canGenerate && available && !staleShared && !descriptionPending)
+      submit.mutate(true);
   }
   const files = result
     ? job.artifacts.filter(
@@ -222,6 +264,13 @@ export function Release({
                   placeholder="电影中文名"
                 />
               </label>
+              <ReleaseNaming
+                job={job}
+                name={details.chinese_name}
+                description={details.movie_description}
+                disabled={!available || submit.isPending || convert.isPending}
+                onApply={(text) => change("chinese_name", text)}
+              />
               <label>
                 Source
                 <input
@@ -269,6 +318,22 @@ export function Release({
                   Added beside the Chinese name in the release post heading.
                 </small>
               </label>
+              <ReleaseDescription
+                key={job.id}
+                jobId={job.id}
+                imdbId={job.imdb_id}
+                sourceUrl={naming?.source_url}
+                backgroundAttempted={Boolean(naming)}
+                backgroundPending={job.tasks.some(
+                  (t) =>
+                    t.type === "name_release" &&
+                    ["QUEUED", "RUNNING"].includes(t.status),
+                )}
+                description={details.movie_description}
+                onApply={(text) => change("movie_description", text)}
+                disabled={!available || submit.isPending || convert.isPending}
+                onPendingChange={setDescriptionPending}
+              />
               <label>
                 Movie description (BBCode, optional)
                 <textarea
@@ -276,12 +341,12 @@ export function Release({
                   rows={10}
                   value={details.movie_description}
                   onChange={(e) => change("movie_description", e.target.value)}
-                  placeholder="Paste the full movie description here, including BBCode if needed."
+                  placeholder="Generated automatically when available. You can edit or replace the text."
                 />
                 <small>
-                  Full description block in the BBCode post. Leave blank to use
-                  the generated movie details and synopsis. This is separate
-                  from the extra description beside the title.
+                  Generated by default and fully editable. Your saved text is
+                  used in the BBCode post. If left blank, release generation
+                  fetches movie details automatically, with a built-in fallback.
                 </small>
               </label>
               <label>
@@ -325,6 +390,7 @@ export function Release({
                     !details.tracker.trim() ||
                     !details.source.trim() ||
                     convert.isPending ||
+                    descriptionPending ||
                     staleShared
                   }
                   onClick={() => submit.mutate(false)}
@@ -338,7 +404,8 @@ export function Release({
                     staleShared ||
                     (details.upload_screenshots &&
                       !config.release?.upload_configured) ||
-                    convert.isPending
+                    convert.isPending ||
+                    descriptionPending
                   }
                 >
                   {submit.isPending
@@ -443,6 +510,7 @@ export function Release({
           ))}
         </section>
       )}
+      <ArtifactArchive job={job} />
     </>
   );
 }

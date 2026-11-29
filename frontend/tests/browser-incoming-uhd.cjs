@@ -1,11 +1,11 @@
 // Fixture-backed browser checks; native metadata checks live in pytest.
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {chromium} = require('playwright');
+const {launchBrowser} = require('./browser-engine.cjs');
 (async () => {
   const base = 'http://127.0.0.1:4183';
   const server = spawn('npm', ['run','preview','--','--host','127.0.0.1','--port','4183','--strictPort'], {stdio:'pipe',detached:true});
-  const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser = await launchBrowser({headless:true,args:['--no-sandbox']});
   try {
     for(let i=0;i<100;i++){try{if((await fetch(base)).ok)break;}catch{} await new Promise(r=>setTimeout(r,100));}
     const page = await browser.newPage({viewport:{width:1360,height:1000}});

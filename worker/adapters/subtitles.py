@@ -20,11 +20,13 @@ from worker.adapters.subtitle_rules import decide
 from worker.progress import plan
 
 
-def review(ctx, track_id=None, *, discovery=False, phase=None):
+def review(ctx, track_id=None, *, discovery=False, naming=False, phase=None):
     label = "Track review agent" if track_id is None else "Subtitle agent"
     endpoint = "/review-tracks" if track_id is None else "/classify-subtitles"
     if discovery:
         label, endpoint = "Subtitle discovery agent", "/discover-subtitles"
+    if naming:
+        label, endpoint = "Chinese release naming agent", "/name-release"
     failures = 0
     busy_deadline = time.monotonic() + behavior()["agent"]["timeout_seconds"] + 60
     while True:

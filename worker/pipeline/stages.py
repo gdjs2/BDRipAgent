@@ -23,6 +23,9 @@ from worker.adapters.subtitles import classify as classify_subtitle
 from worker.adapters.subtitles import prepare as prepare_subtitle
 from worker.adapters.track_review import review_tracks
 from worker.adapters.video_quality import measure as measure_quality
+from worker.pipeline.artifact_archives import archive_artifacts
+from worker.pipeline.audio_imports import review_uploaded_audio
+from worker.pipeline.release_naming import name_release
 from worker.pipeline.subtitle_discovery import discover_subtitles
 from worker.pipeline.subtitle_imports import review_uploaded_subtitle
 from worker.pipeline.track_analysis import analyze_tracks
@@ -99,7 +102,7 @@ def prepare_tracks(ctx):
     for track in chosen:
         if track.get("origin") in ("upload", "discovery"):
             source = contained(ctx.settings.workspace_root, track["upload_path"], exists=True)
-            path = ctx.output("uploaded-subtitles", f"{track['upload_id']}{source.suffix}")
+            path = ctx.output("uploaded-tracks", f"{track['upload_id']}{source.suffix}")
             link_file(source, path)
             files[track["track_id"]] = {"path": path, "timestamps": None}
     steps["extraction"].done("Selected tracks available")
@@ -121,9 +124,9 @@ def prepare_tracks(ctx):
         step = track_steps[str(track_id)]
         relative = ctx.artifact(path, "AUDIO" if audio else "SUBTITLE_ORIGINAL", info={"track_id": track_id})
         item = {**track, "path": relative}
-        if audio:
+        if audio and timestamps is not None:
             item["timestamps"] = ctx.artifact(timestamps, "AUDIO_TIMESTAMPS")
-        elif track.get("origin") != "upload" or track.get("discovery"):
+        elif not audio and (track.get("origin") != "upload" or track.get("discovery")):
             subtitle_steps = progress_plan(
                 step, detection=40 if not subtitle_is_resolved(item) else 0, crop=60
             )
@@ -616,12 +619,15 @@ def index_screenshot_frames(ctx):
 
 
 HANDLERS = {
+    "name_release": name_release,
     "index_screenshot_frames": index_screenshot_frames,
     "measure_quality": measure_quality,
     "capture_screenshot": capture_screenshot,
     "sync_screenshots": sync_screenshots,
     "discover_subtitles": discover_subtitles,
     "review_uploaded_subtitle": review_uploaded_subtitle,
+    "review_uploaded_audio": review_uploaded_audio,
+    "archive_artifacts": archive_artifacts,
     "analyze": analyze_source,
     "review_tracks": review_source_tracks,
     "prepare_tracks": prepare_tracks,

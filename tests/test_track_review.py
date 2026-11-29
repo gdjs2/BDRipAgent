@@ -99,6 +99,7 @@ def agent_answer(tracks):
                 "flag_explanation": "Reviewed the supplied samples; source flags are unverified.",
                 "evidence_sample_ids": [1] if t["kind"] == "audio" else [],
                 "confidence": "medium",
+                "language_code": None,
             }
             for t in tracks
         ],

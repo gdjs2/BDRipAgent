@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     cpu_info_path: Path = Path("/proc/cpuinfo")
     output_backup_days: int = Field(default=3, ge=0, le=3650)
     worker_capacity: int = Field(default=8, ge=1, le=64)
+    incoming_upload_max_bytes: int = Field(default=256 * 1024**3, ge=1)
+    ptgen_url: str = "http://ptgen:3000"
+    ptgen_api_token: SecretStr = SecretStr("")
+    douban_browser_url: str = "http://douban-browser:3001"
 
 
 class ScreenshotPolicy(BaseModel):

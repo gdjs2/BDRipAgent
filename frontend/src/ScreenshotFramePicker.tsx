@@ -192,7 +192,9 @@ function Picker({
   const pendingCapture =
     captureTask && ["RUNNING", "QUEUED"].includes(captureTask.status);
   const blocked = job.tasks.some(
-    (t) => t.lane !== "quality" && ["RUNNING", "QUEUED"].includes(t.status),
+    (t) =>
+      !["quality", "metadata"].includes(t.lane ?? "pipeline") &&
+      ["RUNNING", "QUEUED"].includes(t.status),
   );
   const window = useQuery({
     queryKey: [

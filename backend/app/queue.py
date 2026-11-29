@@ -4,7 +4,8 @@ from sqlalchemy import func, or_, select, update
 
 from shared.config import get_settings
 from shared.models import MovieJob, QueueSettings, Task
-from shared.state import SCREENSHOT_SYNC_STATES, TRACK_TASK_STATES
+from shared.state import SCREENSHOT_SYNC_STATES, TRACK_TASK_STATES, Stage
+from shared.system_settings import artifact_archives_enabled
 
 RELEASE_LIMIT = 1
 
@@ -42,12 +43,14 @@ def pending(db, *, include_held=False):
             MovieJob.deleted_at.is_(None),
             or_(
                 (Task.lane == "pipeline") & (Task.stage == MovieJob.state),
+                Task.lane == "metadata",
                 (
                     (Task.lane == "quality")
                     & MovieJob.validation["valid"].as_boolean().is_(True)
                     & (MovieJob.state != "ENCODING")
                 ),
                 (Task.lane == "screenshots") & MovieJob.state.in_(SCREENSHOT_SYNC_STATES),
+                (Task.lane == "artifacts") & (MovieJob.state == Stage.COMPLETE),
                 *[
                     (Task.lane == "tracks") & (Task.stage == stage) & MovieJob.state.in_(states)
                     for stage, states in TRACK_TASK_STATES.items()
@@ -80,22 +83,28 @@ def available(db, config):
     running = db.scalars(select(Task).where(Task.status == "RUNNING")).all()
     remaining = limits(config)
     release_slots = RELEASE_LIMIT - sum(t.type == "generate_release" for t in running)
+    archive_slots = 1 - sum(t.type == "archive_artifacts" for t in running)
     # Paused encodes and cancellation requests keep their slot until the process stops.
     for task in running:
         remaining[task_pool(task)] -= 1
     slots = max(0, get_settings().worker_capacity - len(running))
     result = []
+    archives_enabled = artifact_archives_enabled(db)
     for task in pending(db):
         if not slots:
             break
         pool = task_pool(task)
         if task.type == "generate_release" and release_slots <= 0:
             continue  # Serialize releases without holding up other kinds of work.
+        if task.type == "archive_artifacts" and (not archives_enabled or archive_slots <= 0):
+            continue
         if remaining[pool] <= 0:
             continue  # A full pool must not block ready work in another pool.
         remaining[pool] -= 1
         if task.type == "generate_release":
             release_slots -= 1
+        if task.type == "archive_artifacts":
+            archive_slots -= 1
         result.append(task)
         slots -= 1
     return result

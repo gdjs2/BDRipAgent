@@ -11,9 +11,10 @@ from shared.db import session
 from shared.models import Artifact, Event, MovieJob, Task, now
 from shared.paths import artifact_root, contained
 
-VIDEO_KINDS = {"ENCODED_VIDEO", "FINAL_MKV", "SMOKE_TEST_MKV", "RELEASE_MEDIA"}
+VIDEO_KINDS = {"ENCODED_VIDEO", "FINAL_MKV", "SMOKE_TEST_MKV", "RELEASE_MEDIA", "RELEASE_ARCHIVE"}
 
 OUTPUT_KINDS = {
+    "RELEASE_ARCHIVE",
     "ENCODED_VIDEO",
     "FINAL_MKV",
     "SMOKE_TEST_MKV",

@@ -36,7 +36,7 @@ def track_rows(db, job):
     for uploaded in record.data.get("uploads", []) if record else []:
         info = {**uploaded, **snapshots.get(uploaded["track_id"], {})}
         tracks[uploaded["track_id"]] = SimpleNamespace(
-            track_id=uploaded["track_id"], kind="subtitles", info=info
+            track_id=uploaded["track_id"], kind=uploaded.get("kind", "subtitles"), info=info
         )
     return tracks
 
@@ -85,10 +85,9 @@ def checked_tracks(tracks, audio, subtitles, names, flags, languages=None):
             )
             info["suggested_name"] = automatic_track_name({**info, "kind": track.kind})
         if (
-            track.kind == "subtitles"
-            and info.get("subtitle_detection", {}).get("language_confident") is False
-            and not info.get("language_override")
-        ):
+            info.get("subtitle_detection", {}).get("language_confident") is False
+            or info.get("audio_language_confident") is False
+        ) and not info.get("language_override"):
             raise ValueError(f"Track {track_id}: verify a language code before continuing")
         if track_id in names:
             info["name_override"] = names[track_id]
@@ -125,11 +124,12 @@ def choices_data(job, tracks, audio, subtitles, updated):
 
 def store_choices(db, job, body):
     """Caller holds the queue mutex before any job locks; saves are serialized."""
+    from backend.app.audio_uploads import active_review, pending_uploads
     from backend.app.subtitle_discovery import active_discovery
 
-    if active_discovery(db, job):
+    if active_discovery(db, job) or active_review(db, job) or pending_uploads(db, job):
         raise ValueError(
-            "Wait for subtitle discovery or uploaded-subtitle review to finish or cancel it before confirming tracks"
+            "Review pending audio uploads, or wait for the active track review or subtitle search to finish before confirming tracks"
         )
     record = db.get(SourceTrackChoices, source_key(job))
     revision = record.revision if record else 0
@@ -239,9 +239,10 @@ def apply_shared_choices(db, job, record=None, *, preparing_remux=False):
 
 
 def choices_current(db, job):
+    from backend.app.audio_uploads import active_review, pending_uploads
     from backend.app.subtitle_discovery import active_discovery
 
-    if active_discovery(db, job):
+    if active_discovery(db, job) or active_review(db, job) or pending_uploads(db, job):
         return False
     record = db.get(SourceTrackChoices, source_key(job))
     if record and record.data.get("discovery_version", 0) != record.data.get(

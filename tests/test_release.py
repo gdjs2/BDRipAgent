@@ -201,12 +201,26 @@ def test_changed_details_clear_stale_release_results(client, ready_release):
     assert "release_result" not in response.json()["analysis"]
 
 
+@pytest.mark.parametrize("automatic_description", [False, True])
 def test_worker_uses_only_selected_pairs_and_registers_outputs(
-    client, ready_release, environment, monkeypatch
+    client, ready_release, environment, monkeypatch, automatic_description
 ):
     from worker.runtime import TaskContext
     from worker.tasks import execute
 
+    if automatic_description:
+        from backend.app import release_description
+
+        environment.ptgen_api_token = SecretStr("test-token")
+        with session() as db:
+            db.get(MovieJob, ready_release).imdb_id = "tt27811632"
+            db.commit()
+
+        async def generate_description(body):
+            assert body.url == "tt27811632"
+            return {"description": "[b]Automatically generated movie description[/b]"}
+
+        monkeypatch.setattr(release_description, "generate", generate_description)
     job = client.post(f"/api/jobs/{ready_release}/release", json=DETAILS).json()
     task_id = next(t["id"] for t in job["tasks"] if t["type"] == "generate_release")
     from tests.test_source_sharing import peer
@@ -221,6 +235,10 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
         request = json.loads(Path(command[-1]).read_text())
         requests.append(request)
         assert request["details"]["source"] == DETAILS["source"]
+        if automatic_description:
+            assert (
+                request["details"]["movie_description"] == "[b]Automatically generated movie description[/b]"
+            )
         assert request["details"]["source"] != Path(ctx.job.source_path).name
         assert "source" not in request  # One authoritative user-entered source.
         assert [p["candidate_id"] for p in request["pairs"]] == [1]
@@ -254,6 +272,9 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
     job = client.get(f"/api/jobs/{ready_release}").json()
     assert job["state"] == "COMPLETE"
     assert job["analysis"]["release_result"]["candidate_ids"] == [1]
+    assert job["analysis"]["release_result"]["auto_movie_description"] is automatic_description
+    assert not any(a["artifact_type"] == "RELEASE_ARCHIVE" for a in job["artifacts"])
+    assert not list(environment.artifacts_root.rglob("*.zip"))
     assert any(a["artifact_type"] == "RELEASE_BBCODE" for a in job["artifacts"])
     assert len(requests) == 1
     result = job["analysis"]["release_result"]

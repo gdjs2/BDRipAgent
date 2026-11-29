@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import select
 
+from backend.app.release_naming import apply_draft
 from backend.app.schemas import ReleaseDetails
 from backend.app.track_choices import source_key
 from shared.models import MovieJob, SourceReleaseDetails, now
@@ -63,7 +64,7 @@ def analysis_with_release_defaults(db, job):
             if (entry := legacy_details(peer))
         ]
         if not entries:
-            return analysis
+            return apply_draft(analysis)
         updated_at, _, data = max(entries, key=lambda entry: entry[:2])
         revision = 0
     donor = db.get(MovieJob, data["source_job_id"])
@@ -82,7 +83,7 @@ def analysis_with_release_defaults(db, job):
             ),
         },
     )
-    return analysis
+    return apply_draft(analysis)
 
 
 def store_release_details(db, job, body):
@@ -146,7 +147,7 @@ def start_approved_release(db, job):
     # Quality scoring only reads the encode and can run alongside release generation.
     if db.scalar(
         select(Task.id).where(
-            Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+            Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
         )
     ):
         return False

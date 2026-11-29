@@ -16,7 +16,7 @@ export function failedTasks(job: Job): Task[] {
 
 export function automaticLogTask(job: Job, tab: string): Task | undefined {
   const types: Record<string, string[]> = {
-    tracks: ["review_tracks", "analyze"],
+    tracks: ["review_tracks", "analyze", "review_uploaded_audio"],
     crf: ["crf_analysis"],
     encode: ["encode", "validate", "measure_quality", "prepare_tracks", "mux"],
     screenshots: [
@@ -27,7 +27,8 @@ export function automaticLogTask(job: Job, tab: string): Task | undefined {
       "select_screenshots",
       "render_screenshots",
     ],
-    release: ["generate_release"],
+    release: ["generate_release", "name_release"],
+    artifacts: ["archive_artifacts"],
   };
   const sorted = [...job.tasks].sort((a, b) =>
     b.created_at.localeCompare(a.created_at),
@@ -39,12 +40,14 @@ export function automaticLogTask(job: Job, tab: string): Task | undefined {
 }
 
 export function taskPage(type: string): string {
+  if (type === "archive_artifacts") return "artifacts";
   if (
     [
       "analyze",
       "review_tracks",
       "discover_subtitles",
       "review_uploaded_subtitle",
+      "review_uploaded_audio",
     ].includes(type)
   )
     return "tracks";
@@ -60,7 +63,7 @@ export function taskPage(type: string): string {
     ].includes(type)
   )
     return "screenshots";
-  if (type === "generate_release") return "release";
+  if (["generate_release", "name_release"].includes(type)) return "release";
   return "encode";
 }
 

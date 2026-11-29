@@ -606,6 +606,121 @@ Font attachments are not uploaded.
 Files are shared across encodes of the same source and retained for later remuxes.
 For a finished video, use **Edit tracks & remux**, then regenerate release files.
 
+You can add external audio in **Tracks → Add audio from files → Upload & review
+audio**. Choose up to 32 files per batch, up to 16 GB each. Supported inputs include
+AC3/EAC3, DTS, TrueHD, FLAC, WAV, AAC/M4A, MP3, Opus, Ogg, and single-track MKA;
+each file must contain one audio stream and no video or subtitles. Uploads are
+streamed to disk and shared across encodes of the same source. The worker reads
+codec/channel properties, samples and optionally transcribes the audio, and asks
+the track-review agent to compare it with the source audio and suggest language,
+names, commentary/accessibility flags, and playback defaults. Uncertain language
+or flags must be confirmed manually. Audio stays unavailable for selection until
+review succeeds, then remains unselected until you choose it. Review status,
+cancel/retry controls, original downloads and removal controls appear under
+**Uploaded audio reviews**. Interrupted batches retain received files and offer
+**Review pending audio**. Selected audio is copied into the final MKV without
+re-encoding and can be used in later remuxes. Timing is used as supplied; confirm
+that it is synchronized and belongs to the same cut of the movie. Duration
+differences are flagged for review; this does not perform automatic audio alignment.
+
+In **Incoming files → Upload videos**, choose MKV files to upload directly into
+the current Incoming folder. The GUI shows percentage, transferred size, average
+transfer speed and estimated time remaining, and offers cancellation. Completed
+files link to **New movie job** with the source preselected. Transfers stream to
+disk; incomplete files stay hidden and are removed on cancellation or failure.
+Existing files and filenames reserved by retained jobs cannot be overwritten.
+The default per-file limit is 256 GiB; set `INCOMING_UPLOAD_MAX_BYTES` in `.env`
+to change it. The source workflow currently accepts MKV videos.
+
+Use **Download artifact directory** in **Release** or **Artifacts & logs** to get
+the complete release ART directory as a ZIP64 file, including the MKV payload and
+its supporting release files. ZIP generation is **off by default**. Enable
+**System settings → Generate artifact ZIP downloads automatically** to prepare
+ZIPs after publication, including existing completed ART releases. The preference
+is saved across restarts. Preparation runs one release at a time alongside the
+release queue, with progress and failed/cancelled task retries in the GUI.
+Turning it off cancels queued/active ZIP preparation and preserves existing ZIPs
+and individual artifact downloads. Download requests
+serve the prepared file immediately and support HTTP range requests. Videos are
+stored without recompression; small text files are compressed. The archive needs
+approximately one additional copy of the release size on artifact storage and
+follows the existing output replacement and job-cleanup lifecycle.
+
+### Generate the movie description
+
+For new jobs with an IMDb ID and a configured PT-Gen service, a background task
+fetches the movie description and immediately starts the Chinese release naming
+agent. It runs independently of encoding and does not require the Release page
+to remain open. The extracted description is saved before naming, so retries
+reuse it. Both fields appear as editable drafts in **Release info**. Existing
+saved names and descriptions take precedence; a generated alternative is shown
+with **Use suggested Chinese name**. Edits made while the agent works are kept.
+The naming policy uses `/` without spaces, removes regional labels such as
+`(港)` and `(台)`, deduplicates names, and selects a grounded optional highlight.
+Edit **Chinese release naming** under **Agent prompts** to customize it.
+For IMDb links, the extractor also searches Douban by IMDb ID and accepts Chinese
+metadata only when the description explicitly links back to that same IMDb ID.
+If no match can be verified, it keeps the IMDb description and explains how to
+provide Chinese metadata; the agent does not invent a translation.
+
+For existing jobs, an empty movie description can also be generated from the
+job's IMDb entry when you open **Release info**. You can enter a Douban
+movie link for Chinese metadata and awards, or an IMDb/TMDB movie link, and use
+**Generate description**. PT-Gen fills an empty field as an unsaved draft;
+existing text is preserved until you choose **Replace movie description**.
+Each successful extraction starts naming automatically. Use **Generate Chinese
+name** to name an already extracted description, or **Retry Chinese naming**
+after a failure. The release tab exposes task status, source evidence and the
+agent transcript. Missing Chinese metadata or an identity conflict requires
+manual review; it never silently substitutes a different movie.
+
+Use **Movie poster → Choose poster** to browse the current movie-information
+URL's poster gallery. Douban supports additional pages; TMDB uses its movie
+poster collection and the configured API key. IMDb links use an identity-checked
+Douban match when available, otherwise keep the current poster. Cards show the
+selected image and link to full-size previews. Choosing a poster replaces only
+the leading image in the editable BBCode, preserving your description and inline
+images. **Save details** shares the choice across encodes of the same source.
+Release generation uses it as the post's header poster and avoids duplicating
+that image inside the description. Failed gallery requests leave the current
+poster and text intact.
+Review the result and use **Save release details** to share it across encodes
+of that source. Generation failures leave your text unchanged. A failed default
+attempt does not repeat on every page update; use the generation button to retry.
+If the saved field is still empty when release files are generated, the worker
+fetches the description automatically. Provider failures use the existing
+built-in description and appear as a warning. Descriptions generated by the
+worker are shown in the editable form after completion.
+
+PT-Gen runs as a private Docker service with a persistent cache. No Cloudflare
+account is needed. The pinned upstream version, credential fields, and update
+commands are documented in [ptgen/README.md](ptgen/README.md).
+Its upstream static movie database is disabled: the tested entry omitted award
+nomination markers that are present on Douban. Fresh extraction uses provider
+pages and retains the normal local cache, preserving nomination status.
+
+Add provider credentials in the root `.env` when ready:
+
+For Douban, you can instead open **System settings → Douban connection** and
+select **Connect Douban**. Log in in the embedded browser and complete any
+verification there. The system retains the profile and synchronizes cookies
+automatically without restarts. Use **Reconnect Douban** when a new login is
+needed or **Forget Douban login** to remove the profile. See
+[the web login guide](douban-browser/README.md).
+
+```dotenv
+PTGEN_DOUBAN_COOKIE=''
+PTGEN_TMDB_API_KEY=
+PTGEN_IMDB_COOKIE=''
+```
+
+The Douban value is the logged-in request's complete Cookie header. Keep it
+single-quoted to preserve embedded double quotes and dollar signs. TMDB is
+optional; it accepts a v3 API key or v4 read token. IMDb cookies are optional.
+After editing, run `docker compose up -d --no-deps --force-recreate ptgen` and
+reload the release page. The internal `PTGEN_API_TOKEN` is generated for you;
+leave that value in place. Credentials are not included in generated BBCode.
+
 ### Find and align missing subtitles
 
 Enable **Find missing subtitles during analysis** when creating a job, or use

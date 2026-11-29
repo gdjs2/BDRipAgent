@@ -202,6 +202,11 @@ def review_tracks(ctx, result, *, on_progress=None):
         updated = []
         for track in tracks:
             reviewed = by_id[track["track_id"]]
+            if track["kind"] == "audio" and track.get("origin") == "upload":
+                from shared.languages import language_tag
+
+                language = language_tag(reviewed.language_code) if reviewed.language_code else "und"
+                track = {**track, "language": language, "audio_language_confident": language != "und"}
             item = apply_flag_overrides(
                 {
                     **track,

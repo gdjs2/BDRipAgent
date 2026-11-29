@@ -2,10 +2,10 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {mkdirSync} = require('node:fs');
-const {chromium} = require('playwright');
+const {launchBrowser} = require('./browser-engine.cjs');
 (async () => {
   const server = spawn('npm', ['run','preview','--','--host','127.0.0.1','--port','4175','--strictPort'], {stdio:'pipe',detached:true});
-  const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser = await launchBrowser({headless:true,args:['--no-sandbox']});
   const output = process.env.UI_SCREENSHOT_DIR || '/tmp/discovery-ui';
   mkdirSync(output,{recursive:true});
   try {
@@ -18,6 +18,9 @@ const {chromium} = require('playwright');
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     let created, requested, saved;
+    // This suite supplies state through HTTP fixtures and polling. A finite
+    // mocked event-stream response races WebKit's navigation teardown.
+    await page.addInitScript(()=>{window.EventSource=class extends EventTarget {close(){}};});
     await page.route('**/api/**',async route=>{
       const path=new URL(route.request().url()).pathname;
       let body;
@@ -56,7 +59,7 @@ const {chromium} = require('playwright');
     await page.getByRole('button',{name:'Create job & analyze →',exact:true}).click();
     await page.waitForURL('**/jobs/fixture');
     assert.deepEqual(created.subtitle_discovery,{enabled:true,original_languages:['ko']});
-    await page.goto('http://127.0.0.1:4175/jobs/fixture/tracks');
+    await page.getByRole('link',{name:'Tracks',exact:true}).click();
     await page.getByRole('heading',{name:'Find missing subtitles',exact:true}).waitFor();
     await page.getByLabel('Subtitle search original languages').fill('en');
     await page.getByRole('button',{name:'Find missing subtitles',exact:true}).click();
@@ -68,7 +71,6 @@ const {chromium} = require('playwright');
     await page.screenshot({path:output+'/discovery-running-desktop.png',fullPage:true});
     const provenance={requires_attention:true,critical_errors:['CRITICAL cue 1467: damaged dialogue retained after reference checks.'],source_url:'https://example.org/subtitle/movie',download_url:'https://example.org/movie.zip',source_filename:'The.Night.Train.25fps.zh-Hans.srt',release:'Blu-ray edition',selection_reason:'The dialogue and edition match; simplified characters confirmed.',converter:'Subtitle Edit 5.2.0',crop_checked:true,fetched_at:new Date().toISOString(),review:{explanation:'Nine distinct dialogue matches span the opening, middle and ending. A uniform FPS correction and offset fit the source.',issues:[]},quality:{cues:1200,warnings:['Two cues have long lines; inspect the rendered PGS before release.']},alignment:{scale:25/24,offset_seconds:1.2,max_error_seconds:0.08,anchor_count:9,reference_track_id:2,movie_fps:'24',inferred_candidate_fps:25,anchors:[{candidate_id:1,reference_id:'2:1',explanation:'The opening train announcement matches.'}]}};
     job={...job,tracks:[...job.tracks,track(1000000,'subtitles','Simplified Chinese PGS','zh-Hans',{origin:'discovery',discovery:provenance})],subtitle_discovery:{...job.subtitle_discovery,active_task:null,removal:{allowed:true},review_required:true,original_language_unknown:false,missing:['zh-Hant'],report:{status:'complete',summary:'Simplified Chinese aligned. Traditional Chinese needs a different edition.',original_languages:['en'],original_language_sources:['https://example.org/movie'],source_job_id:'fixture',needs_review:true,missing:['zh-Hant'],added_tracks:[provenance],candidates:[{language:'zh-Hans',source_url:provenance.source_url,reason:provenance.selection_reason,status:'added',issues:[],track_id:1000000},{language:'zh-Hant',source_url:'https://example.org/alternate',reason:'Candidate has a different cut.',status:'needs_review',issues:['Timing residuals differ across the movie.']} ]}}};
-    await page.reload();
     await page.getByText(/Subtitle tracks have changed/).waitFor();
     assert.equal(await page.locator('#include-track-1000000').isChecked(),false,'Discovered subtitles remain unselected');
     await page.getByText('Agent-found PGS · Aligned & checked',{exact:true}).waitFor();
@@ -93,12 +95,12 @@ const {chromium} = require('playwright');
     assert.deepEqual(saved.subtitle_track_ids,[2,1000000]);
     await page.getByText(/Subtitle tracks have changed/).waitFor({state:'hidden'});
     await page.getByRole('button',{name:'Remove agent-found track #1000000',exact:true}).click();
+    await page.locator('#include-track-1000000').waitFor({state:'hidden'});
     await page.getByText('Subtitle track removed from this source. Remux existing videos to update their tracks.',{exact:true}).waitFor();
     assert.equal(await page.locator('#include-track-1000000').count(),0);
     await page.getByText('Removed from this source',{exact:true}).waitFor();
     job={...job,state:'COMPLETE',tracks_editable:false,remux:{available:true,backup_days:3}};
     await page.setViewportSize({width:1360,height:1050});
-    await page.reload();
     await page.getByRole('button',{name:'Edit tracks & remux',exact:true}).click();
     assert.equal(await page.getByRole('button',{name:'Search again',exact:true}).isEnabled(),true,'A completed mux must allow another subtitle search');
     await page.getByRole('button',{name:'Search again',exact:true}).click();
@@ -110,8 +112,8 @@ const {chromium} = require('playwright');
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Save choices & remux'&&!b.disabled));
     assert.equal(await page.getByRole('button',{name:'Search again',exact:true}).isEnabled(),true);
     job={...job,tracks:[...job.tracks,track(1000002,'subtitles','Uploaded English PGS','en',{origin:'upload',original_filename:'English.sup'})]};
-    await page.reload();
     await page.getByRole('button',{name:'Remove uploaded track #1000002',exact:true}).click();
+    await page.locator('#include-track-1000002').waitFor({state:'hidden'});
     await page.getByText('Subtitle track removed from this source. Remux existing videos to update their tracks.',{exact:true}).waitFor();
     assert.equal(await page.locator('#include-track-1000002').count(),0);
     await page.getByRole('button',{name:'Find alternative · English',exact:true}).click();

@@ -1,10 +1,12 @@
 """Prepare selected outputs and run the pinned BDRip_Scripts release library."""
 
+import asyncio
 import hashlib
 import json
 from importlib.metadata import version
 from pathlib import Path
 
+from fastapi import HTTPException
 from sqlalchemy import select
 
 from backend.app.schemas import ReleaseSource
@@ -14,10 +16,42 @@ from shared.encoding import is_smoke_test
 from shared.hdr import describe_hdr
 from shared.models import Task
 from shared.paths import artifact_root, contained, job_dir, write_json
+from shared.posters import poster_url, without_poster
 from shared.release import selected_pairs
 from worker.adapters.release_progress import ReleaseProgressReader
+from worker.pipeline.artifact_archives import ARCHIVE_KIND
 from worker.pipeline.release_exports import publish, release_paths, validate_name
 from worker.progress import plan
+
+
+def default_description(ctx, details):
+    """Keep user text authoritative; resolve a missing description without DB locks."""
+    draft = getattr(ctx.job, "analysis", {}).get("release_naming", {})
+    if not details.get("movie_description", "").strip() and draft.get("description"):
+        return {**details, "movie_description": draft["description"]}, True, None
+    if (
+        details.get("movie_description", "").strip()
+        or not ctx.job.imdb_id
+        or not ctx.settings.ptgen_api_token.get_secret_value().strip()
+    ):
+        return details, False, None
+    from backend.app.release_description import GenerateDescription
+    from backend.app.release_description import generate_for_naming as generate
+
+    ctx.progress(None, phase="Generating movie description")
+    try:
+        generated = asyncio.run(generate(GenerateDescription(url=ctx.job.imdb_id)))
+    except (HTTPException, ValueError):
+        return (
+            details,
+            False,
+            (
+                "PT-Gen could not generate the movie description. The built-in movie details and synopsis "
+                "were used. You can edit the description and regenerate release files."
+            ),
+        )
+    ctx.check()
+    return {**details, "movie_description": generated["description"]}, True, None
 
 
 def generate(ctx):
@@ -28,6 +62,19 @@ def generate(ctx):
     details = {**details, "source": source}
     validate_name(ctx.job.release_name)
     ctx.source()
+    details, auto_description, description_warning = default_description(ctx, details)
+    if auto_description:
+        from backend.app import queue
+        from backend.app.release_naming import request_naming
+        from backend.app.services import get_job
+
+        with session() as db:
+            queue.settings(db, lock=True)
+            job = get_job(db, ctx.job.id, lock=True)
+            # An existing background request already owns its description snapshot.
+            if not job.analysis.get("release_naming"):
+                request_naming(db, job, generated={"description": details["movie_description"]})
+                db.commit()
     with session() as db:
         pairs = selected_pairs(db, ctx.job, ctx.settings)
         encode_task = db.scalar(
@@ -57,7 +104,8 @@ def generate(ctx):
     write_json(
         request,
         {
-            "details": details,
+            "details": {**details, "movie_description": without_poster(details.get("movie_description", ""))},
+            "poster_url": poster_url(details.get("movie_description", "")),
             "title": ctx.job.title,
             "release_name": ctx.job.release_name,
             "year": ctx.job.year,
@@ -87,7 +135,7 @@ def generate(ctx):
             else None,
         },
     )
-    steps = plan(ctx, files=75, publication=25)
+    steps = plan(ctx, files=85, publication=15)
     steps["files"].progress(None, phase="Preparing release")
     steps["files"].run(
         [ctx.settings.bdrip_python, Path(__file__).parents[1] / "adapters/release_runner.py", request],
@@ -95,6 +143,8 @@ def generate(ctx):
         env={"TU_TTG_TOKEN": ctx.settings.tu_ttg_token.get_secret_value()},
     )
     result = json.loads(output.read_text())
+    if description_warning:
+        result["warnings"] = [*result.get("warnings", []), description_warning]
     artifacts = []
     steps["files"].done("Release files generated and verified")
     steps["publication"].progress(None, phase="Preparing release ART directory")
@@ -108,14 +158,20 @@ def generate(ctx):
             storage=item["storage"],
             info={
                 "smoke_test": is_smoke_test(ctx.job),
-                "staging": {
-                    "storage": staging[item["kind"]]["storage"],
-                    "path": str(
-                        Path(staging[item["kind"]]["path"]).relative_to(
-                            artifact_root(ctx.settings, ctx.job.id, staging[item["kind"]]["storage"])
-                        )
-                    ),
-                },
+                **(
+                    {
+                        "staging": {
+                            "storage": staging[item["kind"]]["storage"],
+                            "path": str(
+                                Path(staging[item["kind"]]["path"]).relative_to(
+                                    artifact_root(ctx.settings, ctx.job.id, staging[item["kind"]]["storage"])
+                                )
+                            ),
+                        }
+                    }
+                    if item["kind"] in staging
+                    else {}
+                ),
             },
         )
         artifacts.append({"path": relative, "kind": item["kind"], "storage": item["storage"]})
@@ -123,6 +179,7 @@ def generate(ctx):
     result.update(release_paths(exported, ctx.settings.artifacts_root))
     result["candidate_ids"] = [p["candidate_id"] for p in pairs]
     result["details"] = details
+    result["auto_movie_description"] = auto_description
     result["task_id"] = ctx.task_id
     # The public result contains relative artifact paths, never upload credentials.
     write_json(output, result)
@@ -133,6 +190,8 @@ def generate(ctx):
         from worker.pipeline.release_exports import KINDS
 
         job.analysis = {**job.analysis, "release_result": result}
-        retire_outputs(db, job, kinds=KINDS, keep_paths={(a["storage"], a["path"]) for a in artifacts})
+        retire_outputs(
+            db, job, kinds=KINDS | {ARCHIVE_KIND}, keep_paths={(a["storage"], a["path"]) for a in artifacts}
+        )
 
     return save

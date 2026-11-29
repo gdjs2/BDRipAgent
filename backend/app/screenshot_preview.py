@@ -315,7 +315,7 @@ async def capture(job_id: UUID, body: CaptureFrame, request: Request, db: DB):
         snapshot(current, job_id, body.version)
         active = current.scalar(
             select(Task).where(
-                Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+                Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
             )
         )
         if active:

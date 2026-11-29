@@ -162,6 +162,15 @@ class QueueSettings(Base):
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class SystemSettings(Base):
+    __tablename__ = "system_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="system_settings_singleton"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    generate_artifact_archives: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
+
+
 class Artifact(Base):
     __tablename__ = "artifacts"
     __table_args__ = (UniqueConstraint("job_id", "path"),)

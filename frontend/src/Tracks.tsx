@@ -6,6 +6,7 @@ import {
   SubtitleProvenance,
 } from "./SubtitleDiscovery";
 import { SubtitleUpload } from "./SubtitleUpload";
+import { AudioUpload } from "./AudioUpload";
 import { AgentTranscript } from "./AgentTranscript";
 import { useTrackOrdering } from "./useTrackOrdering";
 import type { Job, Track, TrackFlag } from "./types";
@@ -161,10 +162,16 @@ export function Tracks({ job }: { job: Job }) {
   const selected = [...audio, ...subs];
   const editableChoices =
     waiting || (remuxEditing && job.remux?.available === true);
+  const audioBusy =
+    job.audio_uploads?.some((item) =>
+      ["QUEUED", "RUNNING"].includes(item.status),
+    ) ?? false;
   const enabled =
     editableChoices &&
     complete &&
     !ensure.isPending &&
+    !audioBusy &&
+    !job.audio_uploads?.some((item) => item.status === "UPLOADED") &&
     !job.subtitle_discovery?.active_task;
   const save = useMutation({
     mutationFn: () =>
@@ -281,7 +288,8 @@ export function Tracks({ job }: { job: Job }) {
   );
   const unknownLanguage = selectedTracks.some(
     (t) =>
-      t.info.subtitle_detection?.language_confident === false &&
+      (t.info.subtitle_detection?.language_confident === false ||
+        t.info.audio_language_confident === false) &&
       !t.info.language_override &&
       !(
         languages[t.track_id] !== undefined &&
@@ -320,7 +328,9 @@ export function Tracks({ job }: { job: Job }) {
     );
     if (
       !selected.includes(track.track_id) &&
-      unresolvedFlags(track, flags[track.track_id]).length
+      (unresolvedFlags(track, flags[track.track_id]).length ||
+        (track.info.audio_language_confident === false &&
+          !track.info.language_override))
     ) {
       setExpanded((current) => ({ ...current, [track.track_id]: true }));
     }
@@ -392,12 +402,25 @@ export function Tracks({ job }: { job: Job }) {
           </button>
         </div>
       )}
+      {(waiting || job.remux?.available || !!job.audio_uploads?.length) && (
+        <AudioUpload
+          job={job}
+          disabled={
+            save.isPending ||
+            !complete ||
+            audioBusy ||
+            !!job.subtitle_discovery?.active_task ||
+            !(waiting || job.remux?.available)
+          }
+        />
+      )}
       {(waiting || job.remux?.available || !!job.subtitle_uploads?.length) && (
         <SubtitleUpload
           jobId={job.id}
           imports={job.subtitle_uploads}
           disabled={
             save.isPending ||
+            audioBusy ||
             !!job.subtitle_discovery?.active_task ||
             !(waiting || job.remux?.available)
           }
@@ -423,7 +446,7 @@ export function Tracks({ job }: { job: Job }) {
         >
           {complete
             ? job.subtitle_discovery?.review_required
-              ? "REVIEW NEW SUBTITLES"
+              ? "REVIEW ADDED TRACKS"
               : ordering.changed
                 ? "ORDER NOT SAVED"
                 : job.track_selection
@@ -902,6 +925,16 @@ export function Tracks({ job }: { job: Job }) {
                       )}
                     </p>
                     {description && <p>{description}</p>}
+                    {info.audio_upload_note && (
+                      <p className="attention-text">{info.audio_upload_note}</p>
+                    )}
+                    {info.audio_language_confident === false &&
+                      !info.language_override && (
+                        <p className="attention-text">
+                          The audio language is uncertain. Verify its language
+                          code before selecting it.
+                        </p>
+                      )}
                     {info.discovery && (
                       <SubtitleProvenance value={info.discovery} />
                     )}

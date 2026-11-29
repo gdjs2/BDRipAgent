@@ -8,6 +8,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from agent.release_naming import CodexReleaseNamer
 from agent.request_queue import AgentQueue
 from agent.screenshot_agent import CodexScreenshotSelector
 from agent.subtitle_agent import CodexSubtitleClassifier
@@ -96,7 +97,20 @@ def queue_timeout():
     return max(1, float(behavior()["agent"].get("busy_timeout_seconds", 1800)))
 
 
-def selection_stream(root, subtitle=False, tracks=False, discovery=False):
+@app.post("/name-release")
+def name_release(request: Request, authorization: str = Header(default="")):
+    settings = get_settings()
+    if not settings.agent_token or not secrets.compare_digest(
+        authorization, f"Bearer {settings.agent_token}"
+    ):
+        raise HTTPException(401, "Invalid internal service credential")
+    root = contained(
+        job_dir(job_dir(settings.cache_root / "agent", str(request.job_id)), str(request.task_id)), "naming"
+    )
+    return selection_stream(root, naming=True)
+
+
+def selection_stream(root, subtitle=False, tracks=False, discovery=False, naming=False):
     messages = queue.Queue(maxsize=128)
     cancelled = threading.Event()
 
@@ -131,13 +145,15 @@ def selection_stream(root, subtitle=False, tracks=False, discovery=False):
             with agent_queue.slot(
                 ticket,
                 timeout=queue_timeout()
-                if subtitle or tracks or discovery
+                if subtitle or tracks or discovery or naming
                 else screenshot_selection_limits()["max_seconds"],
                 check=check,
                 on_position=position_changed,
             ):
                 result = (
-                    CodexSubtitleDiscovery(on_event=emit, check=check).run(root)
+                    CodexReleaseNamer(on_event=emit, check=check).run(root)
+                    if naming
+                    else CodexSubtitleDiscovery(on_event=emit, check=check).run(root)
                     if discovery
                     else CodexTrackReviewer(on_event=emit, check=check).review(root)
                     if tracks

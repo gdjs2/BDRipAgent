@@ -251,7 +251,7 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
       </p>
       {state.review_required && !active && (
         <p className="callout needs-input">
-          Subtitle tracks have changed. Review the available tracks and confirm
+          Added tracks have changed. Review the available tracks and confirm
           your track choices again before remuxing, even if you keep them
           unselected.
         </p>

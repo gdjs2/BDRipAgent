@@ -20,6 +20,7 @@ def environment(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.sqlite")
     monkeypatch.setenv("API_TOKEN", "test-token-with-more-than-24-characters")
     monkeypatch.setenv("AGENT_TOKEN", "test-agent-token")
+    monkeypatch.setenv("PTGEN_API_TOKEN", "")
     get_settings.cache_clear()
     engine.cache_clear()
     import shared.models  # noqa: F401

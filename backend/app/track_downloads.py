@@ -20,10 +20,17 @@ def response(path, track_id, *, prefix="track"):
     )
 
 
-def uploaded_original(db, job, upload_id):
+def uploaded_original(db, job, upload_id, *, kind="subtitles"):
     record = db.get(SourceTrackChoices, source_key(job))
     entry = (
-        next((e for e in record.data.get("subtitle_imports", []) if e["id"] == upload_id), None)
+        next(
+            (
+                e
+                for e in record.data.get("audio_imports" if kind == "audio" else "subtitle_imports", [])
+                if e["id"] == upload_id and not e.get("removed")
+            ),
+            None,
+        )
         if record
         else None
     )

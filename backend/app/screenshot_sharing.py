@@ -22,7 +22,7 @@ def ensure_shared_screenshots(db):
             continue  # The initial sampling stage imports the complete shared pool later.
         if db.scalar(
             select(Task.id).where(
-                Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+                Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
             )
         ):
             continue

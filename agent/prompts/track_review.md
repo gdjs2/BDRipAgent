@@ -18,6 +18,13 @@ If transcription is unavailable or disabled, explicitly describe the review as
 metadata and signal based. Never infer commentary or accessibility from stereo
 channel count, compression, lower bitrate, track order, or a source flag alone.
 
+For uploaded audio (kind=audio, origin=upload), also return language_code as a
+BCP-47 language code supported by clear local speech evidence, or null when
+uncertain. File names and inherited language metadata are hints only. Do not
+guess from the movie's original language or borrow another track's language.
+The worker uses this finding to name the uploaded track; unknown language must
+be verified by the user. For other tracks, language_code may be null.
+
 For subtitles, summarize the supplied content detection: actual written language,
 language_code, any supported script/regional variety, SDH and coverage. Copy hearing_impaired exactly from subtitle_detection
 (or null if unavailable); this value comes from the earlier visual agent review.

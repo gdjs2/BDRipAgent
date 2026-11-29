@@ -107,6 +107,7 @@ def purge_job(db, job, settings):
     if not db.scalar(select(MovieJob.id).where(*source_peers(job))):
         key = source_key(job)
         remove_owned(settings.workspace_root, f"uploaded-subtitles/{key}", sources)
+        remove_owned(settings.workspace_root, f"uploaded-audio/{key}", sources)
         remove_owned(settings.cache_root, f"subtitle-discovery/{key}", sources)
         remove_owned(settings.cache_root, f"screenshots/{key}", sources)
         live_keys = set().union(*(cache_keys(settings, peer) for peer in live))

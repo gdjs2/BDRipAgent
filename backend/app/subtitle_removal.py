@@ -18,7 +18,14 @@ def removal_status(db, job):
         .where(
             *source_peers(job),
             Task.type.in_(
-                ["discover_subtitles", "review_uploaded_subtitle", "review_tracks", "prepare_tracks", "mux"]
+                [
+                    "discover_subtitles",
+                    "review_uploaded_subtitle",
+                    "review_uploaded_audio",
+                    "review_tracks",
+                    "prepare_tracks",
+                    "mux",
+                ]
             ),
             Task.status.in_(["QUEUED", "RUNNING"]),
         )
@@ -31,7 +38,9 @@ def removal_status(db, job):
     }
 
 
-def remove_subtitle(db, job_id, track_id, *, origins=("upload", "discovery")):
+def remove_added_track(
+    db, job_id, track_id, *, kind="subtitles", origins=("upload", "discovery"), commit=True
+):
     from backend.app.services import event, get_job
 
     queue.settings(db, lock=True)
@@ -44,13 +53,13 @@ def remove_subtitle(db, job_id, track_id, *, origins=("upload", "discovery")):
     )
     if not track:
         if record and any(
-            t["track_id"] == track_id and t.get("origin") in origins
+            t["track_id"] == track_id and t.get("origin") in origins and t.get("kind", "subtitles") == kind
             for t in record.data.get("removed_uploads", [])
         ):
             return job
         raise LookupError("Added subtitle track not found for this source")
-    if track.get("origin") not in origins:
-        raise ValueError("Only subtitles found by the agent can be removed with this action")
+    if track.get("origin") not in origins or track.get("kind", "subtitles") != kind:
+        raise ValueError("This action cannot remove that track")
     status = removal_status(db, job)
     if not status["allowed"]:
         raise ValueError(status["reason"])
@@ -65,6 +74,8 @@ def remove_subtitle(db, job_id, track_id, *, origins=("upload", "discovery")):
         data["source_job_id"] = job.id
     if "subtitle_track_ids" in data:
         data["subtitle_track_ids"] = [i for i in data["subtitle_track_ids"] if i != track_id]
+    if "audio_track_ids" in data:
+        data["audio_track_ids"] = [i for i in data["audio_track_ids"] if i != track_id]
     for key in ("track_names", "track_flags", "track_languages"):
         if key in data:
             data[key].pop(str(track_id), None)
@@ -90,6 +101,7 @@ def remove_subtitle(db, job_id, track_id, *, origins=("upload", "discovery")):
             selection = db.scalar(select(TrackSelection).where(TrackSelection.job_id == peer.id))
             if selection:
                 selection.subtitle_track_ids = [i for i in selection.subtitle_track_ids if i != track_id]
+                selection.audio_track_ids = [i for i in selection.audio_track_ids if i != track_id]
             peer.analysis = {
                 **peer.analysis,
                 "uploaded_tracks": [
@@ -111,17 +123,24 @@ def remove_subtitle(db, job_id, track_id, *, origins=("upload", "discovery")):
         event(
             db,
             peer.id,
-            "discovered_subtitle_removed"
+            "uploaded_audio_removed"
+            if kind == "audio"
+            else "discovered_subtitle_removed"
             if track.get("origin") == "discovery"
             else "uploaded_subtitle_removed",
             track_id=track_id,
             source_job_id=job.id,
             files_retained=True,
         )
-    db.commit()
+    if commit:
+        db.commit()
     return job
 
 
 def remove_discovered(db, job_id, track_id):
     # Retain the original endpoint's scope for existing clients.
     return remove_subtitle(db, job_id, track_id, origins=("discovery",))
+
+
+def remove_subtitle(db, job_id, track_id, *, origins=("upload", "discovery")):
+    return remove_added_track(db, job_id, track_id, origins=origins)

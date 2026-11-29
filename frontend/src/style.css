@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   font-family: "DM Sans", system-ui, sans-serif;
   color: #e6e8eb;
   background: #101214;
@@ -14,6 +15,8 @@
 }
 body {
   margin: 0;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 a {
   color: inherit;
@@ -28,6 +31,10 @@ textarea {
 button,
 a.button {
   cursor: pointer;
+}
+button {
+  -webkit-appearance: none;
+  appearance: none;
 }
 button:disabled {
   cursor: not-allowed;
@@ -367,7 +374,35 @@ select {
   padding: 12px;
   color: #e1e5eb;
   width: 100%;
+  min-width: 0;
   outline: none;
+}
+/* Safari's native menu surface can ignore the authored dark background. Keep
+   the native picker and keyboard behavior, and style only its closed control. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%23adb3bd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+select[multiple] {
+  background-image: none;
+  padding-right: 12px;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+    [type="file"]
+  ),
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  -webkit-text-fill-color: currentColor;
+  opacity: 0.65;
 }
 input:focus,
 textarea:focus,
@@ -690,7 +725,8 @@ textarea {
   margin: 0;
 }
 .track-flag-grid select {
-  padding: 7px;
+  padding: 7px 30px 7px 7px;
+  background-position: right 9px center;
   margin-top: 4px;
 }
 .track-evidence {
@@ -855,6 +891,8 @@ td a {
   overflow-wrap: anywhere;
 }
 progress {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
   height: 6px;
   border: 0;
@@ -1231,10 +1269,132 @@ header p {
 header {
   margin-bottom: 26px;
 }
+.release-description-generator,
+.release-naming {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #30363e;
+  border-radius: 8px;
+  min-width: 0;
+}
+.release-naming p {
+  overflow-wrap: anywhere;
+}
+.poster-picker {
+  margin-top: 1.5rem;
+  min-width: 0;
+}
+.poster-current {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.poster-current img,
+.poster-current .poster-unavailable {
+  width: 80px;
+  height: 120px;
+  object-fit: contain;
+}
+.poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.poster-card {
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid #30363e;
+  border-radius: 8px;
+}
+.poster-card.selected {
+  border-color: #bda36e;
+  background: #bda36e12;
+}
+.poster-card button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.25rem;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.poster-card img,
+.poster-card .poster-unavailable {
+  display: block;
+  width: 100%;
+  height: 220px;
+  object-fit: contain;
+  background: #0d0f11;
+  border-radius: 4px;
+}
+.poster-card span {
+  overflow-wrap: anywhere;
+}
+.poster-card strong,
+.poster-card a {
+  font-size: 0.8rem;
+}
+.poster-card a {
+  display: inline-block;
+  margin-top: 0.75rem;
+}
+.poster-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #a0a9b4;
+  text-align: center;
+  font-size: 0.8rem;
+}
+.douban-login-viewer {
+  margin-top: 1rem;
+  min-width: 0;
+}
+.douban-login-viewer iframe {
+  display: block;
+  width: 100%;
+  height: 760px;
+  max-height: 80vh;
+  border: 1px solid #30363e;
+  border-radius: 8px;
+  background: #101214;
+}
+.douban-connection .section-heading {
+  flex-wrap: wrap;
+}
 .job-status-badges {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 8px;
+}
+.audio-upload li,
+.audio-upload strong,
+.incoming-upload li,
+.transfer-progress strong {
+  overflow-wrap: anywhere;
+}
+.transfer-progress {
+  margin-top: 18px;
+  display: grid;
+  gap: 10px;
+}
+.transfer-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  color: #b6bdc7;
+}
+.artifact-archive .button {
+  white-space: normal;
+  text-align: center;
+  max-width: 100%;
 }
 .section-heading {
   flex-wrap: wrap;
@@ -1593,6 +1753,7 @@ label.track:has(> input[type="checkbox"]) {
   box-shadow:
     0 12px 44px #0008,
     0 2px 8px #0004;
+  -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   color: #dce3e9;
   overflow: hidden;
@@ -1942,18 +2103,21 @@ label.track:has(> input[type="checkbox"]) {
   grid-column: 1 / -1;
 }
 
-.subtitle-upload {
+.subtitle-upload,
+.audio-upload {
   margin: 1rem 0;
   border: 1px solid #353b43;
   border-radius: 12px;
   padding: 1rem 1.15rem;
   background: #181c20;
 }
-.subtitle-upload summary {
+.subtitle-upload summary,
+.audio-upload summary {
   cursor: pointer;
   font-weight: 600;
 }
-.subtitle-upload summary span {
+.subtitle-upload summary span,
+.audio-upload summary span {
   margin-left: 0.6rem;
   font-weight: 400;
   font-size: 0.8rem;
@@ -1985,7 +2149,8 @@ label.track:has(> input[type="checkbox"]) {
   gap: 0.8rem;
   margin-top: 1rem;
 }
-.subtitle-upload progress {
+.subtitle-upload progress,
+.audio-upload progress {
   width: min(100%, 22rem);
   display: block;
   margin-top: 0.8rem;
@@ -1997,7 +2162,8 @@ label.track:has(> input[type="checkbox"]) {
   .subtitle-upload-fields {
     grid-template-columns: 1fr;
   }
-  .subtitle-upload summary span {
+  .subtitle-upload summary span,
+  .audio-upload summary span {
     display: block;
     margin: 0.4rem 0 0;
   }
@@ -2972,5 +3138,16 @@ label.track:has(> input[type="checkbox"]) {
   }
   .frame-picker-controls > button:last-child {
     flex: 1;
+  }
+}
+
+/* Apply after component typography: iOS zooms focused text controls below 16px,
+   displacing the surrounding layout. Pinch zoom and browser zoom stay enabled. */
+@media (max-width: 700px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea,
+  .prompt-editor textarea {
+    font-size: 16px;
   }
 }

@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const {mkdirSync}=require('node:fs');
-const {chromium}=require('playwright');
+const {launchBrowser} = require('./browser-engine.cjs');
 (async()=>{
  const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4182','--strictPort'],{stdio:'pipe',detached:true});
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browser=await launchBrowser({headless:true,args:['--no-sandbox']});
  try{
   for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:4182')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
   const names=[['subtitle_cleanup','Subtitle cleanup & repair'],['subtitle_alignment','Subtitle alignment'],['subtitle_discovery','Subtitle search'],['subtitle_classification','Subtitle language & SDH'],['track_review','Audio comparison & track flags'],['screenshot_selection','Screenshot selection']];

@@ -2,13 +2,25 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {mkdirSync} = require('node:fs');
-const {chromium} = require('playwright');
+const {createServer} = require('node:http');
+const {launchBrowser} = require('./browser-engine.cjs');
 
 (async () => {
   const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4175', '--strictPort'], {stdio: 'pipe', detached: true});
-  const browser = await chromium.launch({headless: true, args: ['--no-sandbox']});
+  const browser = await launchBrowser({headless: true, args: ['--no-sandbox']});
   const output = process.env.UI_SCREENSHOT_DIR || '/tmp/track-ui';
   mkdirSync(output, {recursive: true});
+  // Real HTTP checks the raw File body, which WebKit does not expose through
+  // Playwright's intercepted request.postData(). Vite proxies /api to port 8000.
+  let receivedUpload;
+  const uploads = createServer(async (request, response) => {
+    const chunks=[];
+    for await (const chunk of request) chunks.push(chunk);
+    receivedUpload=Buffer.concat(chunks).toString('utf8');
+    response.writeHead(200, {'Content-Type':'application/json'});
+    response.end(JSON.stringify({duplicate:false,queued:true,task_id:'review1',upload_id:'upload1'}));
+  });
+  await new Promise(resolve=>uploads.listen(8000,resolve));
   try {
     for (let i = 0; i < 100; i++) {
       try {if ((await fetch('http://127.0.0.1:4175')).ok) break;} catch {}
@@ -37,10 +49,9 @@ const {chromium} = require('playwright');
       else if (path === '/api/queue') body = {running: [], queued: [], paused: false, max_encoding_tasks: 1, max_other_tasks: 3, effective_encoding_limit: 1, effective_other_limit: 3, running_encoding_tasks: 0, running_other_tasks: 0};
       else if (path === '/api/languages/verify') body={code:'en',language_name:'English'};
       else if (path.endsWith('/tracks/upload')) {
-        assert.match(route.request().postData(),/Hello world/);
         assert.equal(new URL(route.request().url()).searchParams.get('hearing_impaired'),'false');
         job={...job,subtitle_uploads:[{id:'upload1',task_id:'review1',filename:'English.srt',language:'en',status:'QUEUED',detail:{phase:'Waiting for subtitle review'}}],subtitle_discovery:{...job.subtitle_discovery,allowed:false,policy:{enabled:false,original_languages:['en']},missing:[],active_task:{id:'review1',job_id:job.id,type:'review_uploaded_subtitle',status:'QUEUED',detail:{phase:'Waiting for subtitle review'}}}};
-        body={duplicate:false,queued:true,task_id:'review1',upload_id:'upload1'};
+        return route.continue();
       }
       else if (path.endsWith('/tracks/analyze')) {analyses++; job = {...job, state: 'ANALYZING_SOURCE', tracks_editable: false}; body = job;}
       else if (path.endsWith('/language')) {
@@ -144,21 +155,27 @@ const {chromium} = require('playwright');
     assert.equal(await page.locator('.track-selection').evaluate(el => el.scrollWidth <= el.clientWidth), true, 'Track controls overflow on mobile');
     assert.deepEqual(errors, []);
     // Chromium touch events exercise pointer capture on a narrow viewport.
-    const cdp=await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true});
-    await page.locator('.track-list[data-track-kind="audio"]').scrollIntoViewIfNeeded();
-    const touchStart=await page.getByRole('button',{name:'Reorder audio track 2',exact:true}).boundingBox();
-    const touchEnd=await page.locator('[data-track-id="1"]').boundingBox();
-    const x=touchStart.x+touchStart.width/2, y=touchStart.y+touchStart.height/2;
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-    for(let step=1;step<=8;step++) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touchEnd.x+touchEnd.width/2,y:y+(touchEnd.y+touchEnd.height-8-y)*step/8}]});
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    if (browser.browserType().name() === 'chromium') {
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true});
+      await page.locator('.track-list[data-track-kind="audio"]').scrollIntoViewIfNeeded();
+      const touchStart=await page.getByRole('button',{name:'Reorder audio track 2',exact:true}).boundingBox();
+      const touchEnd=await page.locator('[data-track-id="1"]').boundingBox();
+      const x=touchStart.x+touchStart.width/2, y=touchStart.y+touchStart.height/2;
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      for(let step=1;step<=8;step++) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touchEnd.x+touchEnd.width/2,y:y+(touchEnd.y+touchEnd.height-8-y)*step/8}]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await cdp.detach();
+    } else {
+      // Pointer dragging is covered above in every engine; CDP touch injection
+      // is Chromium-only. Keep the narrow-screen keyboard path covered too.
+      await page.getByRole('button',{name:'Reorder audio track 2',exact:true}).press('End');
+    }
     await page.waitForFunction(()=>document.querySelector('.track-list[data-track-kind="audio"] .track-row')?.dataset.trackId==='1');
-    assert.deepEqual(await ids('audio'),[1,2], 'Touch dragging must reorder audio');
+    assert.deepEqual(await ids('audio'),[1,2], 'Narrow-screen reordering must update audio order');
     await page.getByRole('button',{name:'Update track choices',exact:true}).click();
     await page.getByText('CONFIRMED',{exact:true}).waitFor();
     assert.deepEqual(selection.audio_track_ids,[1,2]);
-    await cdp.detach();
     await page.screenshot({path:output+'/tracks-reordered-touch.png',fullPage:true});
     // A sibling's confirmed choices appear without reloading an untouched form.
     function siblingChoices(audio, subtitles, name) {
@@ -237,6 +254,7 @@ const {chromium} = require('playwright');
     assert.equal(await page.getByRole('button',{name:'Upload subtitle',exact:true}).isEnabled(),true,'The agent determines SDH for text uploads');
     await page.getByRole('button',{name:'Upload subtitle',exact:true}).click();
     await page.getByText('Upload queued for review, alignment and PGS conversion.',{exact:true}).waitFor();
+    assert.match(receivedUpload,/Hello world/,'The native XHR upload must send the subtitle bytes');
     assert.equal(await page.locator('#include-track-1000000').count(),0,'Unreviewed text must stay out of track choices');
     assert.equal(await page.getByRole('button',{name:'Save choices & remux',exact:true}).isDisabled(),true);
     assert.equal(await page.getByRole('link',{name:'Download uploaded file',exact:true}).getAttribute('href'),'/api/jobs/fixture/subtitles/uploads/upload1/download');
@@ -292,6 +310,7 @@ const {chromium} = require('playwright');
     console.log('Browser checks passed: mouse/touch/keyboard reordering, saved order, group boundaries, locking, compact rows, comparative audio, editing during encoding, early release drafts, flags, mobile layout and automatic analysis.');
   } finally {
     await browser.close();
+    await new Promise(resolve=>uploads.close(resolve));
     try { process.kill(-server.pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
   }
 })().catch(error => {console.error(error); process.exitCode = 1;});

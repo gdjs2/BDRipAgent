@@ -2,14 +2,14 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {mkdirSync} = require('node:fs');
-const {chromium} = require('playwright');
+const {launchBrowser} = require('./browser-engine.cjs');
 (async () => {
   const origin=process.env.MEDIA_TEST_API || 'http://127.0.0.1:18766';
   const headers={Authorization:'Bearer test-token-with-more-than-24-characters'};
   const jobs=await (await fetch(origin+'/api/jobs',{headers})).json();
   const id=jobs[0].id;
   const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4178','--strictPort'],{stdio:'pipe',detached:true});
-  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+  const browser=await launchBrowser({headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
   const output=process.env.UI_SCREENSHOT_DIR||'/tmp/media-preview-ui';mkdirSync(output,{recursive:true});
   try {
     for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:4178')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}

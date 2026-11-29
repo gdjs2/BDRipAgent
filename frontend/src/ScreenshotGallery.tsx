@@ -305,7 +305,7 @@ export function ScreenshotGallery({
               !validCount ||
               job.tasks.some(
                 (t) =>
-                  t.lane !== "quality" &&
+                  !["quality", "metadata"].includes(t.lane ?? "pipeline") &&
                   (t.status === "QUEUED" || t.status === "RUNNING"),
               )
             }
@@ -328,7 +328,7 @@ export function ScreenshotGallery({
                 !validCount ||
                 job.tasks.some(
                   (t) =>
-                    t.lane !== "quality" &&
+                    !["quality", "metadata"].includes(t.lane ?? "pipeline") &&
                     (t.status === "QUEUED" || t.status === "RUNNING"),
                 )
               }

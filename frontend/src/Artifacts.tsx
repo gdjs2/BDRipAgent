@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { readable, size } from "./api";
 import type { Artifact, Job } from "./types";
+import { ArtifactArchive } from "./ArtifactArchive";
 
 const groups = ["All files", "Release", "Backups", "Media", "Analysis", "Logs"];
 function group(file: Artifact) {
@@ -36,6 +37,7 @@ export function Artifacts({ job }: { job: Job }) {
   return (
     <>
       <FinalMedia key={job.id} job={job} />
+      <ArtifactArchive job={job} />
       <section className="artifacts-panel">
         <div className="section-heading">
           <h2>Generated artifacts</h2>

@@ -63,7 +63,11 @@ def get_job(db, job_id, *, lock=False):
 def enqueue(db, job, *, retry_of=None, stage=None):
     stage = stage or (retry_of.stage if retry_of else job.state)
     lane = (
-        "quality"
+        "metadata"
+        if stage == Stage.NAMING_RELEASE
+        else "artifacts"
+        if stage == Stage.ARCHIVING_ARTIFACTS
+        else "quality"
         if stage == Stage.MEASURING_QUALITY
         else "screenshots"
         if stage in (Stage.SYNCING_SCREENSHOTS, Stage.ADDING_SCREENSHOT, Stage.INDEXING_SCREENSHOT_FRAMES)
@@ -182,6 +186,10 @@ def ensure_track_analysis(db, job):
 
 
 def task_is_current(job, task):
+    if task.lane == "metadata":
+        return bool(job.analysis.get("release_naming"))
+    if task.lane == "artifacts":
+        return job.state == Stage.COMPLETE and bool(job.analysis.get("release_result", {}).get("bundle_path"))
     if task.lane == "quality":
         from backend.app.video_quality import eligible
 
@@ -363,6 +371,9 @@ def job_detail(db, job):
     from backend.app.subtitle_imports import imports_status
 
     value["subtitle_uploads"] = imports_status(db, job)
+    from backend.app.audio_uploads import imports_status as audio_imports_status
+
+    value["audio_uploads"] = audio_imports_status(db, job)
     for key, model in [("tasks", Task), ("artifacts", Artifact)]:
         value[key] = [serialize(r) for r in db.scalars(select(model).where(model.job_id == job.id))]
     for key, model in [

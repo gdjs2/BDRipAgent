@@ -2,11 +2,11 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {mkdirSync} = require('node:fs');
-const {chromium} = require('playwright');
+const {launchBrowser} = require('./browser-engine.cjs');
 (async () => {
   const base = 'http://127.0.0.1:4192';
   const server = spawn('npm', ['run','preview','--','--host','127.0.0.1','--port','4192','--strictPort'], {stdio:'pipe',detached:true});
-  const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser = await launchBrowser({headless:true,args:['--no-sandbox']});
   const output = process.env.UI_SCREENSHOT_DIR || '/tmp/video-quality-ui'; mkdirSync(output,{recursive:true});
   try {
     for(let i=0;i<100;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}

@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import PurePosixPath
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -75,6 +75,8 @@ def browse(db: DB, path: str = ""):
     entries = []
     with directory(prefix) as fd:
         for name in sorted(os.listdir(fd)):
+            if name.startswith(".incoming-upload-"):
+                continue
             try:
                 info = os.stat(name, dir_fd=fd, follow_symlinks=False)
             except FileNotFoundError:
@@ -108,7 +110,14 @@ def browse(db: DB, path: str = ""):
                     "reason": reason,
                 }
             )
-    return {"path": prefix, "entries": entries}
+    return {"path": prefix, "entries": entries, "upload_max_bytes": get_settings().incoming_upload_max_bytes}
+
+
+@router.post("/incoming/upload", status_code=201)
+async def upload_video(request: Request, filename: str, path: str = ""):
+    from backend.app.incoming_uploads import receive_upload
+
+    return await receive_upload(request, path, filename)
 
 
 class DeleteIncoming(BaseModel):
@@ -121,6 +130,8 @@ class DeleteIncoming(BaseModel):
 @router.delete("/incoming/files")
 def delete_file(body: DeleteIncoming, db: DB):
     segments = parts(body.path)
+    if segments[-1].startswith(".incoming-upload-"):
+        raise ValueError("Incomplete uploads cannot be deleted through the file browser")
     relative = "/".join(segments)
     if body.confirm != relative:
         raise ValueError("Confirm the exact incoming file path")

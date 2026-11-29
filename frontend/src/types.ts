@@ -129,6 +129,8 @@ export type Track = {
     origin?: "upload" | "discovery";
     discovery?: DiscoveredSubtitle;
     original_filename?: string;
+    audio_language_confident?: boolean;
+    audio_upload_note?: string;
     codec: string;
     codec_id: string;
     language: string;
@@ -189,7 +191,13 @@ export type Track = {
   };
 };
 export type Task = {
-  lane?: "pipeline" | "tracks" | "screenshots" | "quality";
+  lane?:
+    | "pipeline"
+    | "tracks"
+    | "screenshots"
+    | "quality"
+    | "artifacts"
+    | "metadata";
   id: string;
   type: string;
   stage: string;
@@ -307,6 +315,15 @@ export type Job = {
     detail?: { phase?: string };
     error?: string;
   }[];
+  audio_uploads?: {
+    id: string;
+    filename: string;
+    task_id: string | null;
+    track_id?: number;
+    status: string;
+    detail?: { phase?: string };
+    error?: string;
+  }[];
   tracks: Track[];
   tasks: Task[];
   artifacts: Artifact[];
@@ -335,6 +352,18 @@ export type Job = {
     audio_comparison?: AudioComparison;
     audio_review_policy?: { max_rounds: number };
     release_details?: ReleaseDetails;
+    release_naming?: {
+      request_id: string;
+      description?: string;
+      provider?: string;
+      source_url?: string;
+      result?: {
+        chinese_name: string | null;
+        needs_review: boolean;
+        warnings: string[];
+        evidence: { field: string; source_excerpt: string }[];
+      };
+    };
     shared_release_details?: {
       approved?: boolean;
       approved_at?: string | null;
@@ -401,6 +430,8 @@ export type ReleaseDetails = {
   tracker: string;
 };
 export type ReleaseResult = {
+  details?: ReleaseDetails;
+  auto_movie_description?: boolean;
   task_id: string;
   infohash: string;
   md5: string;

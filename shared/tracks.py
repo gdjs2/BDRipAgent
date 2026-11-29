@@ -31,6 +31,7 @@ class TrackReview(BaseModel):
         ),
     )
     confidence: Literal["high", "medium", "low"]
+    language_code: str | None
 
 
 class AudioDistinction(BaseModel):
@@ -65,6 +66,11 @@ def validate_review(result, tracks):
     for review in result.tracks:
         track = supplied[review.track_id]
         if track["kind"] == "audio":
+            if track.get("origin") == "upload":
+                if review.language_code is not None:
+                    from shared.languages import language_tag
+
+                    language_tag(review.language_code)
             evidence = track.get("audio_analysis", {}).get("samples", [])
             kind = "audio sample"
         else:

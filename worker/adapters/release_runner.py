@@ -376,6 +376,7 @@ def run(request, token):
         "movie_name": request["title"],
         "english_name": display_release_name(release_name),
         **details,
+        "poster_url": request.get("poster_url") or info["poster_url"],
         "encoder": encoder,
         "source": source,
         "encoder_info": encoder_info,

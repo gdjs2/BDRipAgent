@@ -19,7 +19,7 @@ def remux_status(db, job, *, ignore_task_id=None):
     if job.state not in REMUX_STATES:
         return {**result, "reason": "Finish the current stage before revising the mux."}
     active_tasks = select(Task.id).where(
-        Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+        Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
     )
     if ignore_task_id is not None:
         active_tasks = active_tasks.where(Task.id != ignore_task_id)
@@ -98,6 +98,7 @@ def queue_remux(db, job, previous_analysis, *, automatic=False):
 
 def sync_shared_choices(db, job, record=None):
     """Queue mutex and job lock are held by the caller, fencing worker claims."""
+    from backend.app.audio_uploads import active_review, pending_uploads
     from backend.app.services import event
     from backend.app.subtitle_discovery import active_discovery
 
@@ -111,11 +112,13 @@ def sync_shared_choices(db, job, record=None):
         or "audio_track_ids" not in record.data
         or job.analysis.get("shared_track_selection", {}).get("revision") == record.revision
         or active_discovery(db, job)
+        or active_review(db, job)
+        or pending_uploads(db, job)
     ):
         return False
     tasks = db.scalars(
         select(Task).where(
-            Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+            Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
         )
     ).all()
     # A running prepare/mux/release must retain its snapshot until it commits.

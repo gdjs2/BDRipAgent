@@ -1,3 +1,5 @@
+import { uploadProgress, type UploadProgress } from "./upload-progress.ts";
+
 export class ApiError extends Error {
   status: number | null;
   retryable: boolean;
@@ -88,7 +90,137 @@ export const size = (n: number) =>
 export const clock = (seconds: number) =>
   new Date(Math.max(0, seconds) * 1000).toISOString().slice(11, 19);
 
+export function uploadIncoming(
+  path: string,
+  file: File,
+  onProgress: (value: UploadProgress) => void,
+  signal: AbortSignal,
+): Promise<{ path: string; size: number }> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const started = performance.now();
+    const abort = () => request.abort();
+    request.open(
+      "POST",
+      `/api/incoming/upload?${new URLSearchParams({ path, filename: file.name })}`,
+    );
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.upload.onprogress = (event) =>
+      onProgress(
+        uploadProgress(
+          event.loaded,
+          event.lengthComputable ? event.total : file.size,
+          performance.now() - started,
+        ),
+      );
+    request.onloadend = () => signal.removeEventListener("abort", abort);
+    request.onabort = () =>
+      reject(new DOMException("Upload cancelled", "AbortError"));
+    request.onerror = request.ontimeout = () =>
+      reject(
+        new ApiError(
+          "Upload interrupted. Refresh Incoming to check whether it completed before trying again.",
+          null,
+          true,
+        ),
+      );
+    request.onload = () => {
+      let result;
+      try {
+        result = JSON.parse(request.responseText);
+      } catch {
+        reject(
+          new ApiError(`Upload failed (${request.status}).`, request.status),
+        );
+        return;
+      }
+      if (request.status >= 200 && request.status < 300) resolve(result);
+      else {
+        if (request.status === 401)
+          window.dispatchEvent(new Event("session-expired"));
+        reject(
+          new ApiError(
+            typeof result.detail === "string"
+              ? result.detail
+              : `Upload failed (${request.status}).`,
+            request.status,
+          ),
+        );
+      }
+    };
+    if (signal.aborted) {
+      reject(new DOMException("Upload cancelled", "AbortError"));
+      return;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    request.send(file);
+  });
+}
+
 // Send the file directly; a separate JSON API would buffer or base64-expand it.
+function uploadTrackFile<T>(
+  path: string,
+  file: File,
+  onProgress: (value: number | null) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", path);
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.timeout = 60 * 60 * 1000;
+    request.upload.onprogress = (event) =>
+      onProgress(
+        event.lengthComputable ? (event.loaded / event.total) * 100 : null,
+      );
+    request.onerror = request.ontimeout = () =>
+      reject(
+        new ApiError(
+          "Upload interrupted. Refresh to check uploaded files before retrying.",
+          null,
+          true,
+        ),
+      );
+    request.onload = () => {
+      let result: T & { detail?: string };
+      try {
+        result = JSON.parse(request.responseText);
+      } catch {
+        reject(
+          new ApiError(`Upload failed (${request.status}).`, request.status),
+        );
+        return;
+      }
+      if (request.status >= 200 && request.status < 300) resolve(result);
+      else {
+        if (request.status === 401)
+          window.dispatchEvent(new Event("session-expired"));
+        reject(
+          new ApiError(
+            typeof result.detail === "string"
+              ? result.detail
+              : `Upload failed (${request.status}).`,
+            request.status,
+          ),
+        );
+      }
+    };
+    request.send(file);
+  });
+}
+
+export function uploadAudio(
+  jobId: string,
+  file: File,
+  onProgress: (value: number | null) => void,
+): Promise<{ duplicate: boolean; upload_id: string }> {
+  const params = new URLSearchParams({ filename: file.name });
+  return uploadTrackFile(
+    `/api/jobs/${jobId}/audio/uploads?${params}`,
+    file,
+    onProgress,
+  );
+}
+
 export function uploadSubtitle(
   jobId: string,
   file: File,

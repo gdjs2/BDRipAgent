@@ -5,6 +5,10 @@ import hashlib
 from shared.config import ROOT
 
 CATALOG = {
+    "release_naming": (
+        "Chinese release naming",
+        "Select Chinese movie names, aliases and a grounded highlight from PT-Gen movie information.",
+    ),
     "subtitle_cleanup": (
         "Subtitle cleanup & repair",
         "Repair uploaded and downloaded subtitle text, remove ads, and normalize language and terminology.",

@@ -23,6 +23,7 @@ def active_discovery(db, job):
 
 
 def status(db, job):
+    from backend.app.audio_uploads import active_review
     from backend.app.remux import remux_status
     from backend.app.subtitle_removal import removal_status
 
@@ -45,8 +46,11 @@ def status(db, job):
         }
         if active
         else None,
-        "allowed": (job.state in TRACK_EDIT_STAGES and track_analysis_complete(job.analysis))
-        or remux_status(db, job)["available"],
+        "allowed": not active_review(db, job)
+        and (
+            (job.state in TRACK_EDIT_STAGES and track_analysis_complete(job.analysis))
+            or remux_status(db, job)["available"]
+        ),
         "review_required": bool(
             record
             and record.data.get("discovery_version", 0) != record.data.get("confirmed_discovery_version", 0)
@@ -59,7 +63,11 @@ def status(db, job):
 
 
 def request_discovery(db, job, policy=None, *, manual=True):
+    from backend.app.audio_uploads import active_review
     from backend.app.services import enqueue
+
+    if active_review(db, job):
+        raise ValueError("Wait for the uploaded audio review to finish")
 
     active = active_discovery(db, job) or db.scalar(
         select(Task).where(

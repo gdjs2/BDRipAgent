@@ -18,6 +18,7 @@ from backend.app.agent_activity import router as agent_activity_router
 from backend.app.agent_prompts import router as agent_prompts_router
 from backend.app.auth import authenticated, issue_cookie
 from backend.app.cpu_monitor import CpuMonitor
+from backend.app.douban_session import router as douban_session_router
 from backend.app.incoming import router as incoming_router
 from backend.app.media_preview import MediaPreview
 from backend.app.media_preview import router as media_preview_router
@@ -27,6 +28,9 @@ from backend.app.release_defaults import (
     seed_existing_release_details,
     store_release_details,
 )
+from backend.app.release_description import router as release_description_router
+from backend.app.release_naming import router as release_naming_router
+from backend.app.release_posters import router as release_posters_router
 from backend.app.remux import sync_shared_choices
 from backend.app.schemas import (
     CreateJob,
@@ -63,6 +67,7 @@ from backend.app.services import (
     serialize_tracks,
 )
 from backend.app.subtitle_guidance import router as subtitle_guidance_router
+from backend.app.system_settings import router as system_settings_router
 from backend.app.track_choices import source_peers, store_choices, track_rows
 from shared.config import ScreenshotPolicy, behavior, get_settings, profiles
 from shared.db import get_db, session
@@ -335,6 +340,9 @@ def initialize_job(body: CreateJob, db, identity):
     ]:
         (workspace / folder).mkdir(parents=True, exist_ok=True)
     advance(db, job)
+    from backend.app.release_naming import request_naming
+
+    request_naming(db, job)
     return job
 
 
@@ -429,6 +437,35 @@ def download_track(job_id: UUID, track_id: int, db: DB, variant: str = "track"):
     if variant not in ("track", "original", "cleaned"):
         raise ValueError("Unknown track download version")
     return track_download(db, get_job(db, str(job_id)), track_id, variant)
+
+
+@api.post("/jobs/{job_id}/audio/uploads", status_code=201)
+async def upload_audio(job_id: UUID, request: Request, filename: str):
+    from backend.app.audio_uploads import receive_upload
+
+    return await receive_upload(request, str(job_id), filename)
+
+
+@api.post("/jobs/{job_id}/audio/review", status_code=202)
+def review_audio_uploads(job_id: UUID, db: DB):
+    from backend.app.audio_uploads import queue_review
+
+    return queue_review(db, get_job(db, str(job_id)))
+
+
+@api.get("/jobs/{job_id}/audio/uploads/{upload_id}/download")
+def download_audio_upload(job_id: UUID, upload_id: UUID, db: DB):
+    from backend.app.track_downloads import uploaded_original
+
+    return uploaded_original(db, get_job(db, str(job_id)), str(upload_id), kind="audio")
+
+
+@api.delete("/jobs/{job_id}/audio/uploads/{upload_id}")
+def remove_audio_upload(job_id: UUID, upload_id: UUID, db: DB):
+    from backend.app.audio_uploads import remove_upload
+
+    remove_upload(db, get_job(db, str(job_id)), str(upload_id))
+    return job_detail(db, get_job(db, str(job_id)))
 
 
 @api.get("/jobs/{job_id}/subtitles/uploads/{upload_id}/download")
@@ -910,7 +947,7 @@ def prepare_screenshot_review(job_id: UUID, db: DB, body: ReviewScreenshots | No
         raise ValueError("Wait for screenshot review before refreshing the best choices")
     if db.scalar(
         select(Task.id).where(
-            Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+            Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
         )
     ):
         raise ValueError("Wait for the current task to finish or cancel it before refreshing screenshots")
@@ -1029,7 +1066,7 @@ def editable_release(db, job, *, generating=False):
         raise ValueError("Choose and render your final screenshots before preparing the release")
     if db.scalar(
         select(Task.id).where(
-            Task.job_id == job.id, Task.lane != "quality", Task.status.in_(["QUEUED", "RUNNING"])
+            Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
         )
     ):
         raise ValueError("Wait for the current task to finish before changing release details")
@@ -1111,7 +1148,7 @@ def retry(task_id: UUID, db: DB):
         .order_by(Task.created_at.desc())
         .limit(1)
     )
-    if newest.id != task.id:
+    if newest.id != task.id and task.type != "review_uploaded_audio":
         raise ValueError("Retry the latest attempt")
     if task.type == "review_uploaded_subtitle":
         from backend.app.subtitle_uploads import upload_allowed
@@ -1123,6 +1160,17 @@ def retry(task_id: UUID, db: DB):
             .where(*source_peers(job), Task.lane == "tracks", Task.status.in_(["QUEUED", "RUNNING"]))
         ):
             raise ValueError("Wait for the current subtitle search or review to finish")
+    if task.type == "review_uploaded_audio":
+        from backend.app.audio_uploads import retry_allowed
+
+        retry_allowed(db, job, task)
+        if db.scalar(select(Task.id).where(Task.retry_of == task.id)):
+            raise ValueError("Retry the latest attempt for this audio upload batch")
+    if task.type == "archive_artifacts":
+        from shared.system_settings import artifact_archives_enabled
+
+        if not artifact_archives_enabled(db):
+            raise ValueError("Enable artifact ZIP generation in System settings before retrying")
     result = enqueue(db, job, retry_of=task)
     db.commit()
     return serialize(result)
@@ -1351,4 +1399,9 @@ api.include_router(screenshot_preview_router)
 api.include_router(agent_activity_router)
 api.include_router(agent_prompts_router)
 api.include_router(subtitle_guidance_router)
+api.include_router(system_settings_router)
+api.include_router(release_description_router)
+api.include_router(release_naming_router)
+api.include_router(release_posters_router)
+api.include_router(douban_session_router)
 app.include_router(api)

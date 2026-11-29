@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, size } from "./api";
+import { IncomingUpload } from "./IncomingUpload";
 
 type Entry = {
   name: string;
@@ -25,7 +26,7 @@ export function Incoming() {
   const listing = useQuery({
     queryKey: ["incoming", path],
     queryFn: () =>
-      api<{ path: string; entries: Entry[] }>(
+      api<{ path: string; entries: Entry[]; upload_max_bytes?: number }>(
         `/incoming?path=${encodeURIComponent(path)}`,
       ),
     refetchInterval: 10000,
@@ -72,12 +73,19 @@ export function Incoming() {
         <div>
           <div className="eyebrow">SOURCE FILES</div>
           <h1>Incoming directory</h1>
-          <p>Browse incoming files and remove files you no longer need.</p>
+          <p>
+            Upload videos, browse incoming files, and remove files you no longer
+            need.
+          </p>
         </div>
         <Link className="button" to="/new">
           New movie job
         </Link>
       </header>
+      <IncomingUpload
+        path={path}
+        maxBytes={listing.data?.upload_max_bytes ?? 256 * 1024 ** 3}
+      />
       <section>
         <nav className="incoming-breadcrumbs" aria-label="Incoming folders">
           <button className="text-button" onClick={() => open("")}>
@@ -130,7 +138,7 @@ export function Incoming() {
             <p>
               {search
                 ? "Try another search."
-                : "Copy an MKV into this incoming directory to start a job."}
+                : "Upload an MKV above to start a movie job."}
             </p>
           </div>
         )}
