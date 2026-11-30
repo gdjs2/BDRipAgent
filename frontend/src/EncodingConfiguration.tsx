@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import {
   displayCommand,
   outputDimensions,
@@ -10,10 +11,11 @@ export function EncodingConfiguration({ job }: { job: Job }) {
   if (!config)
     return (
       <section>
-        <h2>Encoding configuration</h2>
+        <h2>{tr("Encoding configuration")}</h2>
         <p className="muted">
-          Choose the encoding target in CRF analysis to save the full
-          configuration here.
+          {tr(
+            "Choose the encoding target in CRF analysis to save the full configuration here.",
+          )}
         </p>
       </section>
     );
@@ -29,28 +31,28 @@ export function EncodingConfiguration({ job }: { job: Job }) {
     ["Codec / encoder", `${profile.codec} / ${profile.encoder}`],
     ["Bit depth", `${profile.bit_depth}-bit`],
     ["Preset", profile.preset],
-    ["Tune", profile.tune || "None"],
-    ["Video profile", profile.video_profile || "Automatic"],
-    ["Level", profile.level ?? "Automatic"],
+    ["Tune", profile.tune || tr("None")],
+    ["Video profile", profile.video_profile || tr("Automatic")],
+    ["Level", profile.level ?? tr("Automatic")],
     [
       "Rate control",
       smoke
-        ? "Skipped — source video reused"
+        ? tr("Skipped — source video reused")
         : bitrate
-          ? "Average bitrate (2-pass)"
-          : "Constant quality (CRF)",
+          ? tr("Average bitrate (2-pass)")
+          : tr("Constant quality (CRF)"),
     ],
     ...(!smoke
       ? bitrate
         ? ([
             [
               "Target video bitrate",
-              `${config.bitrate_kbps?.toLocaleString()} kbps (${((config.bitrate_kbps ?? 0) / 1000).toFixed(3)} Mbps)`,
+              `${config.bitrate_kbps?.toLocaleString(locale())} kbps (${((config.bitrate_kbps ?? 0) / 1000).toFixed(3)} Mbps)`,
             ],
-            ["Passes", "2 · full first pass (turbo disabled)"],
+            ["Passes", tr("2 · full first pass (turbo disabled)")],
           ] as [string, string][])
         : ([
-            ["CRF", config.crf ?? "Not recorded"],
+            ["CRF", config.crf ?? tr("Not recorded")],
             ["Passes", 1],
           ] as [string, string | number][])
       : []),
@@ -59,84 +61,96 @@ export function EncodingConfiguration({ job }: { job: Job }) {
       "Source video",
       video
         ? `${video.width} × ${video.height} · ${video.codec} · ${video.bit_depth}-bit`
-        : "Not recorded",
+        : tr("Not recorded"),
     ],
-    ["Source frame rate", video?.fps ?? "Not recorded"],
+    ["Source frame rate", video?.fps ?? tr("Not recorded")],
     [
       "Output dimensions",
       dimensions
         ? `${dimensions.width} × ${dimensions.height}`
-        : "Not recorded",
+        : tr("Not recorded"),
     ],
     [
       "Crop (top / bottom / left / right)",
       smoke
-        ? "Not applied — source video reused"
+        ? tr("Not applied — source video reused")
         : crop
           ? `${crop.top} / ${crop.bottom} / ${crop.left} / ${crop.right} pixels`
-          : "Not recorded",
+          : tr("Not recorded"),
     ],
     ...(!smoke
       ? ([
-          ["Frame timing", "Source timing (VFR)"],
-          ["Pixel aspect ratio", "Square pixels (non-anamorphic)"],
+          ["Frame timing", tr("Source timing (VFR)")],
+          ["Pixel aspect ratio", tr("Square pixels (non-anamorphic)")],
           [
             "Filters",
-            "Comb detection, deinterlace, decomb, detelecine, denoise and sharpening disabled",
+            tr(
+              "Comb detection, deinterlace, decomb, detelecine, denoise and sharpening disabled",
+            ),
           ],
-          ["Encoding container", "Matroska · video only"],
+          ["Encoding container", tr("Matroska · video only")],
         ] as [string, string][])
       : []),
     [
       "Audio / subtitles",
-      "Selected original audio and processed subtitles are added during muxing",
+      tr(
+        "Selected original audio and processed subtitles are added during muxing",
+      ),
     ],
-    ["Chapters", "Source chapters are added during muxing"],
-    ["Selected by", config.selected_by ?? "Not recorded"],
+    ["Chapters", tr("Source chapters are added during muxing")],
+    ["Selected by", config.selected_by ?? tr("Not recorded")],
     [
       "Selected at",
       config.selected_at
-        ? new Date(config.selected_at).toLocaleString()
-        : "Not recorded",
+        ? new Date(config.selected_at).toLocaleString(locale())
+        : tr("Not recorded"),
     ],
   ];
   return (
     <section className="encoding-configuration">
-      <h2>Encoding configuration</h2>
+      <h2>{tr("Encoding configuration")}</h2>
       <p className="muted">
-        Current saved encoding target and profile. Recorded commands below
-        belong to the indicated attempt.{" "}
+        {tr(
+          "Current saved encoding target and profile. Recorded commands below belong to the indicated attempt.",
+        )}{" "}
         {smoke &&
-          "Smoke mode skips HandBrake; the saved encoder profile is shown for reference."}
+          tr(
+            "Smoke mode skips HandBrake; the saved encoder profile is shown for reference.",
+          )}
       </p>
       <dl className="configuration-grid">
         {rows.map(([label, value]) => (
           <div key={label}>
-            <dt>{label}</dt>
+            <dt>{tr(label)}</dt>
             <dd>{value}</dd>
           </div>
         ))}
       </dl>
       <details className="configuration-command">
-        <summary>Encoder options and exact command</summary>
-        <h3>Additional encoder options</h3>
-        <pre>{profile.extra_options || "None"}</pre>
+        <summary>{tr("Encoder options and exact command")}</summary>
+        <h3>{tr("Additional encoder options")}</h3>
+        <pre>{profile.extra_options || tr("None")}</pre>
         <h3>
-          HandBrake command{argv && task ? ` · attempt ${task.attempt}` : ""}
+          {tr("HandBrake command")}
+          {argv && task
+            ? tr(" · attempt {value1}", { value1: task.attempt })
+            : ""}
         </h3>
         {smoke ? (
-          <p className="muted">No encoding command runs in smoke mode.</p>
+          <p className="muted">
+            {tr("No encoding command runs in smoke mode.")}
+          </p>
         ) : argv ? (
           <pre>{displayCommand(argv)}</pre>
         ) : (
           <p className="muted">
-            The exact command will appear when the encoder starts
-            {task ? ` attempt ${task.attempt}` : ""}.
+            {tr("The exact command will appear when the encoder starts")}
+            {task ? tr(" attempt {value1}", { value1: task.attempt }) : ""}.
           </p>
         )}
       </details>
       <details>
-        <summary>Complete saved configuration (JSON)</summary>
+        <summary>{tr("Complete saved configuration (JSON)")}</summary>
         <pre>
           {JSON.stringify(
             {

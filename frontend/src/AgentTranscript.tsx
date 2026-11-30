@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { useEffect, useState } from "react";
 import { applyAgentEvent, type AgentInvocation } from "./agent-transcript";
 import type { Job } from "./types";
@@ -67,15 +68,17 @@ export function AgentTranscript({
       >
         <summary>
           {naming
-            ? "Chinese naming agent"
+            ? tr("Chinese naming agent")
             : subtitles
-              ? "Track review agent"
-              : "Screenshot agent"}
+              ? tr("Track review agent")
+              : tr("Screenshot agent")}
         </summary>
         {expanded && (
           <>
             <label>
-              {subtitles || naming ? "Processing attempt" : "Selection attempt"}
+              {subtitles || naming
+                ? tr("Processing attempt")
+                : tr("Selection attempt")}
               <select
                 value={task.id}
                 onChange={(event) => setSelected(event.target.value)}
@@ -83,22 +86,26 @@ export function AgentTranscript({
                 {tasks.map((item) => (
                   <option key={item.id} value={item.id}>
                     {subtitles
-                      ? `${["analyze", "review_tracks"].includes(item.type) ? "Analysis" : item.type === "discover_subtitles" ? "Subtitle discovery" : item.type === "review_uploaded_subtitle" ? "Uploaded subtitle review" : item.type === "review_uploaded_audio" ? "Uploaded audio review" : item.type === "mux" ? "Mux" : "Preparation"} · `
+                      ? `${tr(["analyze", "review_tracks"].includes(item.type) ? "Analysis" : item.type === "discover_subtitles" ? "Subtitle discovery" : item.type === "review_uploaded_subtitle" ? "Uploaded subtitle review" : item.type === "review_uploaded_audio" ? "Uploaded audio review" : item.type === "mux" ? "Mux" : "Preparation")} · `
                       : ""}
-                    Attempt {item.attempt} ·{" "}
-                    {new Date(item.created_at).toLocaleString()} · {item.status}
+                    {tr("Attempt ")}
+                    {item.attempt} ·{" "}
+                    {new Date(item.created_at).toLocaleString(locale())} ·{" "}
+                    {tr(item.status.toLowerCase())}
                   </option>
                 ))}
               </select>
             </label>
-            {connection && <p role="status">{connection}</p>}
+            {connection && <p role="status">{tr(connection)}</p>}
             {!runs.length && (
               <p className="muted">
                 {["RUNNING", "QUEUED"].includes(task.status)
-                  ? "Waiting for the agent prompt…"
+                  ? tr("Waiting for the agent prompt…")
                   : subtitles
-                    ? "No agent review was recorded. Clear content decisions use program checks."
-                    : "No transcript was recorded for this attempt."}
+                    ? tr(
+                        "No agent review was recorded. Clear content decisions use program checks.",
+                      )
+                    : tr("No transcript was recorded for this attempt.")}
               </p>
             )}
             {runs.map((run, index) => (
@@ -107,16 +114,18 @@ export function AgentTranscript({
                   {subtitles || naming
                     ? run.stage
                     : run.stage === "review"
-                      ? "Review"
-                      : "Shortlist"}{" "}
-                  · Request {index + 1}
+                      ? tr("Review")
+                      : tr("Shortlist")}{" "}
+                  {tr("· Request ")}
+                  {index + 1}
                 </h3>
                 <p className="muted" role="status">
-                  {run.status}
+                  {tr(run.status)}
                 </p>
                 <details>
                   <summary>
-                    Prompt · {run.images.length} attached images
+                    {tr("Prompt · ")}
+                    {run.images.length} {tr("attached images")}
                   </summary>
                   <pre>{run.prompt}</pre>
                   <p className="muted">{run.images.join(", ")}</p>
@@ -125,13 +134,13 @@ export function AgentTranscript({
                   open={index === runs.length - 1 && task.status === "RUNNING"}
                   className="agent-response"
                 >
-                  <summary>Agent response</summary>
+                  <summary>{tr("Agent response")}</summary>
                   {run.messages.length ? (
                     run.messages.map((message) => (
                       <pre key={message.id}>{message.text}</pre>
                     ))
                   ) : (
-                    <p className="muted">Waiting for response…</p>
+                    <p className="muted">{tr("Waiting for response…")}</p>
                   )}
                 </details>
               </article>

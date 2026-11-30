@@ -1,3 +1,5 @@
+import { t as tr, themeColor } from "./i18n";
+import { usePreferences } from "./usePreferences";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as echarts from "echarts/core";
 import { LineChart, ScatterChart } from "echarts/charts";
@@ -48,6 +50,7 @@ export function BitrateCurve({
   choose: (crf: number) => void;
   chooseBitrate: (bitrateKbps: number) => void;
 }) {
+  const preferences = usePreferences();
   const pinKey = `bdrip.crf.pin:${jobId}`;
   const model = useMemo(() => fitBitrateModel(samples), [samples]);
   const [pinned, setPinned] = useState<number | null>(() => readPin(pinKey));
@@ -136,68 +139,68 @@ export function BitrateCurve({
     chart.current?.setOption({
       animation: false,
       backgroundColor: "transparent",
-      textStyle: { color: "#969eaa" },
+      textStyle: { color: themeColor("--muted") },
       grid: { left: 65, right: 22, top: 46, bottom: 60 },
       legend: {
         top: 4,
         bottom: "auto",
-        data: ["Measured", "Predicted"],
-        textStyle: { color: "#aeb4bd" },
+        data: [tr("Measured"), tr("Predicted")],
+        textStyle: { color: themeColor("--muted") },
       },
       xAxis: {
         type: "value",
-        name: "Video bitrate (Mbps)",
+        name: tr("Video bitrate (Mbps)"),
         nameLocation: "middle",
         nameGap: 36,
-        nameTextStyle: { color: "#aeb4bd" },
+        nameTextStyle: { color: themeColor("--muted") },
         min: 0,
         max: Math.max(model?.maxMbps ?? 20, pinned ?? 0) * 1.12,
         axisLabel: {
-          color: "#aeb4bd",
+          color: themeColor("--muted"),
           hideOverlap: true,
           showMaxLabel: false,
           formatter: (value: number) => String(Number(value.toFixed(3))),
         },
-        splitLine: { lineStyle: { color: "#272b31" } },
+        splitLine: { lineStyle: { color: themeColor("--border") } },
       },
       yAxis: {
         type: "value",
-        name: "Average B-frame QP",
+        name: tr("Average B-frame QP"),
         nameLocation: "middle",
         nameGap: 43,
-        nameTextStyle: { color: "#aeb4bd" },
-        axisLabel: { color: "#aeb4bd" },
+        nameTextStyle: { color: themeColor("--muted") },
+        axisLabel: { color: themeColor("--muted") },
         min: Math.floor(minQP - padding),
         max: Math.ceil(maxQP + padding),
-        splitLine: { lineStyle: { color: "#272b31" } },
+        splitLine: { lineStyle: { color: themeColor("--border") } },
       },
       series: [
         {
           id: "predicted",
-          name: "Predicted",
+          name: tr("Predicted"),
           type: "line",
           data: curve,
           showSymbol: false,
-          lineStyle: { color: "#eabc74", width: 3 },
-          itemStyle: { color: "#eabc74" },
+          lineStyle: { color: themeColor("--accent"), width: 3 },
+          itemStyle: { color: themeColor("--accent") },
           silent: true,
         },
         {
           id: "measured",
-          name: "Measured",
+          name: tr("Measured"),
           type: "scatter",
           data: measured,
           symbolSize: 11,
           itemStyle: {
-            color: "#75b4a5",
-            borderColor: "#101214",
+            color: themeColor("--success"),
+            borderColor: themeColor("--surface"),
             borderWidth: 2,
           },
           label: {
             show: true,
             formatter: (p: { value: number[] }) => `CRF ${p.value[2]}`,
             position: "top",
-            color: "#b9d8d0",
+            color: themeColor("--text"),
           },
           silent: true,
         },
@@ -208,8 +211,8 @@ export function BitrateCurve({
           symbolSize: 13,
           symbol: "diamond",
           itemStyle: {
-            color: "#fff0cd",
-            borderColor: "#eabc74",
+            color: themeColor("--surface"),
+            borderColor: themeColor("--accent"),
             borderWidth: 2,
           },
           z: 10,
@@ -217,7 +220,7 @@ export function BitrateCurve({
         },
       ],
     });
-  }, [model, curve, measured, pinned]);
+  }, [model, curve, measured, pinned, preferences]);
 
   useEffect(() => {
     chart.current?.setOption({
@@ -233,7 +236,7 @@ export function BitrateCurve({
             silent: true,
             label: { show: false },
             lineStyle: {
-              color: "#b9a889",
+              color: themeColor("--accent-border"),
               type: pinned === null ? "dashed" : "solid",
               width: 1,
             },
@@ -247,7 +250,7 @@ export function BitrateCurve({
         },
       ],
     });
-  }, [estimate?.bitrateMbps, estimate?.qp, pinned, model]);
+  }, [estimate?.bitrateMbps, estimate?.qp, pinned, model, preferences]);
 
   return (
     <section
@@ -256,17 +259,20 @@ export function BitrateCurve({
         if (event.key === "Escape") pin(null);
       }}
     >
-      <h2>Bitrate → B-frame QP</h2>
+      <h2>{tr("Bitrate → B-frame QP")}</h2>
       <p className="muted">
-        Move over the plot to estimate QP. Click or tap to pin a bitrate.
-        Right-click or use Unpin to release it.
+        {tr(
+          "Move over the plot to estimate QP. Click or tap to pin a bitrate. Right-click or use Unpin to release it.",
+        )}
       </p>
       <div className="bitrate-plot">
         <div
           ref={element}
           className="bitrate-chart"
           role="img"
-          aria-label="Video bitrate in Mbps versus average B-frame QP, with measured CRF 13 and 20 points and a predicted curve"
+          aria-label={tr(
+            "Video bitrate in Mbps versus average B-frame QP, with measured CRF 13 and 20 points and a predicted curve",
+          )}
           onContextMenu={(event) => {
             event.preventDefault();
             pin(null);
@@ -284,12 +290,18 @@ export function BitrateCurve({
             }
           >
             <strong>
-              {pinned === null ? "Estimate" : "Pinned"} ·{" "}
+              {pinned === null ? tr("Estimate") : tr("Pinned")} ·{" "}
               {estimate.bitrateMbps.toFixed(3)} Mbps
             </strong>
-            <span>B-frame QP: {estimate.qp?.toFixed(3) ?? "unavailable"}</span>
-            <span>CRF ≈ {estimate.crf?.toFixed(3) ?? "unavailable"}</span>
-            {estimate.extrapolated && <small>Extrapolation</small>}
+            <span>
+              {tr("B-frame QP: ")}
+              {estimate.qp?.toFixed(3) ?? tr("unavailable")}
+            </span>
+            <span>
+              {tr("CRF ≈ ")}
+              {estimate.crf?.toFixed(3) ?? tr("unavailable")}
+            </span>
+            {estimate.extrapolated && <small>{tr("Extrapolation")}</small>}
           </div>
         )}
       </div>
@@ -308,7 +320,7 @@ export function BitrateCurve({
         }}
       >
         <label>
-          Video bitrate (Mbps)
+          {tr("Video bitrate (Mbps)")}
           <input
             type="number"
             step="any"
@@ -320,22 +332,22 @@ export function BitrateCurve({
               setInput(event.target.value);
               setInputError("");
             }}
-            placeholder="e.g. 8"
+            placeholder={tr("e.g. 8")}
           />
         </label>
-        <button disabled={!model}>Pin bitrate</button>
+        <button disabled={!model}>{tr("Pin bitrate")}</button>
         <button
           type="button"
           className="secondary"
           disabled={pinned === null}
           onClick={() => pin(null)}
         >
-          Unpin
+          {tr("Unpin")}
         </button>
       </form>
       {inputError && (
         <p className="error" role="alert">
-          {inputError}
+          {tr(inputError)}
         </p>
       )}
       <div
@@ -344,29 +356,29 @@ export function BitrateCurve({
       >
         <div className="bitrate-status">
           {pinned !== null
-            ? "Pinned bitrate"
+            ? tr("Pinned bitrate")
             : estimate
-              ? "Hover estimate"
-              : "Choose a bitrate"}
+              ? tr("Hover estimate")
+              : tr("Choose a bitrate")}
           {estimate?.extrapolated && (
-            <span className="badge">Extrapolated</span>
+            <span className="badge">{tr("Extrapolated")}</span>
           )}
         </div>
         <div className="bitrate-values">
           <div>
-            <small>Video bitrate</small>
+            <small>{tr("Video bitrate")}</small>
             <strong data-testid="estimate-bitrate">
               {estimate ? `${estimate.bitrateMbps.toFixed(3)} Mbps` : "—"}
             </strong>
           </div>
           <div>
-            <small>Predicted B-frame QP</small>
+            <small>{tr("Predicted B-frame QP")}</small>
             <strong data-testid="estimate-qp">
-              {estimate ? (estimate.qp?.toFixed(3) ?? "Unavailable") : "—"}
+              {estimate ? (estimate.qp?.toFixed(3) ?? tr("Unavailable")) : "—"}
             </strong>
           </div>
           <div>
-            <small>Approximate CRF</small>
+            <small>{tr("Approximate CRF")}</small>
             <strong data-testid="estimate-crf">
               {estimate?.crf?.toFixed(3) ?? "—"}
             </strong>
@@ -374,7 +386,11 @@ export function BitrateCurve({
         </div>
         {estimate?.message && <p>{estimate.message}</p>}
         {estimate?.extrapolated && (
-          <p>Outside the measured bitrate range; this is an extrapolation.</p>
+          <p>
+            {tr(
+              "Outside the measured bitrate range; this is an extrapolation.",
+            )}
+          </p>
         )}
         {pinned !== null && (
           <div className="encode-target-actions">
@@ -387,8 +403,8 @@ export function BitrateCurve({
               }}
             >
               {selectedCRF === null
-                ? "Use this CRF"
-                : `Use CRF ${selectedCRF.toFixed(1)}`}
+                ? tr("Use this CRF")
+                : tr("Use CRF {value1}", { value1: selectedCRF.toFixed(1) })}
             </button>
             <button
               type="button"
@@ -398,29 +414,36 @@ export function BitrateCurve({
                 if (validBitrate) chooseBitrate(selectedBitrate);
               }}
             >
-              Use bitrate for 2-pass
+              {tr("Use bitrate for 2-pass")}
             </button>
           </div>
         )}
         {pinned !== null && !validBitrate && (
-          <p>Two-pass targets must be between 0.001 and 1000 Mbps.</p>
+          <p>{tr("Two-pass targets must be between 0.001 and 1000 Mbps.")}</p>
         )}
         {pinned !== null && selectedCRF !== null && !inProfileRange && (
           <p>
-            This profile accepts CRF {crfMin}–{crfMax}.
+            {tr("This profile accepts CRF ")}
+            {crfMin}–{crfMax}.
           </p>
         )}
       </div>
       <p className="muted">
-        Markers are sample means at CRF 13 and 20. The line uses BDRip_Scripts’
-        logarithmic bitrate model.
+        {tr(
+          "Markers are sample means at CRF 13 and 20. The line uses BDRip_Scripts’ logarithmic bitrate model.",
+        )}
         {model &&
-          ` Measured range: ${model.minMbps.toFixed(3)}–${model.maxMbps.toFixed(3)} Mbps.`}
+          tr(" Measured range: {value1}–{value2} Mbps.", {
+            value1: model.minMbps.toFixed(3),
+            value2: model.maxMbps.toFixed(3),
+          })}
         {(!model || !model.qp) &&
-          " B-frame QP measurements are unavailable; the QP curve cannot be drawn."}
+          tr(
+            " B-frame QP measurements are unavailable; the QP curve cannot be drawn.",
+          )}
         {model &&
           Math.abs(model.e) <= 1e-12 &&
-          " Equal measured bitrates do not define a unique QP curve."}
+          tr(" Equal measured bitrates do not define a unique QP curve.")}
       </p>
     </section>
   );

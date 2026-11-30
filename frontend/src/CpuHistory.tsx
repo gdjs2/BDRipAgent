@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { useEffect, useId, useState } from "react";
 import {
   CPU_SAMPLE_MS,
@@ -8,7 +9,7 @@ import {
 
 const levels = Array.from({ length: 20 }, (_, index) => index);
 const timeLabel = (time: number) =>
-  new Date(time).toLocaleTimeString([], {
+  new Date(time).toLocaleTimeString(locale(), {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -37,7 +38,7 @@ export function CpuHistory({ points }: { points: CpuHistoryPoint[] }) {
   return (
     <div className="cpu-history">
       <div className="cpu-history-heading">
-        <span>Usage history</span>
+        <span>{tr("Usage history")}</span>
         <span className="cpu-history-reading" aria-live="off">
           {selected ? (
             <>
@@ -51,11 +52,11 @@ export function CpuHistory({ points }: { points: CpuHistoryPoint[] }) {
               >
                 {selected.sample
                   ? `${selected.sample.value.toFixed(1)}%`
-                  : "No sample"}
+                  : tr("No sample")}
               </strong>
             </>
           ) : (
-            "Last 60 seconds"
+            tr("Last 60 seconds")
           )}
         </span>
       </div>
@@ -70,7 +71,16 @@ export function CpuHistory({ points }: { points: CpuHistoryPoint[] }) {
           preserveAspectRatio="none"
           role="img"
           tabIndex={0}
-          aria-label={`Overall CPU usage over the last 60 seconds. ${latest ? `Latest recorded sample ${latest.value.toFixed(1)}%.` : "Waiting for samples."} Each bar stacks green blocks from 0 to 30%, amber from 30 to 70%, and coral from 70 to 100%. Use left and right arrow keys to inspect samples.`}
+          aria-label={tr(
+            "Overall CPU usage over the last 60 seconds. {value1} Each bar stacks green blocks from 0 to 30%, amber from 30 to 70%, and coral from 70 to 100%. Use left and right arrow keys to inspect samples.",
+            {
+              value1: latest
+                ? tr("Latest recorded sample {value1}%.", {
+                    value1: latest.value.toFixed(1),
+                  })
+                : tr("Waiting for samples."),
+            },
+          )}
           aria-describedby={selected ? `${patternId}-reading` : undefined}
           onPointerMove={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
@@ -179,11 +189,14 @@ export function CpuHistory({ points }: { points: CpuHistoryPoint[] }) {
         </svg>
       </div>
       <div className="cpu-history-axis" aria-hidden="true">
-        <span>60s ago</span>
-        <span>30s</span>
-        <span>Now</span>
+        <span>{tr("60s ago")}</span>
+        <span>{tr("30s")}</span>
+        <span>{tr("Now")}</span>
       </div>
-      <div className="cpu-history-legend" aria-label="CPU usage color ranges">
+      <div
+        className="cpu-history-legend"
+        aria-label={tr("CPU usage color ranges")}
+      >
         <span>
           <i className="cpu-load-low" />
           0–30%
@@ -199,7 +212,7 @@ export function CpuHistory({ points }: { points: CpuHistoryPoint[] }) {
       </div>
       <span className="sr-only" id={`${patternId}-reading`} aria-live="polite">
         {selected &&
-          `${timeLabel(selected.sample?.time ?? selected.time)}: ${selected.sample ? `${selected.sample.value.toFixed(1)}% CPU usage` : "No sample recorded"}`}
+          `${timeLabel(selected.sample?.time ?? selected.time)}: ${selected.sample ? tr("{value1}% CPU usage", { value1: selected.sample.value.toFixed(1) }) : tr("No sample recorded")}`}
       </span>
     </div>
   );

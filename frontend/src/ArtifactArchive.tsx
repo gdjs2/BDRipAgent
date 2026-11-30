@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, size } from "./api";
 import type { Job } from "./types";
@@ -32,54 +33,59 @@ export function ArtifactArchive({ job }: { job: Job }) {
   if (!result?.bundle_path) return null;
   return (
     <section className="artifact-archive">
-      <h2>Download artifact directory</h2>
+      <h2>{tr("Download artifact directory")}</h2>
       <p>
-        One ZIP download containing the complete release folder: video, NFO,
-        MD5, torrent, BBCode and encoder notes. ZIP generation is optional;
-        videos are stored without recompression.
+        {tr(
+          "One ZIP download containing the complete release folder: video, NFO, MD5, torrent, BBCode and encoder notes. ZIP generation is optional; videos are stored without recompression.",
+        )}
       </p>
       {archive ? (
         <a className="button" href={`/api/artifacts/${archive.id}`} download>
-          Download artifact directory (ZIP · {size(archive.size)})
+          {tr("Download artifact directory (ZIP · ")}
+          {size(archive.size)})
         </a>
       ) : settings.error ? (
         <p className="error" role="alert">
-          {settings.error.message}
+          {tr(settings.error.message)}
         </p>
       ) : !settings.data ? (
-        <p role="status">Loading ZIP settings…</p>
+        <p role="status">{tr("Loading ZIP settings…")}</p>
       ) : !settings.data.generate_artifact_archives ? (
         <p>
-          Artifact ZIP generation is off. Enable it in{" "}
-          <Link to="/system">System settings</Link> to prepare ZIP downloads.
-          Individual artifact files are available below.
+          {tr("Artifact ZIP generation is off. Enable it in")}{" "}
+          <Link to="/system">{tr("System settings")}</Link>{" "}
+          {tr(
+            "to prepare ZIP downloads. Individual artifact files are available below.",
+          )}
         </p>
       ) : task && ["FAILED", "CANCELLED"].includes(task.status) ? (
         <>
           <p className="error" role="alert">
-            {task.error_message || "Archive preparation stopped."}
+            {task.error_message || tr("Archive preparation stopped.")}
           </p>
           <button
             className="secondary"
             disabled={retry.isPending}
             onClick={() => retry.mutate()}
           >
-            Retry archive preparation
+            {tr("Retry archive preparation")}
           </button>
         </>
       ) : (
         <div role="status">
           <p>
             {task?.status === "RUNNING"
-              ? task.progress_detail.phase || "Preparing ZIP download…"
-              : "ZIP preparation is queued automatically. The download will appear here when ready."}
+              ? task.progress_detail.phase || tr("Preparing ZIP download…")
+              : tr(
+                  "ZIP preparation is queued automatically. The download will appear here when ready.",
+                )}
           </p>
           {task?.status === "RUNNING" && (
             <>
               <progress
                 max={100}
                 value={task.progress}
-                aria-label="Artifact archive progress"
+                aria-label={tr("Artifact archive progress")}
               />
               {typeof task.progress_detail.completed_bytes === "number" &&
                 typeof task.progress_detail.total_bytes === "number" && (
@@ -94,7 +100,7 @@ export function ArtifactArchive({ job }: { job: Job }) {
       )}
       {retry.error && (
         <p className="error" role="alert">
-          {retry.error.message}
+          {tr(retry.error.message)}
         </p>
       )}
     </section>

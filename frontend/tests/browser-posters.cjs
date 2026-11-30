@@ -36,7 +36,7 @@ const {launchBrowser} = require('./browser-engine.cjs');
       }else if(path==='/api/jobs/movie/release'){saveCount++;const {shared_revision,...saved}=request.postDataJSON();details=saved;data=job();}
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
     });
-    await page.goto(base+'/jobs/movie/release');
+    await page.goto(base+'/jobs/movie/release'); await page.getByText('Movie information & poster', {exact:true}).click();
     const text=page.getByLabel('Movie description (BBCode, optional)');
     const url=page.getByLabel('Movie information URL',{exact:true});
     await text.waitFor();assert.equal(searches,0,'Gallery loading is on demand');
@@ -56,7 +56,7 @@ const {launchBrowser} = require('./browser-engine.cjs');
     await buttons.nth(2).waitFor();assert.equal(await buttons.count(),3,'Pagination removes duplicate posters');
     await page.getByRole('button',{name:'Save details',exact:true}).click();
     await page.getByText('Release details saved.',{exact:true}).waitFor();assert.equal(saveCount,1);
-    await page.reload();await text.waitFor();assert.ok((await text.inputValue()).startsWith(`[img]${b}[/img]`));
+    await page.reload(); await page.getByText('Movie information & poster', {exact:true}).click();await text.waitFor();assert.ok((await text.inputValue()).startsWith(`[img]${b}[/img]`));
     await page.getByRole('button',{name:'Choose poster',exact:true}).click();await buttons.nth(1).waitFor();
     assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'true','Saved selection survives reload');
     delayed=true;

@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Task } from "./types";
@@ -63,48 +64,57 @@ export function CRFProgress({ task }: { task: Task }) {
   return (
     <div className="crf-progress">
       <div className="crf-progress-heading">
-        <span role="status">{message}</span>
+        <span role="status">{tr(message)}</span>
         <strong>
           {indeterminate
-            ? "Working…"
+            ? tr("Working…")
             : queued
-              ? "Queued"
+              ? tr("Queued")
               : `${percent.toFixed(1)}%`}
         </strong>
       </div>
       <progress
-        aria-label="CRF analysis progress"
+        aria-label={tr("CRF analysis progress")}
         value={indeterminate ? undefined : percent}
         max={100}
       />
       <div className="crf-progress-summary">
         <span>
           {total > 0
-            ? `${completed} / ${total} encodes complete`
+            ? tr("{value1} / {value2} encodes complete", {
+                value1: completed,
+                value2: total,
+              })
             : queued
-              ? "Analysis will start automatically when released and a slot is available."
+              ? tr(
+                  "Analysis will start automatically when released and a slot is available.",
+                )
               : running
-                ? "Preparing the sample plan and encoder settings."
+                ? tr("Preparing the sample plan and encoder settings.")
                 : ""}
         </span>
-        <small>Attempt {task.attempt}</small>
+        <small>
+          {tr("Attempt ")}
+          {task.attempt}
+        </small>
       </div>
       {queued ? (
         <p>
-          <Link to="/queue">Manage queue →</Link>
+          <Link to="/queue">{tr("Manage queue →")}</Link>
         </p>
       ) : (
         <div className="metrics crf-progress-metrics">
           {encoding && (
             <>
               <div>
-                <small>Current encode</small>
+                <small>{tr("Current encode")}</small>
                 <strong>
-                  {detail.codec} · CRF {detail.crf}
+                  {detail.codec} {tr("· CRF ")}
+                  {detail.crf}
                 </strong>
               </div>
               <div>
-                <small>Sample</small>
+                <small>{tr("Sample")}</small>
                 <strong>
                   {number("sample_index")} / {number("samples_per_endpoint")}
                 </strong>
@@ -112,13 +122,13 @@ export function CRFProgress({ task }: { task: Task }) {
             </>
           )}
           <div>
-            <small>Elapsed time</small>
+            <small>{tr("Elapsed time")}</small>
             <strong>{elapsedLabel}</strong>
           </div>
           {encoding && (
             <div>
-              <small>Frames submitted</small>
-              <strong>{number("frames").toLocaleString()}</strong>
+              <small>{tr("Frames submitted")}</small>
+              <strong>{number("frames").toLocaleString(locale())}</strong>
             </div>
           )}
         </div>
@@ -128,17 +138,19 @@ export function CRFProgress({ task }: { task: Task }) {
           <div className="crf-progress-summary">
             <span>
               {detail.flushing
-                ? "Flushing encoder — finishing the current sample"
-                : "Current sample"}
+                ? tr("Flushing encoder — finishing the current sample")
+                : tr("Current sample")}
             </span>
             <span>
               {detail.flushing
-                ? "Finishing…"
-                : `${Math.floor(number("sample_fraction") * 100)}% submitted`}
+                ? tr("Finishing…")
+                : tr("{value1}% submitted", {
+                    value1: Math.floor(number("sample_fraction") * 100),
+                  })}
             </span>
           </div>
           <progress
-            aria-label="Current sample progress"
+            aria-label={tr("Current sample progress")}
             value={
               detail.flushing ? undefined : number("sample_fraction") * 100
             }

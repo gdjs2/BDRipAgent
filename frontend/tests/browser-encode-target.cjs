@@ -72,7 +72,7 @@ const {launchBrowser} = require('./browser-engine.cjs');
       {status:'RUNNING'}, {status:'RUNNING',pause_requested:true},
       {status:'RUNNING',cancel_requested:true}, {status:'SUCCEEDED'},
     ]) {
-      Object.assign(task,state);await page.reload();await page.getByRole('heading',{name:'Encoding configuration',exact:true}).waitFor();
+      Object.assign(task,state);await page.reload();await page.getByText('Saved configuration & recorded commands',{exact:true}).click();await page.getByRole('heading',{name:'Encoding configuration',exact:true}).waitFor();
       assert.equal(await editor.count(),0);
     }
     task.status='SUCCEEDED';job.state='COMPLETE';job.reencode={available:true};
@@ -86,7 +86,7 @@ const {launchBrowser} = require('./browser-engine.cjs');
     assert.deepEqual(updates.at(-1),{rate_control:'bitrate',bitrate_kbps:14000});
     assert.equal(task.id,'replacement');
     task.status='QUEUED';job.encode_config.data.execution_mode='smoke';
-    await page.reload();await page.getByRole('heading',{name:'Encoding configuration',exact:true}).waitFor();
+    await page.reload();await page.getByText('Saved configuration & recorded commands',{exact:true}).click();await page.getByRole('heading',{name:'Encoding configuration',exact:true}).waitFor();
     assert.equal(await editor.count(),0);
     assert.deepEqual(errors,[]);
     console.log('PASS: pending bitrate saves and reloads, canceled jobs stay stopped until retry, target mode switches, running/paused/stopping/smoke jobs cannot edit, completed jobs can queue a replacement, mobile layout fits.');

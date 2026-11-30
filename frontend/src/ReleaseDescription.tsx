@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
@@ -106,36 +107,38 @@ export function ReleaseDescription({
   }
   return (
     <div className="release-description-generator">
-      <h3>Generate movie description</h3>
+      <h3>{tr("Generate movie description")}</h3>
       <p>
-        An empty description is generated automatically from the job’s IMDb
-        entry and stays editable. Use a Douban link for Chinese titles,
-        synopsis, cast and awards, or an IMDb or TMDB movie link.
+        {tr(
+          "An empty description is generated automatically from the job’s IMDb entry and stays editable. Use a Douban link for Chinese titles, synopsis, cast and awards, or an IMDb or TMDB movie link.",
+        )}
       </p>
       {status.data?.available === false || status.error ? (
         <p className="attention-text" role="status">
-          The description service is unavailable. You can still enter or paste a
-          description below.{" "}
+          {tr(
+            "The description service is unavailable. You can still enter or paste a description below.",
+          )}{" "}
           <button
             type="button"
             className="text-button"
             onClick={() => status.refetch()}
           >
-            Check again
+            {tr("Check again")}
           </button>
         </p>
       ) : status.data?.available ? (
         <p className="muted">
-          Douban cookie:{" "}
-          {status.data.douban_cookie ? "configured" : "not configured"}
-          {" · "}TMDB key:{" "}
-          {status.data.tmdb_key ? "configured" : "not configured"}
+          {tr("Douban cookie:")}{" "}
+          {status.data.douban_cookie ? tr("configured") : tr("not configured")}
           {" · "}
-          <Link to="/system">Manage Douban connection</Link>
+          {tr("TMDB key:")}{" "}
+          {status.data.tmdb_key ? tr("configured") : tr("not configured")}
+          {" · "}
+          <Link to="/system">{tr("Manage Douban connection")}</Link>
         </p>
       ) : null}
       <label>
-        Movie information URL
+        {tr("Movie information URL")}
         <input
           type="text"
           maxLength={2000}
@@ -149,7 +152,7 @@ export function ReleaseDescription({
             setApplied(false);
             generate.reset();
           }}
-          placeholder="https://movie.douban.com/subject/26967871/"
+          placeholder={tr("https://movie.douban.com/subject/26967871/")}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
@@ -171,29 +174,33 @@ export function ReleaseDescription({
         onClick={requestGeneration}
       >
         {generate.isPending
-          ? "Generating description…"
-          : "Generate description"}
+          ? tr("Generating description…")
+          : tr("Generate description")}
       </button>
-      {generate.isPending && <p role="status">Fetching movie information…</p>}
+      {generate.isPending && (
+        <p role="status">{tr("Fetching movie information…")}</p>
+      )}
       {generate.error && (
         <p className="error" role="alert">
-          {generate.error.message}
+          {tr(generate.error.message)}
         </p>
       )}
       {applied && (
         <p role="status">
-          Movie description filled in below. Review it and save your release
-          details.
+          {tr(
+            "Movie description filled in below. Review it and save your release details.",
+          )}
         </p>
       )}
       {candidate && (
         <div>
           <p>
-            Your current description is kept below. Review the generated version
-            before replacing it.
+            {tr(
+              "Your current description is kept below. Review the generated version before replacing it.",
+            )}
           </p>
           <label>
-            Generated movie description
+            {tr("Generated movie description")}
             <textarea readOnly rows={8} value={candidate.description} />
           </label>
           <div className="actions">
@@ -207,15 +214,15 @@ export function ReleaseDescription({
               }}
             >
               {description
-                ? "Replace movie description"
-                : "Use generated description"}
+                ? tr("Replace movie description")
+                : tr("Use generated description")}
             </button>
             <button
               type="button"
               className="secondary"
               onClick={() => setCandidate(null)}
             >
-              Discard generated description
+              {tr("Discard generated description")}
             </button>
           </div>
         </div>

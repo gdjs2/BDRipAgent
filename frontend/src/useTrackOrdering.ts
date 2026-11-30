@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import {
   useCallback,
   useEffect,
@@ -111,15 +112,25 @@ export function useTrackOrdering(
     setOrder((value) => ({ ...value, [track.kind]: next }));
     setChanged(true);
     setAnnouncement(
-      `${track.kind === "audio" ? "Audio" : "Subtitle"} track #${track.track_id} moved to position ${next.indexOf(track.track_id) + 1}. Confirm your track choices to save the order.`,
+      tr(
+        "{kind} track #{id} moved to position {position}. Confirm your track choices to save the order.",
+        {
+          kind: tr(track.kind === "audio" ? "Audio" : "Subtitle"),
+          id: track.track_id,
+          position: next.indexOf(track.track_id) + 1,
+        },
+      ),
     );
   }
   function handleProps(track: Track) {
     return {
       disabled: !enabled || !track.info.extractable,
-      "aria-label": `Reorder ${track.kind === "audio" ? "audio" : "subtitle"} track ${track.track_id}`,
+      "aria-label": tr("Reorder {kind} track {id}", {
+        kind: tr(track.kind === "audio" ? "audio" : "subtitle"),
+        id: track.track_id,
+      }),
       "aria-describedby": "track-order-help",
-      title: "Drag to reorder, or use the Up and Down arrow keys",
+      title: tr("Drag to reorder, or use the Up and Down arrow keys"),
       onPointerDown(event: PointerEvent<HTMLButtonElement>) {
         if (!enabled || !event.isPrimary || event.button !== 0) return;
         event.preventDefault();
@@ -213,7 +224,7 @@ export function useTrackOrdering(
     handleProps,
     markSaved: () => {
       setChanged(false);
-      setAnnouncement("Track order saved.");
+      setAnnouncement(tr("Track order saved."));
     },
   };
 }

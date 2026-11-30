@@ -13,6 +13,9 @@ test('parallel track failures remain visible while a later encode runs',()=>{
 test('automatic logs follow the page instead of unrelated track attempts',()=>{
   const job={tasks:[review,encode,retry]};
   assert.equal(automaticLogTask(job,'encode'),encode);
+  assert.equal(automaticLogTask(job,'video'),encode);
+  const shot = task('shot','generate_candidates','SUCCEEDED','2026-09-21T01:00:00Z');
+  assert.equal(automaticLogTask({...job,tasks:[...job.tasks,shot]},'review'),shot);
   assert.equal(automaticLogTask(job,'tracks'),retry);
   assert.equal(automaticLogTask(job,''),retry);
   assert.equal(automaticLogTask({tasks:[]},'encode'),undefined);

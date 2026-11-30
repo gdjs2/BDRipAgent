@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type { Job } from "./types";
@@ -10,7 +11,7 @@ type EncodeSizes = {
 };
 
 function fileSize(bytes: number | null) {
-  if (bytes === null) return "Unavailable";
+  if (bytes === null) return tr("Unavailable");
   if (bytes < 1024) return `${bytes} B`;
   const exponent = Math.min(4, Math.floor(Math.log(bytes) / Math.log(1024)));
   return `${(bytes / 1024 ** exponent).toFixed(2)} ${["B", "KiB", "MiB", "GiB", "TiB"][exponent]}`;
@@ -34,13 +35,13 @@ export function EncoderSummary({ job }: { job: Job }) {
   if (!ready) return null;
   return (
     <section className="encoder-summary">
-      <h2>Encoder information</h2>
-      {query.isPending && <p role="status">Reading encoder summary…</p>}
+      <h2>{tr("Encoder information")}</h2>
+      {query.isPending && <p role="status">{tr("Reading encoder summary…")}</p>}
       {query.error && (
         <p className="error">
-          {query.error.message}{" "}
+          {tr(query.error.message)}{" "}
           <button className="secondary" onClick={() => query.refetch()}>
-            Retry
+            {tr("Retry")}
           </button>
         </p>
       )}
@@ -48,40 +49,50 @@ export function EncoderSummary({ job }: { job: Job }) {
         <>
           {query.data.sizes && !query.data.sizes.encoding_skipped && (
             <>
-              <dl className="encode-sizes" aria-label="Encoding file sizes">
+              <dl
+                className="encode-sizes"
+                aria-label={tr("Encoding file sizes")}
+              >
                 <div>
-                  <dt>Encoded video</dt>
+                  <dt>{tr("Encoded video")}</dt>
                   <dd
-                    title={`${query.data.sizes.encoded_bytes ?? "Unknown"} bytes`}
+                    title={tr("{value1} bytes", {
+                      value1: query.data.sizes.encoded_bytes ?? "Unknown",
+                    })}
                   >
                     {fileSize(query.data.sizes.encoded_bytes)}
                   </dd>
                 </div>
                 <div>
-                  <dt>Original source file</dt>
+                  <dt>{tr("Original source file")}</dt>
                   <dd
-                    title={`${query.data.sizes.source_bytes ?? "Unknown"} bytes`}
+                    title={tr("{value1} bytes", {
+                      value1: query.data.sizes.source_bytes ?? "Unknown",
+                    })}
                   >
                     {fileSize(query.data.sizes.source_bytes)}
                   </dd>
                 </div>
                 <div>
-                  <dt>Size ratio</dt>
+                  <dt>{tr("Size ratio")}</dt>
                   <dd>
                     {query.data.sizes.percent_of_source === null
-                      ? "Unavailable"
-                      : `${query.data.sizes.percent_of_source.toFixed(1)}% of original`}
+                      ? tr("Unavailable")
+                      : tr("{value1}% of original", {
+                          value1: query.data.sizes.percent_of_source.toFixed(1),
+                        })}
                   </dd>
                 </div>
               </dl>
               <p className="muted">
-                The encoded size is video only. The original file includes its
-                audio and subtitles.
+                {tr(
+                  "The encoded size is video only. The original file includes its audio and subtitles.",
+                )}
               </p>
             </>
           )}
           <p className="artifact-path">{query.data.filename}</p>
-          <pre tabIndex={0} aria-label="Encoder information">
+          <pre tabIndex={0} aria-label={tr("Encoder information")}>
             {query.data.text}
           </pre>
         </>

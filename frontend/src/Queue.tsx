@@ -1,4 +1,6 @@
+import { t as tr } from "./i18n";
 import { useState } from "react";
+import { workspacePage } from "./workspace-model";
 import { taskPage } from "./job-status";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,19 +54,22 @@ export function useQueue() {
 function PoolUsage({ data }: { data: QueueState }) {
   return (
     <>
-      Encoding {data.running_encoding_tasks}/{data.effective_encoding_limit}
+      {tr("Encoding ")}
+      {data.running_encoding_tasks}/{data.effective_encoding_limit}
       {typeof data.max_crf_tasks === "number" && (
         <>
           {" "}
-          · CRF {data.running_crf_tasks}/{data.effective_crf_limit}
+          {tr("· CRF ")}
+          {data.running_crf_tasks}/{data.effective_crf_limit}
         </>
       )}
-      {" · Other tasks "}
+      {tr(" · Other tasks ")}
       {data.running_other_tasks}/{data.effective_other_limit}
       {typeof data.max_release_tasks === "number" && (
         <>
           {" "}
-          (release {data.running_release_tasks}/{data.max_release_tasks})
+          {tr("(release ")}
+          {data.running_release_tasks}/{data.max_release_tasks})
         </>
       )}
     </>
@@ -77,8 +82,10 @@ export function QueueSummary() {
     <section className="queue-summary">
       <div>
         <h2>
-          Processing queue{" "}
-          {data?.paused && <span className="badge needs-input">Paused</span>}
+          {tr("Processing queue")}{" "}
+          {data?.paused && (
+            <span className="badge needs-input">{tr("Paused")}</span>
+          )}
         </h2>
         {data && (
           <p>
@@ -89,17 +96,17 @@ export function QueueSummary() {
             ) : (
               <>
                 {new Set(data.running.map((task) => task.job_id)).size} /{" "}
-                {data.effective_limit} running jobs
+                {data.effective_limit} {tr("running jobs")}
               </>
             )}{" "}
-            · {data.queued.filter((t) => !t.held).length} queued ·{" "}
-            {data.queued.filter((t) => t.held).length} held
+            · {data.queued.filter((t) => !t.held).length} {tr("queued ·")}{" "}
+            {data.queued.filter((t) => t.held).length} {tr("held")}
           </p>
         )}
-        {error && <p className="error">{error.message}</p>}
+        {error && <p className="error">{tr(error.message)}</p>}
       </div>
       <Link className="button secondary" to="/queue">
-        Manage queue →
+        {tr("Manage queue →")}
       </Link>
     </section>
   );
@@ -140,11 +147,12 @@ export function QueuePage() {
     <>
       <header>
         <div>
-          <div className="eyebrow">WORK SCHEDULING</div>
-          <h1>Processing queue</h1>
+          <div className="eyebrow">{tr("WORK SCHEDULING")}</div>
+          <h1>{tr("Processing queue")}</h1>
           <p>
-            Set separate limits for encoding, CRF analysis, and other tasks, and
-            choose which queued task goes next.
+            {tr(
+              "Set separate limits for encoding, CRF analysis, and other tasks, and choose which queued task goes next.",
+            )}
           </p>
         </div>
       </header>
@@ -157,7 +165,7 @@ export function QueuePage() {
         <>
           <section>
             <div className="section-heading">
-              <h2>{data.paused ? "Queue paused" : "Queue running"}</h2>
+              <h2>{data.paused ? tr("Queue paused") : tr("Queue running")}</h2>
               <button
                 className={`secondary ${data.paused ? "needs-input" : ""}`}
                 disabled={change.isPending}
@@ -168,67 +176,61 @@ export function QueuePage() {
                   })
                 }
               >
-                {data.paused ? "Resume queue" : "Pause queue"}
+                {data.paused ? tr("Resume queue") : tr("Pause queue")}
               </button>
             </div>
-            {typeof data.max_encoding_tasks !== "number" ? (
-              <p className="callout" role="status">
-                The current server uses a shared limit of {data.effective_limit}{" "}
-                running jobs. Separate encoding, CRF, and other-task limits
-                become available after the server update. Running jobs can
-                continue with their current settings.
-              </p>
-            ) : (
-              <>
-                <form
-                  className="inline-form queue-limit-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    change.mutate(
-                      {
-                        path: "/queue",
-                        body: {
-                          max_encoding_tasks: Number(
-                            draftEncoding ?? data.max_encoding_tasks,
-                          ),
-                          ...(typeof data.max_crf_tasks === "number"
-                            ? {
-                                max_crf_tasks: Number(
-                                  draftCrf ?? data.max_crf_tasks,
-                                ),
-                              }
-                            : {}),
-                          max_other_tasks: Number(
-                            draftOther ?? data.max_other_tasks,
-                          ),
+            <details className="queue-capacity workspace-disclosure">
+              <summary>
+                {tr("Capacity & scheduling settings")} ·{" "}
+                {typeof data.max_encoding_tasks === "number" && (
+                  <PoolUsage data={data} />
+                )}
+              </summary>
+              {typeof data.max_encoding_tasks !== "number" ? (
+                <p className="callout" role="status">
+                  {tr("The current server uses a shared limit of ")}
+                  {data.effective_limit}{" "}
+                  {tr(
+                    "running jobs. Separate encoding, CRF, and other-task limits become available after the server update. Running jobs can continue with their current settings.",
+                  )}
+                </p>
+              ) : (
+                <>
+                  <form
+                    className="inline-form queue-limit-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      change.mutate(
+                        {
+                          path: "/queue",
+                          body: {
+                            max_encoding_tasks: Number(
+                              draftEncoding ?? data.max_encoding_tasks,
+                            ),
+                            ...(typeof data.max_crf_tasks === "number"
+                              ? {
+                                  max_crf_tasks: Number(
+                                    draftCrf ?? data.max_crf_tasks,
+                                  ),
+                                }
+                              : {}),
+                            max_other_tasks: Number(
+                              draftOther ?? data.max_other_tasks,
+                            ),
+                          },
                         },
-                      },
-                      {
-                        onSuccess: () => {
-                          setDraftEncoding(null);
-                          setDraftCrf(null);
-                          setDraftOther(null);
+                        {
+                          onSuccess: () => {
+                            setDraftEncoding(null);
+                            setDraftCrf(null);
+                            setDraftOther(null);
+                          },
                         },
-                      },
-                    );
-                  }}
-                >
-                  <label>
-                    Maximum encoding tasks
-                    <input
-                      required
-                      type="number"
-                      min="1"
-                      max={data.capacity}
-                      step="1"
-                      disabled={change.isPending}
-                      value={draftEncoding ?? data.max_encoding_tasks}
-                      onChange={(event) => setDraftEncoding(event.target.value)}
-                    />
-                  </label>
-                  {typeof data.max_crf_tasks === "number" && (
+                      );
+                    }}
+                  >
                     <label>
-                      Maximum CRF analysis tasks
+                      {tr("Maximum encoding tasks")}
                       <input
                         required
                         type="number"
@@ -236,92 +238,154 @@ export function QueuePage() {
                         max={data.capacity}
                         step="1"
                         disabled={change.isPending}
-                        value={draftCrf ?? data.max_crf_tasks}
-                        onChange={(event) => setDraftCrf(event.target.value)}
+                        value={draftEncoding ?? data.max_encoding_tasks}
+                        onChange={(event) =>
+                          setDraftEncoding(event.target.value)
+                        }
                       />
                     </label>
-                  )}
-                  <label>
-                    Maximum other tasks
-                    <input
-                      required
-                      type="number"
-                      min="1"
-                      max={data.capacity}
-                      step="1"
-                      disabled={change.isPending}
-                      value={draftOther ?? data.max_other_tasks}
-                      onChange={(event) => setDraftOther(event.target.value)}
-                    />
-                  </label>
-                  <button disabled={change.isPending}>Apply limits</button>
-                  <span>
-                    <PoolUsage data={data} />
-                  </span>
-                </form>
-                <p className="muted">
-                  {typeof data.max_crf_tasks === "number"
-                    ? "Final video encoding and CRF analysis each have their own queue and limit. Source scans, track review, extraction, validation, remuxing, screenshots and release generation share the other-task limit."
-                    : "CRF analysis shares other-task slots on this server. Its separate limit becomes available after the server update."}{" "}
-                  {typeof data.max_release_tasks === "number" && (
-                    <>
-                      Release generation runs one task at a time within the
-                      other-task limit.{" "}
-                    </>
-                  )}
-                  Limits count tasks across all jobs, including tasks running
-                  alongside one another in the same job. At most {data.capacity}{" "}
-                  tasks run in total.
-                </p>
-              </>
-            )}
-            <p className="muted">
-              Pause queue stops new work from starting. Use Pause encoding on a
-              running encode to suspend it and retain its progress. Paused
-              encodes keep their encoding slots. Lowering a limit lets running
-              tasks finish. Higher limits share CPU and memory between jobs.
-            </p>
+                    {typeof data.max_crf_tasks === "number" && (
+                      <label>
+                        {tr("Maximum CRF analysis tasks")}
+                        <input
+                          required
+                          type="number"
+                          min="1"
+                          max={data.capacity}
+                          step="1"
+                          disabled={change.isPending}
+                          value={draftCrf ?? data.max_crf_tasks}
+                          onChange={(event) => setDraftCrf(event.target.value)}
+                        />
+                      </label>
+                    )}
+                    <label>
+                      {tr("Maximum other tasks")}
+                      <input
+                        required
+                        type="number"
+                        min="1"
+                        max={data.capacity}
+                        step="1"
+                        disabled={change.isPending}
+                        value={draftOther ?? data.max_other_tasks}
+                        onChange={(event) => setDraftOther(event.target.value)}
+                      />
+                    </label>
+                    <button disabled={change.isPending}>
+                      {tr("Apply limits")}
+                    </button>
+                    <span>
+                      <PoolUsage data={data} />
+                    </span>
+                  </form>
+                  <p className="muted">
+                    {typeof data.max_crf_tasks === "number"
+                      ? tr(
+                          "Final video encoding and CRF analysis each have their own queue and limit. Source scans, track review, extraction, validation, remuxing, screenshots and release generation share the other-task limit.",
+                        )
+                      : tr(
+                          "CRF analysis shares other-task slots on this server. Its separate limit becomes available after the server update.",
+                        )}{" "}
+                    {typeof data.max_release_tasks === "number" && (
+                      <>
+                        {tr(
+                          "Release generation runs one task at a time within the other-task limit.",
+                        )}{" "}
+                      </>
+                    )}
+                    {tr(
+                      "Limits count tasks across all jobs, including tasks running alongside one another in the same job. At most ",
+                    )}
+                    {data.capacity} {tr("tasks run in total.")}
+                  </p>
+                </>
+              )}
+              <p className="muted">
+                {tr(
+                  "Pause queue stops new work from starting. Use Pause encoding on a running encode to suspend it and retain its progress. Paused encodes keep their encoding slots. Lowering a limit lets running tasks finish. Higher limits share CPU and memory between jobs.",
+                )}
+              </p>
+            </details>
           </section>
-          <section>
-            <h2>Running tasks</h2>
+          <section className="queue-processing">
+            <h2>{tr("Running tasks")}</h2>
             {data.running.length === 0 && (
-              <p className="muted">No tasks are running.</p>
+              <p className="muted">{tr("No tasks are running.")}</p>
             )}
-            {data.running.map((task) => (
-              <div className="queue-row" key={task.id}>
-                <Link className="grow" to={`/jobs/${task.job_id}`}>
-                  <h3>{task.title}</h3>
-                  <span className="muted">
-                    {task.profile} · {readable(task.type)}
-                    {task.smoke_test && " · Smoke test"}
-                  </span>
-                </Link>
-                <span
-                  className={`badge ${encodingPauseState(task)?.status === "Paused" ? "needs-input" : "running"}`}
-                >
-                  {encodingPauseState(task)?.status ??
-                    (task.cancel_requested ? "Stopping" : "Running")}
-                </span>
-                <EncodingPauseButton task={task} />
-                <Link to={`/jobs/${task.job_id}/${taskPage(task.type)}`}>
-                  View progress →
-                </Link>
-              </div>
-            ))}
+            <div className="queue-lanes">
+              {[
+                {
+                  label: tr("Encoding"),
+                  tasks: data.running.filter((task) => task.type === "encode"),
+                },
+                {
+                  label: tr("CRF analysis"),
+                  tasks: data.running.filter(
+                    (task) => task.type === "crf_analysis",
+                  ),
+                },
+                {
+                  label: tr("Other tasks"),
+                  tasks: data.running.filter(
+                    (task) => !["encode", "crf_analysis"].includes(task.type),
+                  ),
+                },
+              ].map((lane) => (
+                <div className="queue-lane" key={lane.label}>
+                  <div className="section-heading">
+                    <h3>{lane.label}</h3>
+                    <span className="badge">{lane.tasks.length}</span>
+                  </div>
+                  {!lane.tasks.length && <p className="muted">{tr("Idle")}</p>}
+                  {lane.tasks.map((task) => (
+                    <div className="queue-row" key={task.id}>
+                      <Link className="grow" to={`/jobs/${task.job_id}`}>
+                        <h3>{task.title}</h3>
+                        <span className="muted">
+                          {task.profile} · {tr(readable(task.type))}
+                          {task.smoke_test && tr(" · Smoke test")}
+                        </span>
+                      </Link>
+                      <span
+                        className={`badge ${encodingPauseState(task)?.status === "Paused" ? "needs-input" : "running"}`}
+                      >
+                        {tr(
+                          encodingPauseState(task)?.status ??
+                            (task.cancel_requested
+                              ? tr("Stopping")
+                              : tr("Running")),
+                        )}
+                      </span>
+                      <EncodingPauseButton task={task} />
+                      <Link
+                        to={`/jobs/${task.job_id}/${workspacePage(taskPage(task.type))}`}
+                      >
+                        {tr("View progress →")}
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
           </section>
           <section>
             <div className="section-heading">
-              <h2>Queued tasks</h2>
-              <span>{data.queued.length} waiting</span>
+              <h2>{tr("Queued tasks")}</h2>
+              <span>
+                {data.queued.length} {tr("waiting")}
+              </span>
             </div>
             <p className="muted">
-              Ready tasks start in this order when their pool has a free slot. A
-              full encoding pool does not block other tasks. Held tasks keep
-              their place and are skipped until resumed.
+              {tr(
+                "Ready tasks start in this order when their pool has a free slot. A full encoding pool does not block other tasks. Held tasks keep their place and are skipped until resumed.",
+              )}
             </p>
             {data.queued.length === 0 && (
               <p className="muted">
-                Nothing queued. Confirm a CRF in a job to add its encode.
+                {tr(
+                  "Nothing queued. Confirm a CRF in a job to add its encode.",
+                )}
               </p>
             )}
             {data.queued.map((task, index) => (
@@ -334,20 +398,20 @@ export function QueuePage() {
                 <Link className="grow" to={`/jobs/${task.job_id}`}>
                   <h3>{task.title}</h3>
                   <span className="muted">
-                    {task.profile} · {readable(task.type)}
-                    {task.smoke_test && " · Smoke test"}
+                    {task.profile} · {tr(readable(task.type))}
+                    {task.smoke_test && tr(" · Smoke test")}
                   </span>
                 </Link>
                 <span
                   className={`badge ${task.held ? "needs-input" : "queued"}`}
                 >
-                  {task.held ? "Held" : "Queued"}
+                  {task.held ? tr("Held") : tr("Queued")}
                 </span>
                 <div className="queue-actions">
                   <button
                     className="secondary"
                     disabled={change.isPending || index === 0}
-                    aria-label={`Move ${task.title} up`}
+                    aria-label={tr("Move {value1} up", { value1: task.title })}
                     onClick={() => move(index, -1)}
                   >
                     ↑
@@ -357,7 +421,9 @@ export function QueuePage() {
                     disabled={
                       change.isPending || index === data.queued.length - 1
                     }
-                    aria-label={`Move ${task.title} down`}
+                    aria-label={tr("Move {value1} down", {
+                      value1: task.title,
+                    })}
                     onClick={() => move(index, 1)}
                   >
                     ↓
@@ -372,7 +438,7 @@ export function QueuePage() {
                       })
                     }
                   >
-                    {task.held ? "Resume task" : "Hold task"}
+                    {task.held ? tr("Resume task") : tr("Hold task")}
                   </button>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -63,25 +64,32 @@ export function IncomingUpload({
   });
   const error =
     files.length > 32
-      ? "Choose up to 32 videos at a time."
+      ? tr("Choose up to 32 videos at a time.")
       : files
           .map((file) =>
             !file.name.toLowerCase().endsWith(".mkv")
-              ? `${file.name}: choose an MKV video.`
+              ? tr("{filename}: choose an MKV video.", { filename: file.name })
               : !file.size
-                ? `${file.name}: this file is empty.`
+                ? tr("{filename}: this file is empty.", { filename: file.name })
                 : file.size > maxBytes
-                  ? `${file.name}: exceeds the ${size(maxBytes)} upload limit.`
+                  ? tr("{filename}: exceeds the {limit} upload limit.", {
+                      filename: file.name,
+                      limit: size(maxBytes),
+                    })
                   : "",
           )
           .find(Boolean);
   return (
     <section className="incoming-upload">
-      <h2>Upload videos</h2>
+      <h2>{tr("Upload videos")}</h2>
       <p>
-        Upload MKV videos into the current Incoming folder. Each file can be up
-        to {size(maxBytes)}. Existing files are protected; completed uploads
-        become available for new movie jobs.
+        {tr(
+          "Upload MKV videos into the current Incoming folder. Each file can be up to ",
+        )}
+        {size(maxBytes)}
+        {tr(
+          ". Existing files are protected; completed uploads become available for new movie jobs.",
+        )}
       </p>
       <form
         onSubmit={(event) => {
@@ -90,7 +98,7 @@ export function IncomingUpload({
         }}
       >
         <label>
-          Video files
+          {tr("Video files")}
           <input
             ref={input}
             type="file"
@@ -105,11 +113,11 @@ export function IncomingUpload({
           />
         </label>
         <p className="muted">
-          Destination: Incoming
+          {tr("Destination: Incoming")}
           {(upload.isPending ? destination : path)
             ? `/${upload.isPending ? destination : path}`
             : ""}
-          . Keep this page open while the transfer runs.
+          {tr(". Keep this page open while the transfer runs.")}
         </p>
         {!!files.length && !upload.isPending && (
           <ul>
@@ -125,7 +133,7 @@ export function IncomingUpload({
             type="submit"
             disabled={upload.isPending || !files.length || !!error}
           >
-            {upload.isPending ? "Uploading videos…" : "Upload videos"}
+            {upload.isPending ? tr("Uploading videos…") : tr("Upload videos")}
           </button>
           {upload.isPending && (
             <button
@@ -133,7 +141,7 @@ export function IncomingUpload({
               className="secondary"
               onClick={() => controller.current?.abort()}
             >
-              Cancel upload
+              {tr("Cancel upload")}
             </button>
           )}
         </div>
@@ -143,54 +151,61 @@ export function IncomingUpload({
             <progress
               max={100}
               value={progress.percent}
-              aria-label="Video upload progress"
+              aria-label={tr("Video upload progress")}
             />
             <div className="transfer-stats">
               <span>
                 {Math.round(progress.percent)}% · {size(progress.loaded)} /{" "}
                 {size(progress.total)}
               </span>
-              <span>{size(progress.bytesPerSecond)}/s</span>
+              <span>
+                {size(progress.bytesPerSecond)}
+                {tr("/s")}
+              </span>
               {progress.percent < 100 && progress.remainingSeconds !== null && (
                 <span>
-                  About{" "}
+                  {tr("About")}{" "}
                   {progress.remainingSeconds < 60
                     ? `${Math.ceil(progress.remainingSeconds)} s`
-                    : `${Math.ceil(progress.remainingSeconds / 60)} min`}{" "}
-                  remaining
+                    : tr("{value1} min", {
+                        value1: Math.ceil(progress.remainingSeconds / 60),
+                      })}{" "}
+                  {tr("remaining")}
                 </span>
               )}
             </div>
             {progress.percent >= 100 && (
               <small>
-                Transfer complete. Validating the MKV and publishing it to
-                Incoming…
+                {tr(
+                  "Transfer complete. Validating the MKV and publishing it to Incoming…",
+                )}
               </small>
             )}
           </div>
         )}
         {(error || (upload.error && !cancelled)) && (
           <p className="error" role="alert">
-            {error || upload.error?.message}
+            {error || (upload.error && tr(upload.error.message))}
           </p>
         )}
         {cancelled && (
           <p role="status">
-            Upload cancelled. Completed files remain available; the unfinished
-            file is removed.
+            {tr(
+              "Upload cancelled. Completed files remain available; the unfinished file is removed.",
+            )}
           </p>
         )}
         {completed.length > 0 && (
           <div role="status">
             <strong>
-              {completed.length} video{completed.length === 1 ? "" : "s"}{" "}
-              uploaded
+              {completed.length} {tr("video")}
+              {completed.length === 1 ? "" : "s"} {tr("uploaded")}
             </strong>
             <ul>
               {completed.map((file) => (
                 <li key={file.path}>
                   <Link to={`/new?source=${encodeURIComponent(file.path)}`}>
-                    {file.path} · New movie job →
+                    {file.path} {tr("· New movie job →")}
                   </Link>
                 </li>
               ))}

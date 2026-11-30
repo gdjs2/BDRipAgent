@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, clock } from "./api";
@@ -84,10 +85,11 @@ export function ScreenshotFramePicker({
     <section className="frame-picker">
       <div className="section-heading">
         <div>
-          <h3>Pick a frame from video</h3>
+          <h3>{tr("Pick a frame from video")}</h3>
           <p className="muted">
-            Find your own moment, then add an exact B-frame pair to the shared
-            pool.
+            {tr(
+              "Find your own moment, then add an exact B-frame pair to the shared pool.",
+            )}
           </p>
         </div>
         <button
@@ -96,23 +98,24 @@ export function ScreenshotFramePicker({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? "Close frame picker" : "Open frame picker"}
+          {open ? tr("Close frame picker") : tr("Open frame picker")}
         </button>
       </div>
       {open && !available && (
         <p className="muted">
-          The frame picker is available after the initial screenshot pool is
-          ready.
+          {tr(
+            "The frame picker is available after the initial screenshot pool is ready.",
+          )}
         </p>
       )}
       {open && available && info.isPending && (
-        <p role="status">Opening video preview…</p>
+        <p role="status">{tr("Opening video preview…")}</p>
       )}
       {open && info.error && (
         <p className="error" role="alert">
-          {info.error.message}{" "}
+          {tr(info.error.message)}{" "}
           <button className="secondary" onClick={() => info.refetch()}>
-            Retry preview
+            {tr("Retry preview")}
           </button>
         </p>
       )}
@@ -120,8 +123,8 @@ export function ScreenshotFramePicker({
         <div className="frame-picker-index-status" role="status">
           <p className="muted">
             {indexing || prepare.isPending
-              ? "Preparing fast frame browsing…"
-              : "This older encode needs a one-time frame index."}
+              ? tr("Preparing fast frame browsing…")
+              : tr("This older encode needs a one-time frame index.")}
             {indexTask?.status === "RUNNING" &&
               ` ${Math.round(indexTask.progress)}%`}
             {indexTask?.progress_detail.phase &&
@@ -131,9 +134,11 @@ export function ScreenshotFramePicker({
             indexTask?.status === "FAILED" ||
             indexTask?.status === "CANCELLED") && (
             <p className="error">
-              {prepare.error?.message ??
-                indexTask?.error_message ??
-                "Frame indexing was stopped."}
+              {tr(
+                prepare.error?.message ??
+                  indexTask?.error_message ??
+                  "Frame indexing was stopped.",
+              )}
             </p>
           )}
           {!indexing && !prepare.isPending && (prepare.error || indexTask) && (
@@ -142,7 +147,7 @@ export function ScreenshotFramePicker({
               disabled={prepare.isPending || indexing}
               onClick={() => prepare.mutate()}
             >
-              Retry frame indexing
+              {tr("Retry frame indexing")}
             </button>
           )}
         </div>
@@ -379,7 +384,7 @@ function Picker({
           muted
           playsInline
           preload="none"
-          aria-label="Screenshot video preview"
+          aria-label={tr("Screenshot video preview")}
           onPlay={() => {
             sequence.current++;
             setBusy(false);
@@ -406,12 +411,14 @@ function Picker({
         {!playing && selected?.image && (
           <img
             src={selected.image}
-            alt={`Exact encoded frame ${selected.frame_number}`}
+            alt={tr("Exact encoded frame {value1}", {
+              value1: selected.frame_number,
+            })}
           />
         )}
         {(busy || loading) && (
           <span className="frame-picker-loading" role="status">
-            {busy ? "Inspecting exact frame…" : "Loading video…"}
+            {busy ? tr("Inspecting exact frame…") : tr("Loading video…")}
           </span>
         )}
       </div>
@@ -420,7 +427,7 @@ function Picker({
           type="button"
           className="secondary"
           onClick={() => void playPause()}
-          aria-label={playing ? "Pause preview" : "Play preview"}
+          aria-label={playing ? tr("Pause preview") : tr("Play preview")}
         >
           {playing ? "Ⅱ" : "▶"}
         </button>
@@ -431,7 +438,7 @@ function Picker({
           max={Math.max(0, info.duration - 0.001)}
           step="0.001"
           value={draftTime ?? time}
-          aria-label="Frame picker timeline"
+          aria-label={tr("Frame picker timeline")}
           onChange={(event) => {
             video.current?.pause();
             setDraftTime(Number(event.target.value));
@@ -453,29 +460,34 @@ function Picker({
       </div>
       <div className="frame-picker-info" aria-live="polite">
         <span>
-          Frame <strong>{current?.frame_number.toLocaleString() ?? "—"}</strong>
-          <small> / {(info.frames - 1).toLocaleString()}</small>
+          {tr("Frame ")}
+          <strong>
+            {current?.frame_number.toLocaleString(locale()) ?? "—"}
+          </strong>
+          <small> / {(info.frames - 1).toLocaleString(locale())}</small>
         </span>
         <span
           className={`frame-type ${current?.source_type === "B" ? "is-b" : ""}`}
         >
-          Original <strong>{current?.source_type ?? "—"}</strong>
+          {tr("Original ")}
+          <strong>{current?.source_type ?? "—"}</strong>
         </span>
         <span
           className={`frame-type ${current?.encoded_type === "B" ? "is-b" : ""}`}
         >
-          Encoded <strong>{current?.encoded_type ?? "—"}</strong>
+          {tr("Encoded ")}
+          <strong>{current?.encoded_type ?? "—"}</strong>
         </span>
         <span className="frame-picker-verdict">
           {busy
-            ? "Checking frames…"
+            ? tr("Checking frames…")
             : playing
-              ? "Pause to capture"
+              ? tr("Pause to capture")
               : selected?.candidate_id
-                ? "Already in pool"
+                ? tr("Already in pool")
                 : selected?.eligible
-                  ? "B/B pair · ready to add"
-                  : "Use a B-frame in both videos"}
+                  ? tr("B/B pair · ready to add")
+                  : tr("Use a B-frame in both videos")}
         </span>
       </div>
       <div className="frame-picker-controls">
@@ -491,7 +503,7 @@ function Picker({
               })
             }
           >
-            ← Previous B/B frame
+            {tr("← Previous B/B frame")}
           </button>
           <button
             type="button"
@@ -504,7 +516,7 @@ function Picker({
               })
             }
           >
-            Next B/B frame →
+            {tr("Next B/B frame →")}
           </button>
         </div>
         <form
@@ -519,10 +531,10 @@ function Picker({
               void inspect({ frame_number: Number(frameInput) });
           }}
         >
-          <label htmlFor={`frame-number-${job.id}`}>Frame #</label>
+          <label htmlFor={`frame-number-${job.id}`}>{tr("Frame #")}</label>
           <input
             id={`frame-number-${job.id}`}
-            aria-label="Go to frame number"
+            aria-label={tr("Go to frame number")}
             type="number"
             min="0"
             max={info.frames - 1}
@@ -534,24 +546,24 @@ function Picker({
             className="secondary"
             disabled={busy || frameInput === ""}
           >
-            Go
+            {tr("Go")}
           </button>
         </form>
         <button type="button" disabled={!canAdd} onClick={() => add.mutate()}>
-          {add.isPending ? "Queuing frame…" : "Add frame to pool"}
+          {add.isPending ? tr("Queuing frame…") : tr("Add frame to pool")}
         </button>
       </div>
       <p className="muted frame-picker-help">
         {info.display_transform && `${info.display_transform}. `}
-        Silent preview. Frame numbers start at 0. Previous/Next skips I- and
-        P-frames until both original and encoded frames are B. Added frames
-        appear in New batch; add your favorites to Best.
+        {tr(
+          "Silent preview. Frame numbers start at 0. Previous/Next skips I- and P-frames until both original and encoded frames are B. Added frames appear in New batch; add your favorites to Best.",
+        )}
       </p>
       {pendingCapture && (
         <p role="status" className="status-text">
           {captureTask.status === "QUEUED"
-            ? "Frame capture queued"
-            : "Adding frame to the shared pool…"}
+            ? tr("Frame capture queued")
+            : tr("Adding frame to the shared pool…")}
         </p>
       )}
       {captureTask?.status === "FAILED" && (
@@ -562,16 +574,16 @@ function Picker({
       {add.isSuccess &&
         !pendingCapture &&
         captureTask?.status === "SUCCEEDED" && (
-          <p className="success">Frame added to the screenshot pool.</p>
+          <p className="success">{tr("Frame added to the screenshot pool.")}</p>
         )}
       {(error || add.error || window.error) && (
         <p className="error" role="alert">
-          {error || add.error?.message || window.error?.message}
+          {tr(error || add.error?.message || window.error?.message || "")}
         </p>
       )}
       {playbackError && (
         <p className="error" role="alert">
-          {playbackError}{" "}
+          {tr(playbackError)}{" "}
           <button
             className="secondary"
             onClick={() => {
@@ -579,7 +591,7 @@ function Picker({
               setRetry((value) => value + 1);
             }}
           >
-            Retry playback
+            {tr("Retry playback")}
           </button>
         </p>
       )}
