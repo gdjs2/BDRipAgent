@@ -1,5 +1,6 @@
 import json
 import queue
+import secrets
 import threading
 from uuid import UUID
 
@@ -13,7 +14,6 @@ from agent.screenshot_agent import CodexScreenshotSelector
 from agent.subtitle_agent import CodexSubtitleClassifier
 from agent.subtitle_discovery import CodexSubtitleDiscovery
 from agent.track_agent import CodexTrackReviewer
-from shared.auth import credentials_equal
 from shared.config import behavior, get_settings, screenshot_selection_limits
 from shared.paths import contained, job_dir
 
@@ -34,7 +34,7 @@ def health():
 @app.post("/select")
 def select(request: Request, authorization: str = Header(default=""), accept: str = Header(default="")):
     settings = get_settings()
-    if not settings.agent_token or not credentials_equal(
+    if not settings.agent_token or not secrets.compare_digest(
         authorization, f"Bearer {settings.agent_token}"
     ):
         raise HTTPException(401, "Invalid internal service credential")
@@ -55,7 +55,7 @@ class SubtitleRequest(Request):
 @app.post("/classify-subtitles")
 def classify_subtitles(request: SubtitleRequest, authorization: str = Header(default="")):
     settings = get_settings()
-    if not settings.agent_token or not credentials_equal(
+    if not settings.agent_token or not secrets.compare_digest(
         authorization, f"Bearer {settings.agent_token}"
     ):
         raise HTTPException(401, "Invalid internal service credential")
@@ -69,7 +69,7 @@ def classify_subtitles(request: SubtitleRequest, authorization: str = Header(def
 @app.post("/review-tracks")
 def review_tracks(request: Request, authorization: str = Header(default="")):
     settings = get_settings()
-    if not settings.agent_token or not credentials_equal(
+    if not settings.agent_token or not secrets.compare_digest(
         authorization, f"Bearer {settings.agent_token}"
     ):
         raise HTTPException(401, "Invalid internal service credential")
@@ -82,7 +82,7 @@ def review_tracks(request: Request, authorization: str = Header(default="")):
 @app.post("/discover-subtitles")
 def discover_subtitles(request: Request, authorization: str = Header(default="")):
     settings = get_settings()
-    if not settings.agent_token or not credentials_equal(
+    if not settings.agent_token or not secrets.compare_digest(
         authorization, f"Bearer {settings.agent_token}"
     ):
         raise HTTPException(401, "Invalid internal service credential")
@@ -100,7 +100,7 @@ def queue_timeout():
 @app.post("/name-release")
 def name_release(request: Request, authorization: str = Header(default="")):
     settings = get_settings()
-    if not settings.agent_token or not credentials_equal(
+    if not settings.agent_token or not secrets.compare_digest(
         authorization, f"Bearer {settings.agent_token}"
     ):
         raise HTTPException(401, "Invalid internal service credential")

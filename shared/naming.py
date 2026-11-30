@@ -6,8 +6,6 @@ from html import unescape
 
 from langcodes import Language
 
-from shared.paths import MAX_RELEASE_NAME_BYTES
-
 
 def source_description(name: str) -> str:
     """Reuse release/pipeline.py's source_description formatting for an entered name.
@@ -235,8 +233,6 @@ def release_name(title, year, codec, audio_tracks=(), *, resolution_class="1080p
         )
         + "-WiKi"
     )
-    if len(name.encode("utf-8")) > MAX_RELEASE_NAME_BYTES:
-        raise ValueError(
-            f"Release name is too long for an ART folder; use a shorter movie title ({MAX_RELEASE_NAME_BYTES} bytes max)"
-        )
+    if len(name.encode("utf-8")) > 240:
+        raise ValueError("Release name is too long for a portable filename")
     return name

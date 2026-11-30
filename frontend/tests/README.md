@@ -13,7 +13,6 @@ npx playwright install --with-deps chromium webkit
 npm run build
 BROWSER_ENGINE=webkit node tests/browser-layout.cjs
 BROWSER_ENGINE=chromium node tests/browser-layout.cjs
-BROWSER_ENGINE=firefox node tests/browser-layout.cjs
 BROWSER_ENGINE=webkit node tests/browser-tracks.cjs
 BROWSER_ENGINE=webkit node tests/browser-audio-upload.cjs
 BROWSER_ENGINE=webkit node tests/browser-transfers.cjs
@@ -46,8 +45,6 @@ mutating acceptance checks against production data.
 Linux Playwright WebKit is an engine regression check. It does not replace
 testing shipping Safari on macOS or iOS for native picker appearance, the
 on-screen keyboard, browser chrome, hardware decoding or OS media controls.
-Firefox uses the same narrow viewport and user agent fixtures with mobile-mode
-emulation disabled, since Playwright does not support that option for Firefox.
 
 `browser-douban-connection.cjs` requires the disposable Docker login fixture
 (`DOUBAN_LOGIN_TEST_URL=http://douban-test-frontend:8080`). It exercises actual

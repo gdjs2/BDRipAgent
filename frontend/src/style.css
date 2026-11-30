@@ -391,11 +391,6 @@ select[multiple] {
   background-image: none;
   padding-right: 12px;
 }
-/* WebKit can propagate a closed picker's option text into the page's scroll
-   width even when the control fits. Its native popup remains independently sized. */
-select:not([multiple]) {
-  overflow: hidden;
-}
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
     [type="file"]
   ),

@@ -5,7 +5,6 @@ import time
 
 from fastapi import HTTPException, Request
 
-from shared.auth import credentials_equal
 from shared.config import get_settings
 
 
@@ -20,13 +19,13 @@ def authenticated(request: Request):
     if not token:
         raise HTTPException(503, "Set API_TOKEN before using the service")
     header = request.headers.get("authorization", "")
-    if header.startswith("Bearer ") and credentials_equal(header[7:], token):
+    if header.startswith("Bearer ") and secrets.compare_digest(header[7:], token):
         return "operator"
     cookie = request.cookies.get("movie_session", "")
     try:
         expiry, nonce, signature = cookie.split(".")
         expected = hmac.new(token.encode(), f"{expiry}.{nonce}".encode(), hashlib.sha256).hexdigest()
-        if int(expiry) > time.time() and credentials_equal(signature, expected):
+        if int(expiry) > time.time() and hmac.compare_digest(signature, expected):
             return "operator"
     except ValueError:
         pass

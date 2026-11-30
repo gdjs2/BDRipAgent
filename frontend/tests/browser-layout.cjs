@@ -26,12 +26,7 @@ const {launchBrowser} = require('./browser-engine.cjs');
     for(let i=0;i<100;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
     const routes = [['login','/'],['dashboard','/'],['new','/new'],['incoming','/incoming'],['queue','/queue'],['agent','/agent'],['prompts','/agent/prompts'],...['','tracks','crf','encode','screenshots','release','artifacts'].map(tab=>[tab||'overview',`/jobs/${tab==='artifacts'?'done':'sdr'}/${tab}`]),['uhd','/jobs/uhd/crf'],['release-queued','/jobs/release-queued/']];
     for(const [size,options] of [['desktop',{viewport:{width:1440,height:1000}}],['tablet',{viewport:{width:834,height:1112}}],['iphone',devices['iPhone 13']],['narrow',devices['iPhone SE']]]) {
-      const context = await browser.newContext({
-        ...options,
-        // Firefox supports the device viewport/UA but not mobile-mode emulation.
-        ...(process.env.BROWSER_ENGINE === 'firefox' ? {isMobile: undefined} : {}),
-        colorScheme:'light',
-      });
+      const context = await browser.newContext({...options,colorScheme:'light'});
       // Fixture event streams stay open without a real server or routing/reload races.
       await context.addInitScript(()=>{window.EventSource=class extends EventTarget {close(){}};});
       let authenticated = false;
