@@ -1,5 +1,10 @@
 # Movie Encoding Automation Server
 
+> **Historical design specification.** This document records the original
+> requirements. Some planned behavior has since changed, including screenshot
+> confirmation, release generation, UHD support, and queue scheduling. Start with
+> the [current user and developer guides](site/en/index.md) for today's behavior.
+
 ## 1. Project Goal
 
 Build a fully containerized, self-hosted movie encoding automation system with a web-based frontend.

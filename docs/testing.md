@@ -1,6 +1,10 @@
 # Test coverage
 
-## They Will Kill You acceptance review
+> **Test reference and historical results.** Counts and dates below describe
+> individual earlier runs, not the current branch's test status. For contributor
+> setup and how to choose checks, use the [developer guide](site/en/development.md).
+
+## Feature-film acceptance review
 
 See [the 2026-09-21 acceptance report](e2e-review-2026-09-21.md) for the real
 x264/x265 excerpt runs, full-movie review recovery, page-by-page browser checks,

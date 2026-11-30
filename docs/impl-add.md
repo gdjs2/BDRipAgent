@@ -1,3 +1,10 @@
+# Additional design requirements
+
+> **Historical requirements.** These additions describe an earlier design stage.
+> Current naming, flags, screenshot curation, and workflow limits are documented
+> in the [current guides](site/en/index.md). The source text is retained for design
+> context and should not be treated as current setup instructions.
+
 ## Track Name and Flags for Remuxing
 
 The Track Name for Audio:

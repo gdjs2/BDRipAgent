@@ -1,5 +1,10 @@
 # BDRip Agent expansion roadmap
 
+> **Roadmap and historical baseline.** This document mixes proposals with findings
+> from the stated baseline revision. It is not a current feature list. Use the
+> [current guides](site/en/index.md) for available workflows and the
+> [UHD contract](4k-foundation.md) for implemented HDR behavior.
+
 The current application is a usable foundation. Extend it through three workstreams: complete the missing workflow operations, organize the website around those operations, and prepare a separate 4K path with encoding parameters left undecided. Preserve the working 1080p pipeline while adding these capabilities incrementally.
 
 The functional findings below are based on the implementation at `209790a`. “Missing” means that the current user-facing workflow has no supported operation for the scenario, even when some lower-level machinery already exists. Proposed additions are distinguished from existing capabilities.

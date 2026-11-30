@@ -1,0 +1,5 @@
+{# Keep the theme chrome and document language aligned with the current guide. #}
+{% set language = "zh" if page and page.file.src_uri.startswith("zh/") else "en" %}
+{% import "partials/languages/" ~ language ~ ".html" as lang %}
+{% import "partials/languages/en.html" as fallback %}
+{% macro t(key) %}{{ lang.t(key) or fallback.t(key) or key }}{% endmacro %}

@@ -1,0 +1,92 @@
+site_name: BDRipAgent
+site_description: Self-hosted video encoding with AI-assisted review · 自托管视频压制与 AI 辅助审阅
+site_url: https://gdjs2.github.io/BDRipAgent/
+repo_url: https://github.com/gdjs2/BDRipAgent
+repo_name: gdjs2/BDRipAgent
+docs_dir: site
+site_dir: ../.cache/docs-site
+use_directory_urls: true
+theme:
+  name: material
+  custom_dir: overrides
+  language: en
+  font: false
+  logo: assets/mark.svg
+  favicon: assets/mark.svg
+  palette:
+    - scheme: default
+      primary: custom
+      accent: teal
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode / 切换深色
+    - scheme: slate
+      primary: custom
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode / 切换浅色
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+plugins:
+  - search:
+      lang: [en, zh]
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+      slugify: !!python/name:markdown.extensions.toc.slugify_unicode
+  - pymdownx.details
+  - pymdownx.superfences
+extra:
+  generator: false
+  alternate:
+    - name: English
+      link: en/
+      lang: en
+    - name: 简体中文
+      link: zh/
+      lang: zh-CN
+extra_css:
+  - assets/extra.css
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    not_found: warn
+    anchors: warn
+    unrecognized_links: warn
+nav:
+  - Welcome / 欢迎: index.md
+  - English:
+      - Start here: en/index.md
+      - User guide:
+          - Getting started: en/getting-started.md
+          - Your first encode: en/tutorial.md
+          - Advanced workflows: en/advanced.md
+          - Configuration: en/configuration.md
+          - Operations & troubleshooting: en/operations.md
+      - Developer guide:
+          - Architecture: en/architecture.md
+          - Development & API: en/development.md
+      - Privacy & publication: en/privacy.md
+  - 简体中文:
+      - 从这里开始: zh/index.md
+      - 使用指南:
+          - 安装入门: zh/getting-started.md
+          - 首次压制: zh/tutorial.md
+          - 进阶工作流: zh/advanced.md
+          - 配置参考: zh/configuration.md
+          - 运维与故障排查: zh/operations.md
+      - 开发指南:
+          - 架构说明: zh/architecture.md
+          - 开发与 API: zh/development.md
+      - 隐私与公开发布: zh/privacy.md

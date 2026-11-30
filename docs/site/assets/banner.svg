@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">BDRipAgent</title>
+  <desc id="desc">A film frame and a processing timeline on a midnight blue background.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b172b"/><stop offset="1" stop-color="#123b4a"/></linearGradient>
+    <linearGradient id="accent"><stop stop-color="#6ee7ce"/><stop offset="1" stop-color="#94bfff"/></linearGradient>
+  </defs>
+  <rect width="1200" height="300" rx="24" fill="url(#bg)"/>
+  <g fill="none" stroke="#8cbed4" opacity=".12"><path d="M0 60H1200M0 120H1200M0 180H1200M0 240H1200M60 0V300M120 0V300M180 0V300M240 0V300M300 0V300M360 0V300M420 0V300M480 0V300M540 0V300M600 0V300M660 0V300M720 0V300M780 0V300M840 0V300M900 0V300M960 0V300M1020 0V300M1080 0V300M1140 0V300"/></g>
+  <g transform="translate(65 67)">
+    <rect width="148" height="166" rx="20" fill="#0b2032" stroke="#6ee7ce" stroke-width="3"/>
+    <g fill="#6ee7ce"><rect x="12" y="17" width="12" height="19" rx="3"/><rect x="12" y="55" width="12" height="19" rx="3"/><rect x="12" y="93" width="12" height="19" rx="3"/><rect x="12" y="131" width="12" height="19" rx="3"/><rect x="124" y="17" width="12" height="19" rx="3"/><rect x="124" y="55" width="12" height="19" rx="3"/><rect x="124" y="93" width="12" height="19" rx="3"/><rect x="124" y="131" width="12" height="19" rx="3"/></g>
+    <path d="m59 52 43 31-43 31Z" fill="url(#accent)"/>
+  </g>
+  <g font-family="system-ui, sans-serif">
+    <text x="255" y="93" fill="#8ddaca" font-size="14" letter-spacing="4">SELF-HOSTED ENCODING WORKSPACE</text>
+    <text x="250" y="166" fill="#f0f6ff" font-size="65" font-weight="750">BDRip<tspan fill="#6ee7ce">Agent</tspan></text>
+    <text x="255" y="204" fill="#bdd1e5" font-size="21">Your media. Your decisions.</text>
+  </g>
+  <path d="M820 145H1110" stroke="#406072" stroke-width="3"/>
+  <g fill="#6ee7ce"><circle cx="840" cy="145" r="9"/><circle cx="925" cy="145" r="9"/></g>
+  <circle cx="1010" cy="145" r="12" fill="#0b2032" stroke="#94bfff" stroke-width="3"/>
+  <circle cx="1095" cy="145" r="7" fill="#406072"/>
+  <g fill="#bdd1e5" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle"><text x="840" y="184">Inspect</text><text x="925" y="184">Encode</text><text x="1010" y="184">Review</text><text x="1095" y="184">Release</text></g>
+</svg>
