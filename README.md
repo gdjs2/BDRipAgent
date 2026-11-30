@@ -16,6 +16,8 @@ Deterministic media processing. AI-assisted review. Your final decisions.
 
 ---
 
+**First beta: `v0.1.0-beta.1`.** See the [release notes](CHANGELOG.md) for installation, validation, and known limits.
+
 BDRipAgent is a self-hosted video encoding pipeline for **already-ripped MKV files**.
 It brings source inspection, track review, CRF analysis, encoding, validation,
 remuxing, comparison screenshots, and release files into one browser workspace.

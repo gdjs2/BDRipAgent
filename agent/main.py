@@ -13,11 +13,12 @@ from agent.screenshot_agent import CodexScreenshotSelector
 from agent.subtitle_agent import CodexSubtitleClassifier
 from agent.subtitle_discovery import CodexSubtitleDiscovery
 from agent.track_agent import CodexTrackReviewer
+from shared import __version__
 from shared.auth import credentials_equal
 from shared.config import behavior, get_settings, screenshot_selection_limits
 from shared.paths import contained, job_dir
 
-app = FastAPI(title="Screenshot and track review service")
+app = FastAPI(title="Screenshot and track review service", version=__version__)
 agent_queue = AgentQueue()
 
 
@@ -28,7 +29,7 @@ class Request(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "queue": agent_queue.snapshot()}
+    return {"status": "ok", "version": __version__, "queue": agent_queue.snapshot()}
 
 
 @app.post("/select")

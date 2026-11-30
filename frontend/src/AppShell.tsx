@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { version } from "../package.json";
 import { Icon, type IconName } from "./Icon";
 import { PreferencesControls } from "./PreferencesControls";
 import { t as tr } from "./i18n";
@@ -128,7 +129,7 @@ export function AppShell({
             <Icon name="chevron" size={13} />
             <span>{tr(label)}</span>
           </div>
-          <span className="workspace-edition">{tr("Studio preview")}</span>
+          <span className="workspace-edition">v{version}</span>
         </div>
         <main id="workspace-content" tabIndex={-1}>
           {children}

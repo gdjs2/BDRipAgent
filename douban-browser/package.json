@@ -1,8 +1,8 @@
 {
   "name": "bdripagent-douban-browser",
-  "version": "1.0.0",
+  "version": "0.1.0-beta.1",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.mjs", "test": "node --test tests/*.test.mjs" },
+  "scripts": { "start": "node server.mjs", "test": "node --test tests/contract.mjs" },
   "dependencies": { "playwright-core": "1.64.0" }
 }

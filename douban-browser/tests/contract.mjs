@@ -6,7 +6,7 @@ import {mkdtemp, mkdir, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {DoubanSession} from '/app/session.mjs';
+import {DoubanSession} from '../session.mjs';
 
 const root = await mkdtemp(join(tmpdir(), 'douban-contract-'));
 const display = spawn('Xvfb', [':99', '-screen', '0', '1280x900x24', '-nolisten', 'tcp'], {stdio: 'ignore'});

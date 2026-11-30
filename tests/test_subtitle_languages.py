@@ -3,16 +3,16 @@
 import json
 
 import pytest
-from agent.subtitle_agent import CodexSubtitleClassifier
-from worker.adapters.subtitle_ocr import ocr_languages
-from worker.adapters.subtitle_rules import decide
 
+from agent.subtitle_agent import CodexSubtitleClassifier
 from shared.languages import language_tag
 from shared.naming import track_name
 from shared.subtitles import SubtitleDecision, subtitle_is_resolved
 from tests.test_subtitle_detection import context as context
 from tests.test_subtitle_detection import report
 from worker.adapters import subtitles
+from worker.adapters.subtitle_ocr import ocr_languages
+from worker.adapters.subtitle_rules import decide
 
 
 @pytest.mark.parametrize(

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw, ImageFont
+
 from worker.adapters.subtitle_ocr import script_forms
 from worker.adapters.subtitle_rules import decide
 
@@ -371,11 +372,10 @@ def test_single_native_extraction_supplies_review_preparation_and_video_index(
 ):
     from types import SimpleNamespace
 
-    from worker.adapters.source_tracks import extract_tracks
-
     from tests.test_source_tracks import context
     from worker.adapters import audio_review
     from worker.adapters.frame_index import source_frame_index
+    from worker.adapters.source_tracks import extract_tracks
 
     base, source, subtitles = tmp_path / "base.mkv", tmp_path / "source.mkv", tmp_path / "subtitle.sup"
     subtitles.write_bytes(text_sup(["A generated subtitle fixture."]))

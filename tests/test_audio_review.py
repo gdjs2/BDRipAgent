@@ -3,9 +3,9 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from worker.adapters.audio_transcribe import transcribe
 
 from worker.adapters import audio_review
+from worker.adapters.audio_transcribe import transcribe
 from worker.runtime import Interrupted, ToolError
 
 

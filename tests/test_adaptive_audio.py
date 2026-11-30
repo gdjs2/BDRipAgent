@@ -4,11 +4,11 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from worker.adapters.audio_review import diffusion_starts
 
 from shared.tracks import TrackReviewResult, validate_review
 from tests.test_track_review import agent_answer
 from worker.adapters import track_review
+from worker.adapters.audio_review import diffusion_starts
 from worker.runtime import Interrupted
 
 

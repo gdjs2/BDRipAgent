@@ -68,6 +68,7 @@ from backend.app.services import (
 from backend.app.subtitle_guidance import router as subtitle_guidance_router
 from backend.app.system_settings import router as system_settings_router
 from backend.app.track_choices import source_peers, store_choices, track_rows
+from shared import __version__
 from shared.auth import credentials_equal
 from shared.config import ScreenshotPolicy, behavior, get_settings, profiles
 from shared.db import get_db, session
@@ -133,7 +134,7 @@ async def lifespan(app):
             await sampling
 
 
-app = FastAPI(title="BDRip Agent", lifespan=lifespan)
+app = FastAPI(title="BDRip Agent", version=__version__, lifespan=lifespan)
 api = APIRouter(prefix="/api", dependencies=[Depends(authenticated)])
 
 
@@ -159,7 +160,7 @@ async def conflict(request, error):
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": __version__}
 
 
 @app.post("/api/session")
