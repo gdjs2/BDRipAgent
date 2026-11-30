@@ -126,6 +126,7 @@ async def lifespan(app):
     try:
         yield
     finally:
+        await app.state.screenshot_preview.close()
         await app.state.media_preview.close()
         sampling.cancel()
         with suppress(asyncio.CancelledError):
