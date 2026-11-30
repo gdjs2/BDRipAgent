@@ -9,6 +9,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
+from backend.app import queue
 from backend.app.services import event
 from shared.config import behavior, get_settings
 from shared.db import session
@@ -59,18 +60,23 @@ class EncodingPause:
             task = db.scalar(select(Task).where(Task.id == self.ctx.task_id).with_for_update())
             if task and task.run_token == self.ctx.token:
                 task.can_pause, task.pause_requested, task.paused_at = False, False, None
+                task.resume_requested_at = None
                 event(db, task.job_id, "task_pause_unavailable", task_id=task.id)
                 db.commit()
 
     def sync(self, process):
         with session() as db:
+            config = queue.settings(db, lock=True)
+            queue.rebalance_encodings(db, config)
             task = self.checked_task(db)
             pause = task.pause_requested
             if pause == (self.started is not None):
+                db.commit()
                 return
             try:
                 os.killpg(process.pid, signal.SIGSTOP if pause else signal.SIGCONT)
             except ProcessLookupError:
+                db.commit()
                 return  # Encoder finished concurrently; command cleanup clears the controls.
             if pause:
                 self.started = time.monotonic()
@@ -79,7 +85,9 @@ class EncodingPause:
                 self.total += time.monotonic() - self.started
                 self.started = None
                 task.paused_at = None
+                task.resume_requested_at = None
             event(db, task.job_id, "task_paused" if pause else "task_resumed", task_id=task.id)
+            queue.rebalance_encodings(db, config)
             db.commit()
         self.ctx.log("Encoding paused; progress is retained." if pause else "Encoding resumed.")
 

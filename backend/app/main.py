@@ -230,6 +230,7 @@ def update_queue(body: UpdateQueue, db: DB):
             setattr(config, field, value)
     if body.paused is not None:
         config.paused = body.paused
+    queue.rebalance_encodings(db, config)
     db.commit()
     return queue.snapshot(db)
 
@@ -948,7 +949,9 @@ def prepare_screenshot_review(job_id: UUID, db: DB, body: ReviewScreenshots | No
         raise ValueError("Wait for screenshot review before refreshing the best choices")
     if db.scalar(
         select(Task.id).where(
-            Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
+            Task.job_id == job.id,
+            Task.lane.notin_(["quality", "metadata"]),
+            Task.status.in_(["QUEUED", "RUNNING"]),
         )
     ):
         raise ValueError("Wait for the current task to finish or cancel it before refreshing screenshots")
@@ -1067,7 +1070,9 @@ def editable_release(db, job, *, generating=False):
         raise ValueError("Choose and render your final screenshots before preparing the release")
     if db.scalar(
         select(Task.id).where(
-            Task.job_id == job.id, Task.lane.notin_(["quality", "metadata"]), Task.status.in_(["QUEUED", "RUNNING"])
+            Task.job_id == job.id,
+            Task.lane.notin_(["quality", "metadata"]),
+            Task.status.in_(["QUEUED", "RUNNING"]),
         )
     ):
         raise ValueError("Wait for the current task to finish before changing release details")
@@ -1178,6 +1183,7 @@ def retry(task_id: UUID, db: DB):
 
 
 def set_encoding_pause(db, task_id, paused):
+    config = queue.settings(db, lock=True)
     task = get_task(db, task_id)
     job = get_job(db, task.job_id, lock=True)
     task = db.scalar(
@@ -1192,10 +1198,32 @@ def set_encoding_pause(db, task_id, paused):
         raise ValueError("Only an active encoding task can be paused or resumed")
     if not task.can_pause:
         raise ValueError("The encoder is not ready for pause/resume, or its worker does not support it")
-    if task.pause_requested != paused:
-        task.pause_requested = paused
+    previous = (task.pause_requested, task.resume_requested_at)
+    if paused:
+        task.pause_requested, task.resume_requested_at = True, None
+    elif task.pause_requested or task.paused_at is not None:
+        if (
+            task.paused_at is None
+            and not config.paused
+            and db.scalar(
+                select(func.count())
+                .select_from(Task)
+                .where(
+                    Task.type == "encode",
+                    Task.status == "RUNNING",
+                    (Task.paused_at.is_(None)) | (Task.pause_requested.is_(False)),
+                )
+            )
+            <= queue.limits(config)["encoding"]
+        ):
+            # Cancelling an unacknowledged pause keeps its existing slot.
+            task.pause_requested, task.resume_requested_at = False, None
+        else:
+            task.resume_requested_at = task.resume_requested_at or now()
+    if previous != (task.pause_requested, task.resume_requested_at):
         event(db, task.job_id, "task_pause_requested", task_id=task.id, paused=paused)
-        db.commit()
+    queue.rebalance_encodings(db, config)
+    db.commit()
     return serialize(task)
 
 

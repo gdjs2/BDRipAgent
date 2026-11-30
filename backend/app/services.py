@@ -233,6 +233,7 @@ def reconcile(db):
         task.finished_at = now()
         task.run_token = None
         task.can_pause, task.pause_requested, task.paused_at = False, False, None
+        task.resume_requested_at = None
         event(db, task.job_id, "task_failed", task_id=task.id, error=task.error_message)
     # Legacy waiting jobs are upgraded automatically once. Inconclusive findings
     # are completed reviews, and failures stay visible for an explicit task retry.

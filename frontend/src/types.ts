@@ -214,6 +214,7 @@ export type Task = {
   can_pause?: boolean;
   pause_requested?: boolean;
   paused_at?: string | null;
+  resume_requested_at?: string | null;
   attempt: number;
 };
 export type Artifact = {

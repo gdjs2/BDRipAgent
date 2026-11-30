@@ -30,3 +30,14 @@ test("finished, queued, other stages and old workers cannot offer pause", () => 
   assert.equal(encodingPauseState({...task, can_pause: false}).visible, false);
   assert.equal(encodingPauseState({...task, cancel_requested: true}).disabled, true);
 });
+
+test("a resume waiting for capacity can be kept paused without another resume", () => {
+  const waiting = encodingPauseState({...task, pause_requested: true, paused_at: "now", resume_requested_at: "earlier"});
+  assert.equal(waiting.status, "Waiting for encoding slot");
+  assert.equal(waiting.action, "pause");
+  assert.equal(waiting.label, "Keep paused");
+  assert.equal(waiting.disabled, false);
+  const admitted = encodingPauseState({...task, pause_requested: false, paused_at: "now", resume_requested_at: "earlier"});
+  assert.equal(admitted.status, "Resuming…");
+  assert.equal(admitted.disabled, true);
+});

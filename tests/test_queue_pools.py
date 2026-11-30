@@ -50,23 +50,23 @@ def test_each_pool_has_independent_slots_and_running_cancellations_keep_them(cli
         db.get(Task, ids[0]).paused_at = now()
         db.get(Task, ids[2]).cancel_requested = True
         db.commit()
-    assert offered() == []
+    assert offered() == [ids[1]]  # The acknowledged pause releases only its encoding slot.
     snapshot = client.get("/api/queue").json()
-    assert [snapshot[f"running_{pool}_tasks"] for pool in ("encoding", "crf", "other")] == [1, 1, 3]
+    assert [snapshot[f"running_{pool}_tasks"] for pool in ("encoding", "crf", "other")] == [0, 1, 3]
     assert next(t for t in snapshot["queued"] if t["id"] == ids[3])["pool"] == "crf"
     assert client.patch("/api/queue", json={"max_crf_tasks": 2}).status_code == 200
-    assert offered() == [ids[3]]
+    assert offered() == [ids[1], ids[3]]
     assert client.patch("/api/queue", json={"max_crf_tasks": 1, "max_encoding_tasks": 2}).status_code == 200
     assert offered() == [ids[1]]
     assert client.patch("/api/queue", json={"max_encoding_tasks": 1}).status_code == 200
     with session() as db:
         db.get(Task, ids[4]).status = "SUCCEEDED"
         db.commit()
-    assert offered() == [ids[7]]
+    assert offered() == [ids[1], ids[7]]
     with session() as db:
         db.get(Task, ids[2]).status = "CANCELLED"
         db.commit()
-    assert offered() == [ids[3], ids[7]]
+    assert offered() == [ids[1], ids[3], ids[7]]
 
 
 def test_full_other_pool_does_not_block_crf_or_encoding_and_total_capacity_is_respected(client, environment):

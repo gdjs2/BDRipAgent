@@ -220,6 +220,7 @@ def test_recovery_clears_paused_state_and_retry_starts_unpaused(client, encoding
         task.status, task.can_pause, task.pause_requested = "RUNNING", True, True
         task.paused_at = now()
         task.heartbeat_at = now() - timedelta(minutes=10)
+        task.resume_requested_at = now()
         db.commit()
         reconcile(db)
         db.refresh(task)
@@ -228,6 +229,7 @@ def test_recovery_clears_paused_state_and_retry_starts_unpaused(client, encoding
             and not task.can_pause
             and not task.pause_requested
             and task.paused_at is None
+            and task.resume_requested_at is None
         )
     response = client.post(f"/api/tasks/{encoding_task}/retry", json={})
     assert response.status_code == 202

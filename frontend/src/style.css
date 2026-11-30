@@ -1229,6 +1229,10 @@ pre {
   display: inline-block;
   margin-right: 10px;
 }
+.encoding-pause-control [role="status"] {
+  display: block;
+  margin-bottom: 6px;
+}
 
 .encoding-configuration th {
   width: 32%;

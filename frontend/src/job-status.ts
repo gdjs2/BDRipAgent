@@ -160,6 +160,12 @@ export function jobStatus(job: Job, queuePaused = false): JobStatus {
         tone: "running",
         detail: "Cancellation requested",
       };
+    if (task.paused_at && task.pause_requested && task.resume_requested_at)
+      return {
+        label: `${name} waiting for slot`,
+        tone: "queued",
+        detail: "Waiting for an encoding slot",
+      };
     if (task.paused_at)
       return {
         label: `${name} ${task.pause_requested ? "paused" : "resuming"}`,

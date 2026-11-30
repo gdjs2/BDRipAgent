@@ -174,3 +174,53 @@ def test_recovery_rechecks_heartbeat_after_stale_scan(postgres):
         sql_event.remove(engine, "after_cursor_execute", refresh_after_scan)
     with database.session() as db:
         assert db.get(Task, ctx.task_id).status == "RUNNING"
+
+
+def test_encoding_resume_admission_serializes_concurrent_requests(postgres):
+    from backend.app import queue
+    from backend.app.main import set_encoding_pause
+
+    ids = []
+    with database.session() as db:
+        config = queue.settings(db, lock=True)
+        config.max_encoding_tasks = 2
+        for index in range(3):
+            job = MovieJob(
+                source_path="encode.mkv",
+                source_size=1,
+                source_mtime_ns="1",
+                title=f"Encode {index}",
+                release_name="fixture",
+                state="ENCODING",
+            )
+            db.add(job)
+            db.flush()
+            task = Task(
+                job_id=job.id,
+                type="encode",
+                stage="ENCODING",
+                status="RUNNING",
+                can_pause=True,
+                pause_requested=index < 2,
+                paused_at=now() if index < 2 else None,
+                started_at=now() - timedelta(seconds=3 - index),
+            )
+            db.add(task)
+            db.flush()
+            ids.append(task.id)
+        db.commit()
+
+    ready = threading.Barrier(2)
+
+    def resume(ident):
+        ready.wait(timeout=3)
+        with database.session() as db:
+            return set_encoding_pause(db, ident, False)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(resume, ids[:2]))
+    assert sum(not row["pause_requested"] for row in results) == 1
+    with database.session() as db:
+        running = db.scalars(select(Task).where(Task.id.in_(ids))).all()
+        assert sum(queue.encoding_slot_taken(task) for task in running) == 2
+        assert sum(task.pause_requested and task.resume_requested_at is not None for task in running) == 1

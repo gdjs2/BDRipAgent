@@ -323,21 +323,29 @@ stays within total capacity. Higher concurrency shares CPU and memory.
 
 Pause/resume scheduling, reorder queued tasks, or hold/resume an individual task
 from the same page. Within each pool, ready tasks start in queue order, normally
-within ten seconds. Pausing the queue or lowering a limit lets running tasks
-finish; paused encodes continue to occupy an encoding slot. Settings, order and
+within ten seconds. Pausing the queue blocks new admissions. Lowering the encoding
+limit pauses the newest started encodes until the active count fits; CRF and other
+tasks finish normally when their limits are lowered. Raising a limit automatically
+admits the earliest waiting work, honoring saved queue priorities. Settings, order and
 holds survive restarts. Migration `0006` replaces the old combined job limit with
 the new 1/3 defaults while preserving queue pause, tasks, ordering and holds.
 Failed tasks wait for an explicit retry.
 
 For a running final encode, use **Pause encoding** on its progress card or Queue
 row. **Resume encoding** continues the same encoder process, including a two-pass
-encode. Paused encodes retain progress, memory and their queue slot; cancellation
-still works. The worker keeps renewing its lease and excludes paused time from
+encode after an encoding slot is available. A requested resume waits in the queue
+instead of bypassing the current limit. Encodes paused by a lower limit automatically
+become eligible again; manually paused encodes require **Resume encoding**. Choose
+**Keep paused** to cancel a waiting resume. Paused encodes release their encoding
+slot only after the worker acknowledges the stop, while retaining progress, memory
+and a worker process under the total worker-capacity ceiling. Cancellation still
+works. The worker keeps renewing its lease and excludes paused time from
 its timeout and active elapsed counter. Keep the worker/container running: pause
 is not a checkpoint that survives a service restart. A lost worker requires retry
 from the beginning of encoding. Pause controls appear once a supported worker
 starts HandBrake; CRF sampling and other stages continue to use queue controls.
 Database migration `0004` adds the requested/acknowledged pause state.
+Migration `0013` persists the pending-resume order; no media files are changed.
 
 Use **Remove** beside a job on the dashboard to hide it from the list and cancel
 its queued work. Generated videos, releases, extracted tracks, screenshots, agent

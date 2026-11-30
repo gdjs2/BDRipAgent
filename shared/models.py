@@ -135,6 +135,7 @@ class Task(Base):
     can_pause: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     pause_requested: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resume_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

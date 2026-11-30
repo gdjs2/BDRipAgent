@@ -33,6 +33,11 @@ const {launchBrowser} = require('./browser-engine.cjs');
         }
         body = queue;
       }
+      if (path === '/api/tasks/waiting-encode/pause') {
+        assert.equal(route.request().method(), 'POST');
+        queue.running[0].resume_requested_at = null;
+        body = queue.running[0];
+      }
       return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(body)});
     });
     await page.goto('http://127.0.0.1:4176/queue');
@@ -61,6 +66,16 @@ const {launchBrowser} = require('./browser-engine.cjs');
     assert.equal(queue.max_encoding_tasks, 2);
     assert.equal(queue.max_other_tasks, 4);
     assert.equal(queue.max_crf_tasks, 3);
+    queue.running = [{id:'waiting-encode',job_id:'waiting',title:'Waiting encode',profile:'x264-live',type:'encode',status:'RUNNING',held:false,progress:30,cancel_requested:false,can_pause:true,pause_requested:true,paused_at:'2026-11-30T00:00:00Z',resume_requested_at:'2026-11-30T00:00:01Z'}];
+    queue.paused_encoding_tasks = 1;
+    await page.reload();
+    await page.getByText('Waiting for encoding slot', {exact:true}).first().waitFor();
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth), true, 'Pending resume controls overflow on mobile');
+    await page.getByRole('button', {name:'Keep paused',exact:true}).click();
+    await page.getByRole('button', {name:'Resume encoding',exact:true}).waitFor();
+    assert.equal(queue.running[0].resume_requested_at, null);
+    await page.setViewportSize({width:1280,height:960});
     await page.screenshot({path: output + '/queue-desktop.png', fullPage: true});
     await page.setViewportSize({width: 390, height: 844});
     await page.screenshot({path: output + '/queue-mobile.png', fullPage: true});
@@ -72,7 +87,7 @@ const {launchBrowser} = require('./browser-engine.cjs');
     assert.equal(await page.getByLabel('Maximum encoding tasks', {exact: true}).count(), 0);
     assert.equal(await page.getByRole('button', {name: 'Pause queue'}).isEnabled(), true);
     assert.deepEqual(errors, []);
-    console.log('Browser checks passed: separate limits, pool usage, save/reload, queue pause, mobile layout, and compatibility during a server update.');
+    console.log('Browser checks passed: separate limits, pool usage, save/reload, queue pause, pending-resume controls, mobile layout, and server compatibility.');
   } finally {
     await browser.close();
     try { process.kill(-server.pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }

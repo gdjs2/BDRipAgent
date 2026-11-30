@@ -51,6 +51,7 @@ def dispatch():
 
         ensure_archives(db)
         config = queue.settings(db, lock=True)
+        queue.rebalance_encodings(db, config)
         tasks = queue.available(db, config)
         for task in tasks:
             # Re-delivery is safe: claim under DB lock before executing anything.
@@ -124,6 +125,7 @@ def execute(task_id):
         db.refresh(task)
         if not job or task.status != "QUEUED" or not task_is_current(job, task):
             return
+        queue.rebalance_encodings(db, config)
         if task.id not in {t.id for t in queue.available(db, config)}:
             task.dispatched_at = None
             db.commit()
@@ -168,6 +170,7 @@ def execute(task_id):
             task.status, task.progress, task.exit_code = "SUCCEEDED", 100, 0
             task.finished_at = now()
             task.can_pause, task.pause_requested, task.paused_at = False, False, None
+            task.resume_requested_at = None
             event(db, job.id, "task_completed", task_id=task_id)
             db.flush()  # Release unique active-task slot before creating the next task.
             if task.type == "review_tracks":
@@ -199,6 +202,7 @@ def execute(task_id):
                 task.exit_code = getattr(error, "exit_code", None)
                 task.finished_at = now()
                 task.can_pause, task.pause_requested, task.paused_at = False, False, None
+                task.resume_requested_at = None
                 event(db, task.job_id, "task_failed", task_id=task.id, error=str(error))
                 db.commit()
     finally:

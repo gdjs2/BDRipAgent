@@ -17,6 +17,11 @@ export function EncodingPauseButton({ task }: { task: EncodingPauseTask }) {
   if (!pause?.visible) return null;
   return (
     <div className="encoding-pause-control">
+      {pause.status === "Waiting for encoding slot" && (
+        <span className="muted" role="status">
+          Waiting for encoding slot
+        </span>
+      )}
       <button
         className={`secondary ${pause.status === "Paused" ? "needs-input" : ""}`}
         disabled={change.isPending || pause.disabled}

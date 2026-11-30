@@ -20,6 +20,7 @@ type QueueTask = {
   can_pause?: boolean;
   pause_requested?: boolean;
   paused_at?: string | null;
+  resume_requested_at?: string | null;
 };
 type QueueState = {
   max_concurrent_jobs?: number;
@@ -33,6 +34,7 @@ type QueueState = {
   effective_crf_limit?: number;
   effective_other_limit: number;
   running_encoding_tasks: number;
+  paused_encoding_tasks?: number;
   running_crf_tasks?: number;
   running_other_tasks: number;
   capacity: number;
@@ -53,6 +55,9 @@ function PoolUsage({ data }: { data: QueueState }) {
   return (
     <>
       Encoding {data.running_encoding_tasks}/{data.effective_encoding_limit}
+      {Boolean(data.paused_encoding_tasks) && (
+        <> · {data.paused_encoding_tasks} encodes paused</>
+      )}
       {typeof data.max_crf_tasks === "number" && (
         <>
           {" "}
@@ -278,8 +283,12 @@ export function QueuePage() {
             <p className="muted">
               Pause queue stops new work from starting. Use Pause encoding on a
               running encode to suspend it and retain its progress. Paused
-              encodes keep their encoding slots. Lowering a limit lets running
-              tasks finish. Higher limits share CPU and memory between jobs.
+              encodes release their encoding slot after the worker confirms the
+              pause, while retaining a worker process. Lowering the encoding
+              limit pauses the newest active encodes. Resumes wait for a slot;
+              raising the limit admits the earliest waiting work automatically.
+              Manual pauses remain paused until you request Resume encoding.
+              Lowering CRF or other-task limits lets existing work finish.
             </p>
           </section>
           <section>

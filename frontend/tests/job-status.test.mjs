@@ -85,3 +85,14 @@ test('queued release generation explains its single-task limit',async()=>{
   release.held=true;
   assert.equal(jobStatus(job).label,'Release generation on hold');
 });
+
+test('a capacity-paused encode reports waiting until its resume is admitted',async()=>{
+  const {jobStatus}=await import('../src/job-status.ts');
+  const encode=task('encode','encode','RUNNING','1');
+  Object.assign(encode,{pause_requested:true,paused_at:'today',resume_requested_at:'earlier'});
+  const job={state:'ENCODING',tasks:[encode]};
+  assert.equal(jobStatus(job).label,'Encoding waiting for slot');
+  assert.equal(jobStatus(job).tone,'queued');
+  encode.pause_requested=false;
+  assert.equal(jobStatus(job).label,'Encoding resuming');
+});
