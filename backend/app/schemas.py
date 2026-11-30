@@ -246,7 +246,9 @@ class SaveReleaseDetails(ReleaseDetails):
 
 class UpdateQueue(StrictModel):
     max_encoding_tasks: int | None = Field(default=None, ge=1, le=64, strict=True)
-    max_crf_tasks: int | None = Field(default=None, ge=1, le=64, strict=True)
+    max_crf_tasks: int | None = Field(
+        default=None, ge=1, le=64, strict=True, description="Compatibility alias for max_encoding_tasks"
+    )
     max_other_tasks: int | None = Field(default=None, ge=1, le=64, strict=True)
     paused: bool | None = Field(default=None, strict=True)
 

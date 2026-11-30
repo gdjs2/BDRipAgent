@@ -303,18 +303,27 @@ instead of using I/P frames; sources without B-frames cannot satisfy this requir
 
 ## Queue and job removal
 
-Open **Queue** to set three independent limits: **Maximum encoding tasks**
-(default **1**), **Maximum CRF analysis tasks** (default **1**), and **Maximum other
-tasks** (default **3**). Final video encoding uses the encoding pool, CRF analysis
-uses the CRF pool, and source scans, track review/extraction, validation, remuxing,
-screenshots, and release generation use the other pool. Limits count running tasks
-across all jobs. A full pool does not block ready work in another pool.
+Open **Queue** to set two limits: **Maximum encoding + CRF tasks**
+(default **1**) and **Maximum other tasks** (default **3**). Final video encoding
+and CRF analysis share the encoding pool and its limit. Source scans, track
+review/extraction, validation, remuxing, screenshots, and release generation use
+the other pool. Limits count running tasks across all jobs. A full pool does
+not block ready work in another pool.
 
-The `encoder`, `crf`, and general `worker` containers consume `bdrip.encoding`,
-`bdrip.crf`, and `bdrip.other`, respectively. The general worker dispatches all
-three queues. Every worker checks the task type before claiming it; misplaced
-or older deliveries cannot bypass pool limits. Migration `0008` adds the CRF
-limit without changing existing limits or queue pause state.
+The `encoder` and general `worker` containers consume `bdrip.encoding` and
+`bdrip.other`, respectively. The encoder also drains old `bdrip.crf` deliveries
+during upgrades; new CRF tasks use `bdrip.encoding`. The general worker dispatches
+both queues. Every worker rechecks pool limits and task priority before claiming
+a task, including deliveries sent before a hold or reorder. The persisted encoding
+limit is the shared limit; the old API `max_crf_tasks` field is a compatibility
+alias for it. Conflicting encoding/CRF limit updates are rejected atomically.
+
+CRF analysis always precedes queued encodes and encodes waiting to resume,
+regardless of manually saved encoding priority. When CRF needs a slot, the
+scheduler pauses the newest active encodes, waits for worker acknowledgment,
+then admits CRF. Preempted encodes become eligible to resume automatically after
+CRF releases capacity, retaining their process and progress. Manually paused
+encodes remain paused. Held CRF tasks and a paused queue do not trigger preemption.
 
 The workers provide up to eight combined task slots by default. Change
 `WORKER_CAPACITY` in `.env` and update all workers while idle to change this shared ceiling
@@ -322,11 +331,11 @@ The workers provide up to eight combined task slots by default. Change
 stays within total capacity. Higher concurrency shares CPU and memory.
 
 Pause/resume scheduling, reorder queued tasks, or hold/resume an individual task
-from the same page. Within each pool, ready tasks start in queue order, normally
+from the same page. Within each task type, ready tasks start in queue order, normally
 within ten seconds. Pausing the queue blocks new admissions. Lowering the encoding
-limit pauses the newest started encodes until the active count fits; CRF and other
-tasks finish normally when their limits are lowered. Raising a limit automatically
-admits the earliest waiting work, honoring saved queue priorities. Settings, order and
+limit pauses the newest started encodes until the shared active count fits;
+running CRF analysis and other tasks finish normally when limits are lowered.
+Raising a limit automatically admits the earliest waiting work, honoring saved queue priorities. Settings, order and
 holds survive restarts. Migration `0006` replaces the old combined job limit with
 the new 1/3 defaults while preserving queue pause, tasks, ordering and holds.
 Failed tasks wait for an explicit retry.
@@ -338,7 +347,10 @@ instead of bypassing the current limit. Encodes paused by a lower limit automati
 become eligible again; manually paused encodes require **Resume encoding**. Choose
 **Keep paused** to cancel a waiting resume. Paused encodes release their encoding
 slot only after the worker acknowledges the stop, while retaining progress, memory
-and a worker process under the total worker-capacity ceiling. Cancellation still
+and a worker process. Paused encodes normally retain a place under the total
+worker-capacity ceiling. CRF can replace a confirmed paused encode's active
+slot even at that ceiling; the encoder has extra process headroom for this, while
+active work still stays within total capacity. Cancellation still
 works. The worker keeps renewing its lease and excludes paused time from
 its timeout and active elapsed counter. Keep the worker/container running: pause
 is not a checkpoint that survives a service restart. A lost worker requires retry
@@ -373,7 +385,7 @@ closing the request cancels the agent subprocess. Results are accepted only whil
 the worker still owns its task lease.
 
 Use `./start.sh` for normal application updates. It rebuilds the API, frontend,
-general worker, CRF worker, and agent while preserving the existing `encoder` container and
+general worker and agent while preserving the existing `encoder` container and
 its image. `encoder` does not depend on API/agent startup. Updating those services
 therefore leaves an in-progress encode running with its database lease.
 
@@ -382,7 +394,7 @@ The media worker image builds **HandBrake CLI 1.11.2** from the
 verified with its published SHA-256. It no longer installs Bookworm's older
 `handbrake-cli` package. The first build compiles HandBrake and its bundled
 libraries; later application rebuilds reuse that Docker layer. Compilation defaults
-to four jobs (`docker compose build --build-arg HANDBRAKE_BUILD_JOBS=4 worker encoder crf`).
+to four jobs (`docker compose build --build-arg HANDBRAKE_BUILD_JOBS=4 worker encoder`).
 A compatibility launcher translates the previous two-pass option names so saved
 encoding configurations remain usable. Check the installed version with
 `docker compose exec -T encoder HandBrakeCLI --version`.
@@ -397,9 +409,14 @@ encoding; HandBrake has no restartable bitstream checkpoint.
 On the first upgrade from the mixed worker, existing encodes stay in that container.
 The launcher preserves it while encoding/CRF work is active or scheduling is unpaused.
 After those tasks finish, pause the queue, run `./start.sh` again to replace the idle
-legacy worker with the general worker, then resume scheduling. Future final encodes run in the separate encoder container; CRF analysis runs in
-the separate CRF worker. A CRF task already running in an older encoder is allowed to
-finish there before that container is updated.
+legacy worker with the general worker, then resume scheduling. Future final encodes
+and CRF analysis run in the shared encoder container.
+
+When upgrading from the three-pool scheduler, pause the queue and wait for both
+encoding and CRF work to finish before updating **all** API/worker services.
+Run `./start.sh --update-encoder`, retire the old `crf` container, then resume
+scheduling. Old encoder workers must finish before the shared scheduler takes
+over, because their in-memory admission code uses the previous limits.
 
 Human-readable manifests are database-derived snapshots regenerated at transitions
 and API startup. They are not an independent mutable source of state. PostgreSQL,

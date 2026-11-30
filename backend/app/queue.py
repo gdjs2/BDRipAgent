@@ -63,18 +63,23 @@ def pending(db, *, include_held=False):
     )
     if not include_held:
         query = query.where(Task.held.is_(False))
-    return db.scalars(query).all()
+    tasks = db.scalars(query).all()
+    # Keep other-task positions and saved order; CRF always leads final encodes
+    # within their shared pool, even after a manual reorder.
+    encoding = [t for t in tasks if task_pool(t) == "encoding"]
+    encoding.sort(key=lambda t: t.type != "crf_analysis")
+    ordered = iter(encoding)
+    return [next(ordered) if task_pool(t) == "encoding" else t for t in tasks]
 
 
 def task_pool(task):
-    return {"encode": "encoding", "crf_analysis": "crf"}.get(task.type, "other")
+    return "encoding" if task.type in {"encode", "crf_analysis"} else "other"
 
 
 def limits(config):
     capacity = get_settings().worker_capacity
     return {
         "encoding": min(config.max_encoding_tasks, capacity),
-        "crf": min(config.max_crf_tasks, capacity),
         "other": min(config.max_other_tasks, capacity),
     }
 
@@ -107,17 +112,37 @@ def rebalance_encodings(db, config):
         .with_for_update()
     ).all()
     limit = limits(config)["encoding"]
+    all_running = db.scalars(select(Task).where(Task.status == "RUNNING")).all()
+    crf_count = sum(t.type == "crf_analysis" for t in all_running)
+    pending_crf = sum(t.type == "crf_analysis" for t in pending(db)) if not config.paused else 0
+    # CRF may replace a confirmed stopped encoder at the global capacity ceiling.
+    # It still needs an encoding slot, and never displaces other tasks.
+    other_count = sum(task_pool(t) == "other" for t in all_running)
+    reserved_crf = min(
+        pending_crf,
+        max(0, limit - crf_count),
+        max(0, get_settings().worker_capacity - other_count - crf_count),
+    )
+    encode_limit = max(0, limit - crf_count - reserved_crf)
     cancelling = sum(t.cancel_requested and encoding_slot_taken(t) for t in running)
     granted = [t for t in running if not t.pause_requested and not t.cancel_requested]
     # Keep the earliest starts; repeated polls must not pause more work merely
     # because a previously requested SIGSTOP has not been acknowledged yet.
-    for task in granted[max(0, limit - cancelling) :]:
+    for task in granted[max(0, encode_limit - cancelling) :]:
         task.pause_requested = True
         task.resume_requested_at = task.resume_requested_at or now()
-        event(db, task.job_id, "task_pause_requested", task_id=task.id, paused=True, reason="encoding_limit")
+        event(
+            db, task.job_id, "task_pause_requested", task_id=task.id, paused=True,
+            reason="crf_priority" if reserved_crf else "encoding_limit",
+        )
     if config.paused:
         return  # Global queue pause blocks admissions, not existing active work.
-    remaining = limit - sum(encoding_slot_taken(task) for task in running)
+    remaining = min(
+        encode_limit - sum(encoding_slot_taken(task) for task in running),
+        get_settings().worker_capacity
+        - sum(t.type != "encode" or encoding_slot_taken(t) for t in all_running)
+        - reserved_crf,
+    )
     if remaining <= 0:
         return
     waiting = [
@@ -157,11 +182,20 @@ def available(db, config):
         if task.type != "encode" or encoding_slot_taken(task):
             remaining[task_pool(task)] -= 1
     slots = max(0, get_settings().worker_capacity - len(running))
+    # Only CRF may borrow physical workers retained by stopped encodes.
+    # All active work remains bounded by worker_capacity.
+    active_slots = max(
+        0, get_settings().worker_capacity - sum(
+            t.type != "encode" or encoding_slot_taken(t) for t in running
+        ),
+    )
     result = []
     archives_enabled = artifact_archives_enabled(db)
     for task in pending(db):
-        if not slots:
+        if not active_slots:
             break
+        if not slots and task.type != "crf_analysis":
+            continue
         pool = task_pool(task)
         if task.type == "generate_release" and release_slots <= 0:
             continue  # Serialize releases without holding up other kinds of work.
@@ -175,7 +209,8 @@ def available(db, config):
         if task.type == "archive_artifacts":
             archive_slots -= 1
         result.append(task)
-        slots -= 1
+        slots = max(0, slots - 1)
+        active_slots -= 1
     return result
 
 
@@ -208,16 +243,17 @@ def snapshot(db):
     running = db.scalars(select(Task).where(Task.status == "RUNNING").order_by(Task.started_at)).all()
     return {
         "max_encoding_tasks": config.max_encoding_tasks,
-        "max_crf_tasks": config.max_crf_tasks,
+        "shared_encoding_queue": True,
+        "max_crf_tasks": config.max_encoding_tasks,
         "max_other_tasks": config.max_other_tasks,
         "max_release_tasks": RELEASE_LIMIT,
         "running_release_tasks": sum(t.type == "generate_release" for t in running),
         "effective_encoding_limit": limits(config)["encoding"],
-        "effective_crf_limit": limits(config)["crf"],
+        "effective_crf_limit": limits(config)["encoding"],
         "effective_other_limit": limits(config)["other"],
         "running_encoding_tasks": sum(t.type == "encode" and encoding_slot_taken(t) for t in running),
         "paused_encoding_tasks": sum(t.type == "encode" and not encoding_slot_taken(t) for t in running),
-        "running_crf_tasks": sum(task_pool(t) == "crf" for t in running),
+        "running_crf_tasks": sum(t.type == "crf_analysis" for t in running),
         "running_other_tasks": sum(task_pool(t) == "other" for t in running),
         "capacity": get_settings().worker_capacity,
         "paused": config.paused,

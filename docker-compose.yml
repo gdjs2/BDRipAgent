@@ -111,7 +111,10 @@ services:
   encoder:
     <<: *media-worker
     # A separate image/service lets application updates preserve active encodes.
-    command: [python, -m, celery, -A, 'worker.tasks:celery', worker, '--loglevel=INFO', '--queues=bdrip.encoding', '--hostname=encoder@%h', '--autoscale=${WORKER_CAPACITY:-8},1']
+    # Stopped encoders retain their processes. Extra children allow CRF to take
+    # their active slots even when every original worker is occupied.
+    # Consume the old CRF broker queue only to drain deliveries during upgrades.
+    command: [sh, -c, 'exec python -m celery -A worker.tasks:celery worker --loglevel=INFO --queues=bdrip.encoding,bdrip.crf --hostname=encoder@%h --autoscale=$$(($$WORKER_CAPACITY * 2)),1']
     environment:
       <<: *app-env
       WORKER_POOL: encoding
@@ -121,18 +124,6 @@ services:
       redis:
         condition: service_healthy
     stop_grace_period: 24h
-
-  crf:
-    <<: *media-worker
-    command: [python, -m, celery, -A, 'worker.tasks:celery', worker, '--loglevel=INFO', '--queues=bdrip.crf', '--hostname=crf@%h', '--autoscale=${WORKER_CAPACITY:-8},1']
-    environment:
-      <<: *app-env
-      WORKER_POOL: crf
-    depends_on:
-      api:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
 
   agent:
     user: *app-user

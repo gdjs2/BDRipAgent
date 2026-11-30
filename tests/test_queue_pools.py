@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from backend.app import queue
 from shared.db import session
-from shared.models import MovieJob, Task, now
+from shared.models import MovieJob, Task
 
 
 def tasks_for(client, environment, types):
@@ -36,37 +36,23 @@ def offered():
         return [t.id for t in queue.available(db, queue.settings(db))]
 
 
-def test_each_pool_has_independent_slots_and_running_cancellations_keep_them(client, environment):
-    ids = tasks_for(
-        client,
-        environment,
-        ["encode", "encode", "crf_analysis", "crf_analysis", "analyze", "analyze", "analyze", "analyze"],
-    )
-    assert offered() == [ids[0], ids[2], *ids[4:7]]
-    with session() as db:
-        for ident in [ids[0], ids[2], *ids[4:7]]:
-            db.get(Task, ident).status = "RUNNING"
-        db.get(Task, ids[0]).pause_requested = True
-        db.get(Task, ids[0]).paused_at = now()
-        db.get(Task, ids[2]).cancel_requested = True
-        db.commit()
-    assert offered() == [ids[1]]  # The acknowledged pause releases only its encoding slot.
-    snapshot = client.get("/api/queue").json()
-    assert [snapshot[f"running_{pool}_tasks"] for pool in ("encoding", "crf", "other")] == [0, 1, 3]
-    assert next(t for t in snapshot["queued"] if t["id"] == ids[3])["pool"] == "crf"
-    assert client.patch("/api/queue", json={"max_crf_tasks": 2}).status_code == 200
+def test_shared_pool_counts_crf_and_encodes_and_cancellations_keep_slots(client, environment):
+    ids = tasks_for(client, environment, ["encode", "crf_analysis", "crf_analysis", "analyze"])
     assert offered() == [ids[1], ids[3]]
-    assert client.patch("/api/queue", json={"max_crf_tasks": 1, "max_encoding_tasks": 2}).status_code == 200
-    assert offered() == [ids[1]]
-    assert client.patch("/api/queue", json={"max_encoding_tasks": 1}).status_code == 200
     with session() as db:
-        db.get(Task, ids[4]).status = "SUCCEEDED"
+        task = db.get(Task, ids[1])
+        task.status, task.cancel_requested = "RUNNING", True
         db.commit()
-    assert offered() == [ids[1], ids[7]]
+    assert offered() == [ids[3]]
+    snapshot = client.get("/api/queue").json()
+    assert snapshot["running_crf_tasks"] == 1 and snapshot["running_encoding_tasks"] == 0
+    assert next(t for t in snapshot["queued"] if t["id"] == ids[2])["pool"] == "encoding"
+    assert client.patch("/api/queue", json={"max_encoding_tasks": 2}).status_code == 200
+    assert offered() == [ids[2], ids[3]]
     with session() as db:
-        db.get(Task, ids[2]).status = "CANCELLED"
+        db.get(Task, ids[1]).status = "CANCELLED"
         db.commit()
-    assert offered() == [ids[1], ids[3], ids[7]]
+    assert offered() == [ids[2], ids[0], ids[3]]
 
 
 def test_full_other_pool_does_not_block_crf_or_encoding_and_total_capacity_is_respected(client, environment):
@@ -77,6 +63,8 @@ def test_full_other_pool_does_not_block_crf_or_encoding_and_total_capacity_is_re
         for task in db.scalars(select(Task).where(Task.id.in_(ids[:3]))):
             task.status = "RUNNING"
         db.commit()
+    assert offered() == [ids[4]]
+    client.patch("/api/queue", json={"max_encoding_tasks": 2})
     assert offered() == ids[4:]
     original = environment.worker_capacity
     try:
@@ -93,7 +81,7 @@ def test_full_other_pool_does_not_block_crf_or_encoding_and_total_capacity_is_re
     assert offered() == [ids[5]]
 
 
-@pytest.mark.parametrize("field", ["max_encoding_tasks", "max_other_tasks"])
+@pytest.mark.parametrize("field", ["max_encoding_tasks", "max_crf_tasks", "max_other_tasks"])
 @pytest.mark.parametrize("value", [0, 65, True, 1.5, "2"])
 def test_pool_limits_require_bounded_integers(client, field, value):
     assert client.patch("/api/queue", json={field: value}).status_code == 422
@@ -101,7 +89,7 @@ def test_pool_limits_require_bounded_integers(client, field, value):
 
 def test_pool_settings_persist_independently_and_reject_oversized_updates_atomically(client, environment):
     changed = client.patch(
-        "/api/queue", json={"max_encoding_tasks": 2, "max_crf_tasks": 3, "max_other_tasks": 4}
+        "/api/queue", json={"max_encoding_tasks": 2, "max_crf_tasks": 2, "max_other_tasks": 4}
     ).json()
     assert changed["max_encoding_tasks"] == 2 and changed["max_other_tasks"] == 4
     assert (
@@ -113,22 +101,23 @@ def test_pool_settings_persist_independently_and_reject_oversized_updates_atomic
     current = client.get("/api/queue").json()
     assert (
         current["max_encoding_tasks"] == 2
-        and current["max_crf_tasks"] == 3
+        and current["max_crf_tasks"] == 2
         and current["max_other_tasks"] == 4
     )
     assert client.patch("/api/queue", json={"max_encoding_tasks": 1}).json()["max_other_tasks"] == 4
     assert client.patch("/api/queue", json={"max_concurrent_jobs": 2}).status_code == 422
 
 
-def test_worker_claims_three_pools_concurrently_without_oversubscribing(client, environment, monkeypatch):
+def test_worker_claims_two_pools_concurrently_without_oversubscribing(client, environment, monkeypatch):
     from worker.pipeline.stages import HANDLERS
     from worker.tasks import execute
 
     ids = tasks_for(
         client,
         environment,
-        ["crf_analysis", "encode", "analyze", "analyze", "analyze", "crf_analysis", "encode", "analyze"],
+        ["crf_analysis", "crf_analysis", "analyze", "analyze", "analyze", "crf_analysis", "encode", "analyze"],
     )
+    client.patch("/api/queue", json={"max_encoding_tasks": 2})
     release = threading.Event()
     started = {task_id: threading.Event() for task_id in ids}
     calls = []
@@ -151,8 +140,8 @@ def test_worker_claims_three_pools_concurrently_without_oversubscribing(client, 
         assert all(started[task_id].wait(5) for task_id in ids[:5])
         snapshot = client.get("/api/queue").json()
         assert (
-            snapshot["running_encoding_tasks"] == 1
-            and snapshot["running_crf_tasks"] == 1
+            snapshot["running_encoding_tasks"] == 0
+            and snapshot["running_crf_tasks"] == 2
             and snapshot["running_other_tasks"] == 3
         )
         for ident in ids[5:]:

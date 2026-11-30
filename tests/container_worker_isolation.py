@@ -87,7 +87,7 @@ def main():
                 and all(t.status == "SUCCEEDED" for t in tasks if t.type != "encode")
             ):
                 Path("/evidence/encoder-owner").write_text(encoded.worker_id)
-                print("Encoder running; source scan and CRF completed in their own workers.", flush=True)
+                print("Encoder running; CRF completed in the shared encoder and scan in the general worker.", flush=True)
                 return
             if action == "alive":
                 assert encoded.status == "RUNNING"
@@ -97,15 +97,12 @@ def main():
                 return
             if action == "finished" and all(t.status == "SUCCEEDED" for t in tasks):
                 owner = Path("/evidence/encoder-owner").read_text()
-                assert all(t.worker_id == owner for t in tasks if t.type == "encode")
-                assert all(t.worker_id != owner for t in tasks if t.type in ("analyze", "crf_analysis"))
+                assert all(t.worker_id == owner for t in tasks if t.type in ("encode", "crf_analysis"))
+                assert all(t.worker_id != owner for t in tasks if t.type == "analyze")
                 general_owners = {t.worker_id for t in tasks if t.type == "analyze"}
                 assert len(general_owners) == 2
-                assert all(
-                    t.worker_id not in general_owners | {owner} for t in tasks if t.type == "crf_analysis"
-                )
                 print(
-                    "PASS: encoder survived general-container replacement; encoding, CRF, and other jobs used separate workers.",
+                    "PASS: shared encoding/CRF worker survived general-container replacement.",
                     flush=True,
                 )
                 return

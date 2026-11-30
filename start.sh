@@ -148,23 +148,21 @@ with session() as db:
 fi
 encoder_exists="$("${compose[@]}" ps -a -q encoder)"
 if "$update_encoder" && [[ -n "$encoder_exists" ]]; then
-  encoder_host="$(docker inspect --format '{{.Config.Hostname}}' "$encoder_exists")" || fail 'Could not identify the encoder; left it unchanged.'
   encoder_state="$("${compose[@]}" exec -T api python -c '
-import sys
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from shared.db import session
 from shared.models import QueueSettings, Task
 with session() as db:
     settings = db.get(QueueSettings, 1)
-    # Preserve CRF already running in an encoder from before the queue split.
-    active = db.scalar(select(Task.id).where(Task.status == "RUNNING", or_(Task.type == "encode", Task.worker_id == sys.argv[1])))
+    # Both task types share the new scheduler; drain every old media worker.
+    active = db.scalar(select(Task.id).where(Task.status == "RUNNING", Task.type.in_(["encode", "crf_analysis"])))
     print("ready" if settings and settings.paused and not active else "busy")
-' "$encoder_host")" || fail 'Could not check encoder readiness; left it running.'
+')" || fail 'Could not check encoder readiness; left it running.'
   [[ "$encoder_state" == ready ]] || fail 'Pause the queue and wait for active encoder tasks to finish before --update-encoder. Normal ./start.sh preserves the encoder.'
 fi
 
 printf 'Building application services; existing encoder containers will be preserved.\n'
-build_services=(api frontend worker crf agent permissions ptgen douban-browser)
+build_services=(api frontend worker agent permissions ptgen douban-browser)
 if "$legacy_busy"; then build_services+=(general-upgrade); fi
 "${compose[@]}" build "${build_services[@]}"
 printf 'Preparing generated-file ownership for %s:%s (source videos are untouched).\n' "$app_uid" "$app_gid"
@@ -184,10 +182,10 @@ if not any("ok" in item.get(node, {}) for item in reply):
     raise SystemExit("Could not drain the legacy consumer; existing encodes remain running")
 '
 fi
-application_services=(api agent frontend crf ptgen douban-browser)
+application_services=(api agent frontend ptgen douban-browser)
 if "$legacy_busy"; then application_services+=(general-upgrade); else application_services+=(worker); fi
 if ! "${compose[@]}" up -d --no-deps --wait --wait-timeout 180 "${application_services[@]}"; then
-  printf '\nInspect startup errors with: docker compose logs --tail=100 api worker encoder crf agent postgres\n' >&2
+  printf '\nInspect startup errors with: docker compose logs --tail=100 api worker encoder agent postgres\n' >&2
   exit 1
 fi
 if [[ -z "$encoder_exists" ]] || "$update_encoder"; then

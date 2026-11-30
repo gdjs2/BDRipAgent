@@ -28,12 +28,10 @@ type QueueState = {
   max_concurrent_jobs?: number;
   effective_limit?: number;
   max_encoding_tasks: number;
-  max_crf_tasks?: number;
   max_other_tasks: number;
   max_release_tasks?: number;
   running_release_tasks?: number;
   effective_encoding_limit: number;
-  effective_crf_limit?: number;
   effective_other_limit: number;
   running_encoding_tasks: number;
   paused_encoding_tasks?: number;
@@ -56,19 +54,13 @@ export function useQueue() {
 function PoolUsage({ data }: { data: QueueState }) {
   return (
     <>
-      {tr("Encoding ")}
-      {data.running_encoding_tasks}/{data.effective_encoding_limit}
+      {tr("Encoding + CRF ")}
+      {data.running_encoding_tasks + (data.running_crf_tasks ?? 0)}/
+      {data.effective_encoding_limit}
       {Boolean(data.paused_encoding_tasks) &&
         tr(" · {count} encodes paused", {
           count: data.paused_encoding_tasks ?? 0,
         })}
-      {typeof data.max_crf_tasks === "number" && (
-        <>
-          {" "}
-          {tr("· CRF ")}
-          {data.running_crf_tasks}/{data.effective_crf_limit}
-        </>
-      )}
       {tr(" · Other tasks ")}
       {data.running_other_tasks}/{data.effective_other_limit}
       {typeof data.max_release_tasks === "number" && (
@@ -122,7 +114,6 @@ export function QueuePage() {
   const query = useQueryClient();
   const { data, error } = useQueue();
   const [draftEncoding, setDraftEncoding] = useState<string | null>(null);
-  const [draftCrf, setDraftCrf] = useState<string | null>(null);
   const [draftOther, setDraftOther] = useState<string | null>(null);
   const change = useMutation({
     mutationFn: ({
@@ -157,7 +148,7 @@ export function QueuePage() {
           <h1>{tr("Processing queue")}</h1>
           <p>
             {tr(
-              "Set separate limits for encoding, CRF analysis, and other tasks, and choose which queued task goes next.",
+              "Set a shared limit for encoding and CRF analysis, and a separate limit for other tasks. CRF analysis always takes priority over encoding.",
             )}
           </p>
         </div>
@@ -197,7 +188,7 @@ export function QueuePage() {
                   {tr("The current server uses a shared limit of ")}
                   {data.effective_limit}{" "}
                   {tr(
-                    "running jobs. Separate encoding, CRF, and other-task limits become available after the server update. Running jobs can continue with their current settings.",
+                    "running jobs. Shared encoding and CRF scheduling becomes available after the server update. Running jobs can continue with their current settings.",
                   )}
                 </p>
               ) : (
@@ -213,13 +204,6 @@ export function QueuePage() {
                             max_encoding_tasks: Number(
                               draftEncoding ?? data.max_encoding_tasks,
                             ),
-                            ...(typeof data.max_crf_tasks === "number"
-                              ? {
-                                  max_crf_tasks: Number(
-                                    draftCrf ?? data.max_crf_tasks,
-                                  ),
-                                }
-                              : {}),
                             max_other_tasks: Number(
                               draftOther ?? data.max_other_tasks,
                             ),
@@ -228,7 +212,6 @@ export function QueuePage() {
                         {
                           onSuccess: () => {
                             setDraftEncoding(null);
-                            setDraftCrf(null);
                             setDraftOther(null);
                           },
                         },
@@ -236,7 +219,7 @@ export function QueuePage() {
                     }}
                   >
                     <label>
-                      {tr("Maximum encoding tasks")}
+                      {tr("Maximum encoding + CRF tasks")}
                       <input
                         required
                         type="number"
@@ -250,21 +233,6 @@ export function QueuePage() {
                         }
                       />
                     </label>
-                    {typeof data.max_crf_tasks === "number" && (
-                      <label>
-                        {tr("Maximum CRF analysis tasks")}
-                        <input
-                          required
-                          type="number"
-                          min="1"
-                          max={data.capacity}
-                          step="1"
-                          disabled={change.isPending}
-                          value={draftCrf ?? data.max_crf_tasks}
-                          onChange={(event) => setDraftCrf(event.target.value)}
-                        />
-                      </label>
-                    )}
                     <label>
                       {tr("Maximum other tasks")}
                       <input
@@ -286,13 +254,9 @@ export function QueuePage() {
                     </span>
                   </form>
                   <p className="muted">
-                    {typeof data.max_crf_tasks === "number"
-                      ? tr(
-                          "Final video encoding and CRF analysis each have their own queue and limit. Source scans, track review, extraction, validation, remuxing, screenshots and release generation share the other-task limit.",
-                        )
-                      : tr(
-                          "CRF analysis shares other-task slots on this server. Its separate limit becomes available after the server update.",
-                        )}{" "}
+                    {tr(
+                      "Final video encoding and CRF analysis share one queue and limit. CRF analysis goes first and automatically pauses encodes when it needs a slot. Interrupted encodes resume with their progress retained after CRF work finishes. Source scans, track review, extraction, validation, remuxing, screenshots and release generation share the other-task limit.",
+                    )}{" "}
                     {typeof data.max_release_tasks === "number" && (
                       <>
                         {tr(
@@ -309,7 +273,7 @@ export function QueuePage() {
               )}
               <p className="muted">
                 {tr(
-                  "Pause queue stops new work from starting. Use Pause encoding on a running encode to suspend it and retain its progress. Paused encodes release their encoding slot after the worker confirms the pause, while retaining a worker process. Lowering the encoding limit pauses the newest active encodes. Resumes wait for a slot; raising the limit admits the earliest waiting work automatically. Manual pauses remain paused until you request Resume encoding. Lowering CRF or other-task limits lets existing work finish.",
+                  "Pause queue stops new work from starting. Use Pause encoding on a running encode to suspend it and retain its progress. Paused encodes release their encoding slot after the worker confirms the pause, while retaining a worker process. CRF can use that slot even when every worker was occupied. Lowering the encoding limit pauses the newest active encodes. Resumes wait for a slot; raising the limit admits the earliest waiting work automatically. Manual pauses remain paused until you request Resume encoding. Running CRF analysis and other tasks finish normally when limits are lowered.",
                 )}
               </p>
             </details>
@@ -322,13 +286,9 @@ export function QueuePage() {
             <div className="queue-lanes">
               {[
                 {
-                  label: tr("Encoding"),
-                  tasks: data.running.filter((task) => task.type === "encode"),
-                },
-                {
-                  label: tr("CRF analysis"),
-                  tasks: data.running.filter(
-                    (task) => task.type === "crf_analysis",
+                  label: tr("Encoding + CRF analysis"),
+                  tasks: data.running.filter((task) =>
+                    ["encode", "crf_analysis"].includes(task.type),
                   ),
                 },
                 {
@@ -384,7 +344,7 @@ export function QueuePage() {
             </div>
             <p className="muted">
               {tr(
-                "Ready tasks start in this order when their pool has a free slot. A full encoding pool does not block other tasks. Held tasks keep their place and are skipped until resumed.",
+                "CRF analysis always starts before encoding, including encodes waiting to resume. Within each task type, ready tasks follow this order when a slot is free. A full encoding pool does not block other tasks. Held tasks keep their place and are skipped until resumed.",
               )}
             </p>
             {data.queued.length === 0 && (

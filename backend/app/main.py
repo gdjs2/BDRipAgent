@@ -220,14 +220,23 @@ def queue_status(db: DB):
 @api.patch("/queue")
 def update_queue(body: UpdateQueue, db: DB):
     config = queue.settings(db, lock=True)
-    for field in ("max_encoding_tasks", "max_crf_tasks", "max_other_tasks"):
-        value = getattr(body, field)
+    # Keep the old CRF field as an alias for clients upgrading with the server.
+    if (
+        body.max_encoding_tasks is not None
+        and body.max_crf_tasks is not None
+        and body.max_encoding_tasks != body.max_crf_tasks
+    ):
+        raise ValueError("CRF analysis and encoding share one limit; provide matching values")
+    shared_limit = body.max_encoding_tasks if body.max_encoding_tasks is not None else body.max_crf_tasks
+    for field in ("max_encoding_tasks", "max_other_tasks"):
+        value = shared_limit if field == "max_encoding_tasks" else body.max_other_tasks
         if value is not None:
             if value > get_settings().worker_capacity:
                 raise ValueError(
                     f"Each queue limit must be at most the worker capacity ({get_settings().worker_capacity} tasks)"
                 )
             setattr(config, field, value)
+    config.max_crf_tasks = config.max_encoding_tasks
     if body.paused is not None:
         config.paused = body.paused
     queue.rebalance_encodings(db, config)
@@ -1209,7 +1218,7 @@ def set_encoding_pause(db, task_id, paused):
                 select(func.count())
                 .select_from(Task)
                 .where(
-                    Task.type == "encode",
+                    Task.type.in_(("encode", "crf_analysis")),
                     Task.status == "RUNNING",
                     (Task.paused_at.is_(None)) | (Task.pause_requested.is_(False)),
                 )

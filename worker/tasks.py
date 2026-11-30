@@ -105,6 +105,8 @@ def execute(task_id):
         if not task:
             return
         pool = get_settings().worker_pool
+        if pool == "crf":
+            pool = "encoding"  # Compatibility for an existing worker configuration.
         if pool != "all" and pool != queue.task_pool(task):
             # Fence incorrect/legacy deliveries before claiming a lease.
             delivery = execute.request.delivery_info or {}

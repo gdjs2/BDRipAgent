@@ -1746,4 +1746,17 @@ export const zhCN = {
     "。进度已保留。确认暂停后将释放编码名额，恢复时需等待可用名额。",
   "Pause queue stops new work from starting. Use Pause encoding on a running encode to suspend it and retain its progress. Paused encodes release their encoding slot after the worker confirms the pause, while retaining a worker process. Lowering the encoding limit pauses the newest active encodes. Resumes wait for a slot; raising the limit admits the earliest waiting work automatically. Manual pauses remain paused until you request Resume encoding. Lowering CRF or other-task limits lets existing work finish.":
     "暂停队列会阻止新任务启动。可使用“暂停编码”暂停运行中的编码并保留进度。工作进程确认暂停后，编码名额将被释放，但仍会保留工作进程。降低编码并发限制会暂停最近启动的编码。恢复操作会等待可用名额；提高限制后，最早等待的任务会自动获准运行。手动暂停的编码会保持暂停，直到你请求恢复。降低 CRF 或其他任务的并发限制时，已运行的任务可继续完成。",
+  "Encoding + CRF ": "编码 + CRF ",
+  "Encoding + CRF analysis": "编码 + CRF 分析",
+  "Maximum encoding + CRF tasks": "编码与 CRF 分析的最大并发数",
+  "Set a shared limit for encoding and CRF analysis, and a separate limit for other tasks. CRF analysis always takes priority over encoding.":
+    "编码与 CRF 分析共用一个并发限制，其他任务使用独立限制。CRF 分析始终优先于编码。",
+  "running jobs. Shared encoding and CRF scheduling becomes available after the server update. Running jobs can continue with their current settings.":
+    "个运行中的任务。更新服务器后即可使用编码与 CRF 的共享调度。运行中的任务可以继续使用当前设置。",
+  "Final video encoding and CRF analysis share one queue and limit. CRF analysis goes first and automatically pauses encodes when it needs a slot. Interrupted encodes resume with their progress retained after CRF work finishes. Source scans, track review, extraction, validation, remuxing, screenshots and release generation share the other-task limit.":
+    "最终视频编码与 CRF 分析共用一个队列和并发限制。CRF 分析优先运行，需要名额时会自动暂停编码。CRF 工作完成后，暂停的编码会保留进度继续运行。源扫描、轨道审查、提取、验证、重新封装、截图和发布生成共用其他任务的并发限制。",
+  "Pause queue stops new work from starting. Use Pause encoding on a running encode to suspend it and retain its progress. Paused encodes release their encoding slot after the worker confirms the pause, while retaining a worker process. CRF can use that slot even when every worker was occupied. Lowering the encoding limit pauses the newest active encodes. Resumes wait for a slot; raising the limit admits the earliest waiting work automatically. Manual pauses remain paused until you request Resume encoding. Running CRF analysis and other tasks finish normally when limits are lowered.":
+    "暂停队列会阻止新任务启动。可使用“暂停编码”暂停运行中的编码并保留进度。工作进程确认暂停后，编码名额将被释放，但仍保留工作进程。即使所有工作进程均被占用，CRF 也可以使用该名额。降低编码并发限制会暂停最近启动的编码。恢复操作会等待可用名额；提高限制后，最早等待的任务会自动获准运行。手动暂停的编码会保持暂停，直到你请求恢复。降低限制时，运行中的 CRF 分析和其他任务会正常完成。",
+  "CRF analysis always starts before encoding, including encodes waiting to resume. Within each task type, ready tasks follow this order when a slot is free. A full encoding pool does not block other tasks. Held tasks keep their place and are skipped until resumed.":
+    "CRF 分析始终先于编码启动，包括等待恢复的编码。同类任务在有可用名额时按此顺序启动。编码队列已满不会阻塞其他任务。挂起的任务保留其位置，在恢复前会被跳过。",
 } as const;

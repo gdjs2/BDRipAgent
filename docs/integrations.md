@@ -375,14 +375,19 @@ flowchart LR
 
 `Task.lane` is `pipeline` or `tracks`; migration `0005` enforces one active task
 per job per lane. `ANALYZING_TRACKS` tasks do not change the main job state.
-Scheduling uses three task pools: `encode` uses `max_encoding_tasks` (default 1),
-`crf_analysis` uses `max_crf_tasks` (default 1), and all other task types use
-`max_other_tasks` (default 3). All three persist via `PATCH /api/queue`.
-Migration `0008` adds the independent CRF limit without resetting existing limits
-or pause state. The CRF worker consumes `bdrip.crf`; only the general worker runs
-the dispatcher. Worker admission rechecks all pool counts and the
-shared total worker capacity under the queue lock, including paused/stopping
-encodes. A blocked pool is skipped while other eligible tasks retain their order. Each task retains its own lease, progress, log, cancellation
+Scheduling uses two task pools: `encode` and `crf_analysis` share
+`max_encoding_tasks` (default 1); all other types use `max_other_tasks` (default 3).
+Both persist via `PATCH /api/queue`; `max_crf_tasks` remains a compatibility alias
+for the shared encoding limit. The encoder consumes `bdrip.encoding` and drains
+legacy `bdrip.crf` deliveries; only the general worker runs the dispatcher.
+CRF always precedes encodes and pending resumes. It preempts the newest active
+encodes when needed, admitting work only after workers acknowledge their stops.
+Preempted encodes resume automatically; manual pauses remain paused. Worker
+admission rechecks shared pool counts and total active capacity under the queue
+lock. Stopping encodes retain slots until acknowledged. Confirmed paused encodes
+retain physical workers; only CRF may replace their active slots at total capacity.
+A blocked pool is skipped while other eligible tasks retain their order.
+Each task retains its own lease, progress, log, cancellation
 and retry. Failed track review does not block CRF or encoding. The main pipeline
 joins at `WAITING_FOR_TRACK_SELECTION` after video validation; a saved selection
 allows it to proceed automatically. Editing tracks invalidates old prepared outputs.

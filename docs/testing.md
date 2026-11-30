@@ -626,14 +626,19 @@ checks cover early editable track choices, the late remux join, lane-scoped retr
 worker capacity, and migration of the active-task uniqueness constraint.
 
 
-`tests/test_queue_pools.py` verifies independent encoding, CRF, and other-task
-limits, cross-pool admission when one pool is full, held tasks, shared worker
-capacity, and paused/cancelling encoder reservations. A worker-claim concurrency
-test starts one encode alongside CRF and three source scans, rejects additional
-other tasks, and checks duplicate delivery after slots reopen.
+`tests/test_queue_pools.py` verifies the shared encoding/CRF limit and independent
+other-task limit, cross-pool admission, held tasks, shared worker capacity, and
+cancelling reservations. Worker-claim concurrency tests run CRF and three source
+scans, reject excess work, and check duplicate delivery after slots reopen.
+`tests/test_crf_preemption.py` checks CRF priority over manually reordered encodes
+and pending resumes, stop acknowledgment, automatic resumes, manual pauses, held
+CRF, queue pause, and compatibility limit aliases. Native subprocess tests fill
+all worker slots, preempt one or two encodes, start CRF within active capacity,
+and verify encodes resume with the same process IDs. Other tasks cannot borrow
+workers retained by paused encodes.
 `tests/test_queue_pool_migration.py` exercises upgrade/downgrade, preservation of
 queue pause, defaults, and database constraints. The optional Playwright harness
-`frontend/tests/browser-queue.cjs` checks all three controls, usage counters, persisted
+`frontend/tests/browser-queue.cjs` checks both limit controls, combined usage counters, both queue lanes, persisted
 updates/reload, queue pause, and desktop/mobile layout with mocked APIs.
 
 
@@ -676,16 +681,16 @@ loading of the new shared revision before saving again.
 
 `tests/test_cpu_monitor.py` covers host-counter deltas, guest-time double-counting,
 I/O wait, resets/hotplug, unreadable data, authenticated access, and stable sampling
-across multiple browser reads. `tests/test_worker_routing.py` verifies encoding-only
-routing, CRF routing to its dedicated queue, stale-queue redelivery, and rejection of work delivered to the wrong worker role. Launcher tests
+across multiple browser reads. `tests/test_worker_routing.py` verifies shared encoding/CRF
+routing, legacy-queue delivery, and rejection of work delivered to the wrong worker role. Launcher tests
 cover preserving an existing encoder, legacy mixed-worker protection, and explicit
 encoder-update readiness checks.
 
 `tests/container_worker_isolation.py` is a disposable PostgreSQL/Redis/Celery harness
 restricted to `worker_isolation_test`. With a general worker consuming `bdrip.other`
-a CRF worker consuming `bdrip.crf`, and an encoder consuming `bdrip.encoding`, it runs a 35-second fixture task, replaces
-the general container, and verifies the encoder retains its lease and finishes;
-CRF runs in its own worker; only final encodes use the encoder.
+and a shared encoder consuming `bdrip.encoding`, it runs a 35-second fixture task,
+replaces the general container, and verifies the encoder retains its lease and
+finishes. CRF and final encoding share the encoder container.
 The fixture substitutes waits for media processing and never touches real movies.
 
 With Playwright installed, `npm run build && node tests/browser-system.cjs` checks
