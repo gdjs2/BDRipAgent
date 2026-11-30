@@ -1877,23 +1877,6 @@ label.track:has(> input[type="checkbox"]) {
 .cpu-total-track i {
   background: currentColor;
 }
-.cpu-frequency {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: 15px;
-  color: #bbc6d0;
-  font-size: 11px;
-}
-.cpu-frequency strong {
-  color: #c5ded8;
-  font-size: 18px;
-  font-weight: 500;
-}
-.cpu-frequency small {
-  color: #97a6b3;
-  font-size: 10px;
-}
 .cpu-load-average {
   margin-top: 16px;
 }

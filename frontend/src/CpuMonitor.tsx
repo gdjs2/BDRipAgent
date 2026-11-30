@@ -15,7 +15,6 @@ type CpuSample = {
   percent: number | null;
   cores: { id: number; percent: number | null }[];
   logical_cores: number;
-  frequency_mhz?: number | null;
   load_average?: {
     one_minute: number;
     five_minutes: number;
@@ -56,7 +55,6 @@ export function CpuMonitor() {
   const available = sample?.available === true && !stats.error && !stale;
   const value = available ? sample.percent : null;
   const load = !stats.error && !stale ? sample?.load_average : null;
-  const frequency = !stats.error && !stale ? sample?.frequency_mhz : null;
   const status = stats.isPending
     ? "Connecting…"
     : stale
@@ -222,24 +220,6 @@ export function CpuMonitor() {
             aria-valuetext={percent(value)}
           >
             <i style={{ width: `${value ?? 0}%` }} />
-          </div>
-          <div
-            className="cpu-frequency"
-            aria-label="Average CPU frequency"
-            title="Current frequency averaged across the logical cores reported by the host."
-          >
-            <span>Average frequency</span>
-            <strong>
-              {frequency != null &&
-              Number.isFinite(frequency) &&
-              frequency > 0 ? (
-                <>
-                  {(frequency / 1000).toFixed(2)} <small>GHz</small>
-                </>
-              ) : (
-                "Unavailable"
-              )}
-            </strong>
           </div>
           <div
             className="cpu-load-average"
