@@ -1,6 +1,5 @@
 import asyncio
 import json
-import secrets
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Annotated
@@ -69,6 +68,7 @@ from backend.app.services import (
 from backend.app.subtitle_guidance import router as subtitle_guidance_router
 from backend.app.system_settings import router as system_settings_router
 from backend.app.track_choices import source_peers, store_choices, track_rows
+from shared.auth import credentials_equal
 from shared.config import ScreenshotPolicy, behavior, get_settings, profiles
 from shared.db import get_db, session
 from shared.encoding import EncodeTarget, is_smoke_test
@@ -164,7 +164,7 @@ def health():
 @app.post("/api/session")
 def login(body: Login, response: Response):
     token = get_settings().api_token
-    if not token or not secrets.compare_digest(body.token, token):
+    if not token or not credentials_equal(body.token, token):
         raise HTTPException(401, "Invalid access token")
     response.set_cookie(
         "movie_session",
