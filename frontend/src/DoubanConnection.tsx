@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
@@ -62,30 +63,30 @@ export function DoubanConnection() {
   return (
     <section className="douban-connection">
       <div className="section-heading">
-        <h2>Douban connection</h2>
+        <h2>{tr("Douban connection")}</h2>
         <span className={`badge ${connected ? "complete" : ""}`}>
           {!data
-            ? "Loading…"
+            ? tr("Loading…")
             : !data.available
-              ? "Unavailable"
+              ? tr("Unavailable")
               : connected
-                ? "Connected"
+                ? tr("Connected")
                 : expired
-                  ? "Login required"
+                  ? tr("Login required")
                   : data.cookie_saved
-                    ? "Session saved"
-                    : "Not connected"}
+                    ? tr("Session saved")
+                    : tr("Not connected")}
         </span>
       </div>
       <p>
-        Log in to Douban in the browser below. Your browser profile is retained
-        on this server, and updated cookies are saved and used for movie
-        descriptions automatically. No copying cookies or restarting services is
-        needed.
+        {tr(
+          "Log in to Douban in the browser below. Your browser profile is retained on this server, and updated cookies are saved and used for movie descriptions automatically. No copying cookies or restarting services is needed.",
+        )}
       </p>
       <p className="muted">
-        Complete any QR, SMS or captcha verification in the login browser. If
-        Douban ends the session, reconnect here to log in again.
+        {tr(
+          "Complete any QR, SMS or captcha verification in the login browser. If Douban ends the session, reconnect here to log in again.",
+        )}
       </p>
       <div className="screenshot-actions">
         <button
@@ -94,10 +95,10 @@ export function DoubanConnection() {
           onClick={() => change.mutate("start")}
         >
           {change.isPending && change.variables === "start"
-            ? "Opening login…"
+            ? tr("Opening login…")
             : data?.cookie_saved
-              ? "Reconnect Douban"
-              : "Connect Douban"}
+              ? tr("Reconnect Douban")
+              : tr("Connect Douban")}
         </button>
         <button
           type="button"
@@ -106,8 +107,8 @@ export function DoubanConnection() {
           onClick={() => change.mutate("sync")}
         >
           {change.isPending && change.variables === "sync"
-            ? "Checking connection…"
-            : "Check connection"}
+            ? tr("Checking connection…")
+            : tr("Check connection")}
         </button>
         <button
           type="button"
@@ -115,17 +116,18 @@ export function DoubanConnection() {
           disabled={!data?.available || change.isPending}
           onClick={() => change.mutate("forget")}
         >
-          Forget Douban login
+          {tr("Forget Douban login")}
         </button>
       </div>
       {data?.last_sync && (
         <p className="muted">
-          Last cookie update: {new Date(data.last_sync).toLocaleString()}
+          {tr("Last cookie update: ")}
+          {new Date(data.last_sync).toLocaleString(locale())}
         </p>
       )}
       {expired && (
         <p className="attention-text" role="status">
-          The saved Douban login has expired. Reconnect to refresh it.
+          {tr("The saved Douban login has expired. Reconnect to refresh it.")}
         </p>
       )}
       {(error || data?.warning || data?.last_error) && (
@@ -136,25 +138,27 @@ export function DoubanConnection() {
       {showBrowser && data?.viewer_active && (
         <div className="douban-login-viewer">
           <div className="section-heading">
-            <p>Log in to Douban here. Cookies are saved automatically.</p>
+            <p>
+              {tr("Log in to Douban here. Cookies are saved automatically.")}
+            </p>
             <button
               type="button"
               className="secondary"
               disabled={change.isPending}
               onClick={() => change.mutate("finish")}
             >
-              Done
+              {tr("Done")}
             </button>
           </div>
           <p>
             <a href={viewer} target="_blank" rel="noreferrer">
-              Open login browser in a new tab ↗
+              {tr("Open login browser in a new tab ↗")}
             </a>
           </p>
           <iframe
             key={viewerKey}
             src={viewer}
-            title="Douban login browser"
+            title={tr("Douban login browser")}
             referrerPolicy="no-referrer"
             allow="clipboard-read; clipboard-write"
           />
@@ -162,7 +166,9 @@ export function DoubanConnection() {
       )}
       {showBrowser && !data?.viewer_active && data?.available && (
         <p role="status">
-          The login viewer has closed. Use Reconnect Douban to open it again.
+          {tr(
+            "The login viewer has closed. Use Reconnect Douban to open it again.",
+          )}
         </p>
       )}
     </section>

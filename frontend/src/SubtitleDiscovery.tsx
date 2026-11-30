@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
@@ -33,24 +34,26 @@ export function SubtitleProvenance({ value }: { value: DiscoveredSubtitle }) {
     <div className="subtitle-provenance">
       <h4>
         {value.origin === "upload"
-          ? "Reviewed uploaded subtitle"
-          : "Agent-found subtitle"}
+          ? tr("Reviewed uploaded subtitle")
+          : tr("Agent-found subtitle")}
       </h4>
       <p>
         {value.origin === "upload" ? (
-          "Uploaded file · "
+          tr("Uploaded file · ")
         ) : (
           <>
             {value.source_url && (
               <>
-                <SourceLink url={value.source_url}>Source page</SourceLink>
+                <SourceLink url={value.source_url}>
+                  {tr("Source page")}
+                </SourceLink>
                 {" · "}
               </>
             )}
             {value.download_url && (
               <>
                 <SourceLink url={value.download_url}>
-                  Downloaded file
+                  {tr("Downloaded file")}
                 </SourceLink>
                 {" · "}
               </>
@@ -60,19 +63,20 @@ export function SubtitleProvenance({ value }: { value: DiscoveredSubtitle }) {
         {value.source_filename}
       </p>
       <p>
-        <strong>Why this subtitle:</strong> {value.selection_reason}
+        <strong>{tr("Why this subtitle:")}</strong> {value.selection_reason}
       </p>
       {value.release && (
         <p>
-          <strong>Release:</strong> {value.release}
+          <strong>{tr("Release:")}</strong> {value.release}
         </p>
       )}
       {!!value.critical_errors?.length && (
         <div className="needs-input" role="status">
-          <strong>PGS generated with critical subtitle issues</strong>
+          <strong>{tr("PGS generated with critical subtitle issues")}</strong>
           <p>
-            Supported repairs were applied. Uncertain dialogue was retained and
-            is listed below.
+            {tr(
+              "Supported repairs were applied. Uncertain dialogue was retained and is listed below.",
+            )}
           </p>
           <ul>
             {value.critical_errors.map((issue, index) => (
@@ -84,13 +88,16 @@ export function SubtitleProvenance({ value }: { value: DiscoveredSubtitle }) {
       {value.cleanup && (
         <details>
           <summary>
-            Single-language cleanup · {value.cleanup.reviewed_cues} cues
-            reviewed · {value.cleanup.edited_cues} edits
+            {tr("Single-language cleanup · ")}
+            {value.cleanup.reviewed_cues} {tr("cues reviewed · ")}
+            {value.cleanup.edited_cues} {tr("edits")}
           </summary>
           <p>
-            {value.cleanup.retained_cues} cues retained in{" "}
-            {value.cleanup.language}. Cleaned locally to SRT before Subtitle
-            Edit PGS conversion.
+            {value.cleanup.retained_cues} {tr("cues retained in")}{" "}
+            {value.cleanup.language}
+            {tr(
+              ". Cleaned locally to SRT before Subtitle Edit PGS conversion.",
+            )}
           </p>
           {value.cleanup.reviews.map((review, index) => (
             <div key={index}>
@@ -98,11 +105,12 @@ export function SubtitleProvenance({ value }: { value: DiscoveredSubtitle }) {
               {review.edits.map((edit) => (
                 <div key={edit.cue_id}>
                   <strong>
-                    Cue {edit.cue_id}: {edit.action}
+                    {tr("Cue ")}
+                    {edit.cue_id}: {edit.action}
                   </strong>
                   <p>{edit.reason}</p>
                   <pre>{edit.original_text}</pre>
-                  <pre>{edit.replacement_text ?? "Removed"}</pre>
+                  <pre>{edit.replacement_text ?? tr("Removed")}</pre>
                 </div>
               ))}
             </div>
@@ -111,36 +119,43 @@ export function SubtitleProvenance({ value }: { value: DiscoveredSubtitle }) {
       )}
       <div className="subtitle-alignment-stats">
         <span>
-          <small>Timing scale</small>
+          <small>{tr("Timing scale")}</small>
           <strong>× {a.scale.toFixed(6)}</strong>
         </span>
         <span>
-          <small>Displacement</small>
+          <small>{tr("Displacement")}</small>
           <strong>
             {a.offset_seconds >= 0 ? "+" : ""}
             {a.offset_seconds.toFixed(3)} s
           </strong>
         </span>
         <span>
-          <small>Largest anchor error</small>
-          <strong>{(a.max_error_seconds * 1000).toFixed(0)} ms</strong>
+          <small>{tr("Largest anchor error")}</small>
+          <strong>
+            {(a.max_error_seconds * 1000).toFixed(0)} {tr("ms")}
+          </strong>
         </span>
         <span>
-          <small>Source reference</small>
+          <small>{tr("Source reference")}</small>
           <strong>
-            Track #{a.reference_track_id} · {a.anchor_count} matches
+            {tr("Track #")}
+            {a.reference_track_id} · {a.anchor_count} {tr("matches")}
           </strong>
         </span>
       </div>
       <p className="muted">
-        {value.converter} · {value.quality.cues} cues ·{" "}
-        {value.crop_checked ? "Sup2sup crop checked" : "Crop pending"}.
-        Alignment is checked against matched source dialogue throughout the
-        movie.
+        {value.converter} · {value.quality.cues} {tr("cues ·")}{" "}
+        {value.crop_checked ? tr("Sup2sup crop checked") : tr("Crop pending")}
+        {tr(
+          ". Alignment is checked against matched source dialogue throughout the movie.",
+        )}
       </p>
       {warnings.length > 0 && (
         <details className="needs-input">
-          <summary>Quality notes ({warnings.length})</summary>
+          <summary>
+            {tr("Quality notes (")}
+            {warnings.length})
+          </summary>
           <ul>
             {warnings.map((warning, index) => (
               <li key={index}>{warning}</li>
@@ -149,13 +164,14 @@ export function SubtitleProvenance({ value }: { value: DiscoveredSubtitle }) {
         </details>
       )}
       <details>
-        <summary>Matched dialogue and alignment reasoning</summary>
+        <summary>{tr("Matched dialogue and alignment reasoning")}</summary>
         <p>{value.review.explanation}</p>
         <ul>
           {a.anchors.map((anchor) => (
             <li key={anchor.candidate_id}>
-              Cue {anchor.candidate_id} → source {anchor.reference_id}:{" "}
-              {anchor.explanation}
+              {tr("Cue ")}
+              {anchor.candidate_id} {tr("→ source ")}
+              {anchor.reference_id}: {anchor.explanation}
             </li>
           ))}
         </ul>
@@ -213,58 +229,59 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
     <section className="subtitle-discovery-panel">
       <div className="section-heading">
         <div>
-          <h3>Find missing subtitles</h3>
+          <h3>{tr("Find missing subtitles")}</h3>
           <p className="muted">
-            Original language · English · Simplified Chinese · Traditional
-            Chinese
+            {tr(
+              "Original language · English · Simplified Chinese · Traditional Chinese",
+            )}
           </p>
         </div>
         {active ? (
           <span className="badge running">
             {active.status === "QUEUED"
               ? active.type === "review_uploaded_subtitle"
-                ? "Upload review queued"
-                : "Search queued"
+                ? tr("Upload review queued")
+                : tr("Search queued")
               : active.type === "review_uploaded_subtitle"
-                ? "Reviewing uploaded subtitle"
-                : "Searching & aligning"}
+                ? tr("Reviewing uploaded subtitle")
+                : tr("Searching & aligning")}
           </span>
         ) : report?.needs_review || state.review_required ? (
-          <span className="badge needs-input">Needs review</span>
+          <span className="badge needs-input">{tr("Needs review")}</span>
         ) : report?.status === "complete" ? (
-          <span className="badge succeeded">Search complete</span>
+          <span className="badge succeeded">{tr("Search complete")}</span>
         ) : null}
       </div>
       <p>
-        Find single-language SRT/ASS online, clean the text, and align it to the
-        existing source subtitles before preparing PGS locally. New tracks stay
-        unselected until you choose them.
+        {tr(
+          "Find single-language SRT/ASS online, clean the text, and align it to the existing source subtitles before preparing PGS locally. New tracks stay unselected until you choose them.",
+        )}
       </p>
       <p className="muted">
-        Missing:{" "}
+        {tr("Missing:")}{" "}
         {state.missing.length
           ? state.missing.map(language).join(", ")
-          : "none of the known target languages"}
+          : tr("none of the known target languages")}
         .
         {state.original_language_unknown &&
-          " The movie’s original language still needs verification."}
+          tr(" The movie’s original language still needs verification.")}
       </p>
       {state.review_required && !active && (
         <p className="callout needs-input">
-          Added tracks have changed. Review the available tracks and confirm
-          your track choices again before remuxing, even if you keep them
-          unselected.
+          {tr(
+            "Added tracks have changed. Review the available tracks and confirm your track choices again before remuxing, even if you keep them unselected.",
+          )}
         </p>
       )}
       <div className="subtitle-discovery-actions">
         <label>
-          Original language codes (optional)
+          {tr("Original language codes (optional)")}
           <input
-            aria-label="Subtitle search original languages"
+            aria-label={tr("Subtitle search original languages")}
             value={originals}
             disabled={!!active}
             onChange={(event) => setOriginals(event.target.value)}
-            placeholder="Agent verifies if blank; e.g. ko"
+            placeholder={tr("Agent verifies if blank; e.g. ko")}
           />
         </label>
         <button
@@ -274,10 +291,10 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
           onClick={() => search.mutate(undefined)}
         >
           {search.isPending
-            ? "Queuing…"
+            ? tr("Queuing…")
             : report
-              ? "Search again"
-              : "Find missing subtitles"}
+              ? tr("Search again")
+              : tr("Find missing subtitles")}
         </button>
         {active && (
           <button
@@ -287,16 +304,17 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
             onClick={() => cancel.mutate()}
           >
             {active?.type === "review_uploaded_subtitle"
-              ? "Cancel review"
-              : "Cancel search"}
+              ? tr("Cancel review")
+              : tr("Cancel search")}
           </button>
         )}
       </div>
       <div className="subtitle-alternatives">
-        <h4>Need a better subtitle?</h4>
+        <h4>{tr("Need a better subtitle?")}</h4>
         <p className="muted">
-          Search a language even when a track already exists. Existing tracks
-          stay available until you choose a replacement.
+          {tr(
+            "Search a language even when a track already exists. Existing tracks stay available until you choose a replacement.",
+          )}
         </p>
         <div className="screenshot-actions">
           {Array.from(
@@ -321,15 +339,17 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
               disabled={!state.allowed || !!active || search.isPending}
               onClick={() => search.mutate(code)}
             >
-              Find alternative · {language(code)}
+              {tr("Find alternative · ")}
+              {language(code)}
             </button>
           ))}
         </div>
       </div>
       {active && (
         <p role="status">
-          {active.detail?.phase ?? "Waiting for the subtitle discovery worker"}.
-          Video processing can continue.
+          {active.detail?.phase ??
+            tr("Waiting for the subtitle discovery worker")}
+          {tr(". Video processing can continue.")}
         </p>
       )}
       {(search.error ||
@@ -358,10 +378,11 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
       )}
       {found.length > 0 && (
         <div className="discovered-track-list">
-          <h4>Added subtitle tracks</h4>
+          <h4>{tr("Added subtitle tracks")}</h4>
           <p className="muted">
-            Removal applies to all encodes of this source. Existing videos keep
-            their tracks until remuxed; retained subtitle files are preserved.
+            {tr(
+              "Removal applies to all encodes of this source. Existing videos keep their tracks until remuxed; retained subtitle files are preserved.",
+            )}
           </p>
           {found.map((track) => (
             <div className="subtitle-search-result" key={track.track_id}>
@@ -370,20 +391,26 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
                   #{track.track_id} · {language(track.info.language)}
                 </strong>
                 {" · "}
-                {track.info.origin === "upload" ? "Uploaded" : "Agent-found"}
+                {track.info.origin === "upload"
+                  ? tr("Uploaded")
+                  : tr("Agent-found")}
                 {" · "}
                 {track.info.original_filename ?? track.info.name}
               </p>
               <button
                 type="button"
                 className="secondary danger"
-                aria-label={`Remove ${track.info.origin === "upload" ? "uploaded" : "agent-found"} track #${track.track_id}`}
+                aria-label={tr("Remove {value1} track #{value2}", {
+                  value1:
+                    track.info.origin === "upload" ? "uploaded" : "agent-found",
+                  value2: track.track_id,
+                })}
                 disabled={
                   !state.removal?.allowed || remove.isPending || !!active
                 }
                 onClick={() => remove.mutate(track.track_id)}
               >
-                Remove subtitle track
+                {tr("Remove subtitle track")}
               </button>
             </div>
           ))}
@@ -394,29 +421,32 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
       )}
       {remove.error && (
         <p role="alert" className="error">
-          {remove.error.message}
+          {tr(remove.error.message)}
         </p>
       )}
       {remove.isSuccess && (
         <p role="status">
-          Subtitle track removed from this source. Remux existing videos to
-          update their tracks.
+          {tr(
+            "Subtitle track removed from this source. Remux existing videos to update their tracks.",
+          )}
         </p>
       )}
       {report && (
         <details open={!!report.needs_review}>
           <summary>
-            Search report · {report.added_tracks.length} subtitle tracks added
-            {report.reused ? " · reused for this source" : ""}
+            {tr("Search report · ")}
+            {report.added_tracks.length} {tr("subtitle tracks added")}
+            {report.reused ? tr(" · reused for this source") : ""}
           </summary>
           <p>{report.summary}</p>
           {report.original_languages.length > 0 && (
             <p>
-              Original languages:{" "}
+              {tr("Original languages:")}{" "}
               {report.original_languages.map(language).join(", ")}.{" "}
               {report.original_language_sources.map((url, index) => (
                 <SourceLink key={url} url={url}>
-                  Source {index + 1}{" "}
+                  {tr("Source ")}
+                  {index + 1}{" "}
                 </SourceLink>
               ))}
             </p>
@@ -426,7 +456,9 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
               <div>
                 <strong>{language(candidate.language)}</strong>
                 {" · "}
-                <SourceLink url={candidate.source_url}>Source</SourceLink>
+                <SourceLink url={candidate.source_url}>
+                  {tr("Source")}
+                </SourceLink>
                 {" · "}
                 <span
                   className={
@@ -436,12 +468,14 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
                   }
                 >
                   {candidate.status === "removed"
-                    ? "Removed from this source"
+                    ? tr("Removed from this source")
                     : candidate.status === "added"
-                      ? `Added as track #${candidate.track_id}`
+                      ? tr("Added as track #{value1}", {
+                          value1: candidate.track_id,
+                        })
                       : candidate.status === "needs_review"
-                        ? "Needs human review"
-                        : "Checking"}
+                        ? tr("Needs human review")
+                        : tr("Checking")}
                 </span>
               </div>
               <p>{candidate.reason}</p>
@@ -456,15 +490,17 @@ export function SubtitleDiscoveryPanel({ job }: { job: Job }) {
           ))}
           {!!report.missing?.length && (
             <p className="needs-input">
-              Still missing: {report.missing.map(language).join(", ")}. Review
-              the source links, try another search, or upload a subtitle you
-              have aligned.
+              {tr("Still missing: ")}
+              {report.missing.map(language).join(", ")}
+              {tr(
+                ". Review the source links, try another search, or upload a subtitle you have aligned.",
+              )}
             </p>
           )}
           {report.source_job_id !== job.id && (
             <p>
               <a href={`/jobs/${report.source_job_id}/tracks`}>
-                Open the source job’s agent transcript
+                {tr("Open the source job’s agent transcript")}
               </a>
             </p>
           )}

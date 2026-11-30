@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -35,29 +36,36 @@ export function UHDEncoding({ job }: { job: Job }) {
     },
   });
   return (
-    <section aria-label="UHD encoding settings">
-      <h2>4K encoding settings</h2>
+    <section aria-label={tr("UHD encoding settings")}>
+      <h2>{tr("4K encoding settings")}</h2>
       {job.analysis.video && (
         <p className="muted">
-          Source: {job.analysis.hdr_label || "SDR"} · {job.analysis.video.width}{" "}
-          × {job.analysis.video.height}
-          {dovi ? ` · Dolby Vision Profile ${String(dovi.dv_profile)}` : ""}
+          {tr("Source: ")}
+          {job.analysis.hdr_label || "SDR"} · {job.analysis.video.width} ×{" "}
+          {job.analysis.video.height}
+          {dovi
+            ? tr(" · Dolby Vision Profile {value1}", {
+                value1: String(dovi.dv_profile),
+              })
+            : ""}
         </p>
       )}
       <p>
-        Encode at the cropped source resolution using HEVC Main10. HDR10, HDR10+
-        and supported Dolby Vision metadata are preserved and checked before
-        remuxing.
+        {tr(
+          "Encode at the cropped source resolution using HEVC Main10. HDR10, HDR10+ and supported Dolby Vision metadata are preserved and checked before remuxing.",
+        )}
       </p>
       <p className="muted">
-        Choose the preset and quality target for this job. No 1080p preset is
-        substituted. The existing SDR CRF sampling workflow is not used for UHD
-        jobs.
+        {tr(
+          "Choose the preset and quality target for this job. No 1080p preset is substituted. The existing SDR CRF sampling workflow is not used for UHD jobs.",
+        )}
       </p>
       {job.encode_config && (
         <p role="status">
-          Encoding settings saved.{" "}
-          <Link to={`/jobs/${job.id}/encode`}>View encoding progress →</Link>
+          {tr("Encoding settings saved.")}{" "}
+          <Link to={`/jobs/${job.id}/encode`}>
+            {tr("View encoding progress →")}
+          </Link>
         </p>
       )}
       <form
@@ -69,14 +77,14 @@ export function UHDEncoding({ job }: { job: Job }) {
         <fieldset disabled={!available || save.isPending}>
           <div className="inline-form">
             <label>
-              Encoder preset
+              {tr("Encoder preset")}
               <select
                 required
-                aria-label="UHD encoder preset"
+                aria-label={tr("UHD encoder preset")}
                 value={preset}
                 onChange={(e) => setPreset(e.target.value)}
               >
-                <option value="">Choose a preset…</option>
+                <option value="">{tr("Choose a preset…")}</option>
                 {[
                   "ultrafast",
                   "superfast",
@@ -94,7 +102,7 @@ export function UHDEncoding({ job }: { job: Job }) {
               </select>
             </label>
             <label>
-              Rate control
+              {tr("Rate control")}
               <select
                 value={mode}
                 onChange={(e) => {
@@ -102,15 +110,17 @@ export function UHDEncoding({ job }: { job: Job }) {
                   setTarget("");
                 }}
               >
-                <option value="crf">Constant quality (CRF)</option>
-                <option value="bitrate">Average bitrate (2-pass)</option>
+                <option value="crf">{tr("Constant quality (CRF)")}</option>
+                <option value="bitrate">
+                  {tr("Average bitrate (2-pass)")}
+                </option>
               </select>
             </label>
             <label>
-              {mode === "crf" ? "CRF" : "Video bitrate (Mbps)"}
+              {mode === "crf" ? "CRF" : tr("Video bitrate (Mbps)")}
               <input
                 required
-                aria-label="UHD encoding target"
+                aria-label={tr("UHD encoding target")}
                 type="number"
                 min={mode === "crf" ? 0 : 0.001}
                 max={mode === "crf" ? 51 : 1000}
@@ -122,10 +132,11 @@ export function UHDEncoding({ job }: { job: Job }) {
           </div>
           {profile7 && (
             <div className="callout needs-input">
-              <h3>Dolby Vision Profile 7</h3>
+              <h3>{tr("Dolby Vision Profile 7")}</h3>
               <p>
-                Re-encoding requires single-layer Profile 8.1 output. This uses
-                the base layer and does not retain the enhancement layer.
+                {tr(
+                  "Re-encoding requires single-layer Profile 8.1 output. This uses the base layer and does not retain the enhancement layer.",
+                )}
               </p>
               <label>
                 <input
@@ -137,16 +148,16 @@ export function UHDEncoding({ job }: { job: Job }) {
                     )
                   }
                 />{" "}
-                Use Profile 8.1 base-layer output for this job
+                {tr("Use Profile 8.1 base-layer output for this job")}
               </label>
             </div>
           )}
           <details>
-            <summary>Advanced encoding options</summary>
+            <summary>{tr("Advanced encoding options")}</summary>
             <label>
-              Tune (optional)
+              {tr("Tune (optional)")}
               <select value={tune} onChange={(e) => setTune(e.target.value)}>
-                <option value="">No tune</option>
+                <option value="">{tr("No tune")}</option>
                 {[
                   "grain",
                   "animation",
@@ -160,12 +171,14 @@ export function UHDEncoding({ job }: { job: Job }) {
               </select>
             </label>
             <label>
-              Additional x265 parameters
+              {tr("Additional x265 parameters")}
               <textarea
                 value={extra}
                 maxLength={8000}
                 onChange={(e) => setExtra(e.target.value)}
-                placeholder="Optional; color and HDR metadata are managed by the pipeline."
+                placeholder={tr(
+                  "Optional; color and HDR metadata are managed by the pipeline.",
+                )}
               />
             </label>
           </details>
@@ -176,12 +189,14 @@ export function UHDEncoding({ job }: { job: Job }) {
               (profile7 && policy !== "profile_81_base_layer")
             }
           >
-            {save.isPending ? "Saving…" : "Confirm UHD settings & queue encode"}
+            {save.isPending
+              ? tr("Saving…")
+              : tr("Confirm UHD settings & queue encode")}
           </button>
         </fieldset>
         {save.error && (
           <p className="error" role="alert">
-            {save.error.message}
+            {tr(save.error.message)}
           </p>
         )}
       </form>

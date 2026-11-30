@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -71,15 +72,16 @@ export function Incoming() {
     <>
       <header>
         <div>
-          <div className="eyebrow">SOURCE FILES</div>
-          <h1>Incoming directory</h1>
+          <div className="eyebrow">{tr("SOURCE FILES")}</div>
+          <h1>{tr("Incoming directory")}</h1>
           <p>
-            Upload videos, browse incoming files, and remove files you no longer
-            need.
+            {tr(
+              "Upload videos, browse incoming files, and remove files you no longer need.",
+            )}
           </p>
         </div>
         <Link className="button" to="/new">
-          New movie job
+          {tr("New movie job")}
         </Link>
       </header>
       <IncomingUpload
@@ -87,9 +89,12 @@ export function Incoming() {
         maxBytes={listing.data?.upload_max_bytes ?? 256 * 1024 ** 3}
       />
       <section>
-        <nav className="incoming-breadcrumbs" aria-label="Incoming folders">
+        <nav
+          className="incoming-breadcrumbs"
+          aria-label={tr("Incoming folders")}
+        >
           <button className="text-button" onClick={() => open("")}>
-            Incoming
+            {tr("Incoming")}
           </button>
           {segments.map((segment, index) => (
             <span key={index}>
@@ -106,12 +111,12 @@ export function Incoming() {
         </nav>
         <div className="library-toolbar">
           <label>
-            Find a file
+            {tr("Find a file")}
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search this directory"
+              placeholder={tr("Search this directory")}
             />
           </label>
           <button
@@ -119,26 +124,29 @@ export function Incoming() {
             disabled={listing.isFetching}
             onClick={() => listing.refetch()}
           >
-            Refresh
+            {tr("Refresh")}
           </button>
         </div>
         <p className="muted">
-          Deletion permanently removes the incoming file. Files used by retained
-          jobs are protected, including completed jobs.
+          {tr(
+            "Deletion permanently removes the incoming file. Files used by retained jobs are protected, including completed jobs.",
+          )}
         </p>
-        {listing.isPending && <p role="status">Reading incoming directory…</p>}
+        {listing.isPending && (
+          <p role="status">{tr("Reading incoming directory…")}</p>
+        )}
         {listing.error && (
           <p className="error" role="alert">
-            {listing.error.message}
+            {tr(listing.error.message)}
           </p>
         )}
         {!listing.isPending && !listing.error && !entries.length && (
           <div className="empty">
-            <h3>No files here</h3>
+            <h3>{tr("No files here")}</h3>
             <p>
               {search
-                ? "Try another search."
-                : "Upload an MKV above to start a movie job."}
+                ? tr("Try another search.")
+                : tr("Upload an MKV above to start a movie job.")}
             </p>
           </div>
         )}
@@ -157,15 +165,15 @@ export function Incoming() {
               )}
               <small className="muted">
                 {entry.kind === "directory"
-                  ? "Folder"
+                  ? tr("Folder")
                   : entry.kind === "link"
-                    ? "Link or special file"
+                    ? tr("Link or special file")
                     : size(entry.size)}{" "}
-                · {new Date(entry.modified_at * 1000).toLocaleString()}
+                · {new Date(entry.modified_at * 1000).toLocaleString(locale())}
               </small>
               {entry.jobs.length > 0 && (
                 <p className="muted">
-                  Used by{" "}
+                  {tr("Used by")}{" "}
                   {entry.jobs.map((job, index) => (
                     <span key={job.id}>
                       {index > 0 && ", "}
@@ -186,9 +194,9 @@ export function Incoming() {
                   remove.reset();
                   setSelected(entry);
                 }}
-                aria-label={`Delete ${entry.name}`}
+                aria-label={tr("Delete {value1}", { value1: entry.name })}
               >
-                Delete file
+                {tr("Delete file")}
               </button>
             )}
           </article>
@@ -203,15 +211,16 @@ export function Incoming() {
           else setSelected(null);
         }}
       >
-        <h2 id="incoming-delete-title">Delete incoming file?</h2>
+        <h2 id="incoming-delete-title">{tr("Delete incoming file?")}</h2>
         <p className="incoming-name">{selected?.path}</p>
         <p>
-          This permanently deletes this source file from incoming storage. This
-          cannot be undone.
+          {tr(
+            "This permanently deletes this source file from incoming storage. This cannot be undone.",
+          )}
         </p>
         {remove.error && (
           <p className="error" role="alert">
-            {remove.error.message}
+            {tr(remove.error.message)}
           </p>
         )}
         <div className="dialog-actions">
@@ -221,13 +230,13 @@ export function Incoming() {
             disabled={remove.isPending}
             onClick={() => setSelected(null)}
           >
-            Keep file
+            {tr("Keep file")}
           </button>
           <button
             disabled={remove.isPending}
             onClick={() => selected && remove.mutate(selected)}
           >
-            {remove.isPending ? "Deleting…" : "Delete permanently"}
+            {remove.isPending ? tr("Deleting…") : tr("Delete permanently")}
           </button>
         </div>
       </dialog>

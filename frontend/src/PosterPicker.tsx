@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "./api";
@@ -28,14 +29,14 @@ function PosterImage({ url, label }: { url: string; label: string }) {
     <span
       className="poster-unavailable"
       role="img"
-      aria-label={`${label}: preview unavailable`}
+      aria-label={tr("{value1}: preview unavailable", { value1: label })}
     >
-      Preview unavailable
+      {tr("Preview unavailable")}
     </span>
   ) : (
     <img
       src={previewUrl(url)}
-      alt={label}
+      alt={tr(label)}
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
@@ -99,18 +100,23 @@ export function PosterPicker({
     search.mutate({ url: url.trim(), page, version: ++version.current });
   }
   return (
-    <section className="poster-picker" aria-label="Movie poster selection">
-      <h3>Movie poster</h3>
+    <section
+      className="poster-picker"
+      aria-label={tr("Movie poster selection")}
+    >
+      <h3>{tr("Movie poster")}</h3>
       <p>
-        Browse IMDb posters hosted on Amazon. Release BBCode uses the IMDb
-        default cover unless you choose another poster here. Your description
-        text is preserved; Douban images are replaced in the release header.
+        {tr(
+          "Browse IMDb posters hosted on Amazon. Release BBCode uses the IMDb default cover unless you choose another poster here. Your description text is preserved; Douban images are replaced in the release header.",
+        )}
       </p>
       {current && (
         <div className="poster-current">
           <PosterImage url={current} label="Current movie poster" />
           <span>
-            {saved ? "Current poster" : "IMDb default (used automatically)"}
+            {saved
+              ? tr("Current poster")
+              : tr("IMDb default (used automatically)")}
           </span>
         </div>
       )}
@@ -124,7 +130,7 @@ export function PosterPicker({
           if (!expanded && !gallery) find();
         }}
       >
-        {expanded ? "Hide poster choices" : "Choose poster"}
+        {expanded ? tr("Hide poster choices") : tr("Choose poster")}
       </button>
       {expanded && (
         <>
@@ -135,28 +141,36 @@ export function PosterPicker({
               disabled={disabled || search.isPending || !url.trim()}
               onClick={() => find()}
             >
-              Find IMDb posters
+              {tr("Find IMDb posters")}
             </button>
           </div>
-          {search.isPending && <p role="status">Finding movie posters…</p>}
+          {search.isPending && (
+            <p role="status">{tr("Finding movie posters…")}</p>
+          )}
           {search.error && (
             <p className="error" role="alert">
-              {search.error.message}
+              {tr(search.error.message)}
             </p>
           )}
           {gallery && (
             <>
               <p className="muted">
-                {gallery.posters.length} poster
-                {gallery.posters.length === 1 ? "" : "s"} from IMDb (Amazon).{" "}
+                {tr(
+                  gallery.posters.length === 1
+                    ? "{count} poster"
+                    : "{count} posters",
+                  { count: gallery.posters.length },
+                )}{" "}
+                {tr("from IMDb (Amazon).")}{" "}
                 <a href={gallery.source_url} target="_blank" rel="noreferrer">
-                  Open movie information
+                  {tr("Open movie information")}
                 </a>
               </p>
               {!description.trim() && (
                 <p role="status">
-                  Generate or paste the movie description before choosing a
-                  poster.
+                  {tr(
+                    "Generate or paste the movie description before choosing a poster.",
+                  )}
                 </p>
               )}
               {gallery.warnings.map((warning, index) => (
@@ -166,8 +180,9 @@ export function PosterPicker({
               ))}
               {!gallery.posters.length && (
                 <p role="status">
-                  No Amazon-hosted posters were found for this movie. Check its
-                  IMDb entry and try again later.
+                  {tr(
+                    "No Amazon-hosted posters were found for this movie. Check its IMDb entry and try again later.",
+                  )}
                 </p>
               )}
               <div className="poster-grid">
@@ -182,7 +197,10 @@ export function PosterPicker({
                       <button
                         type="button"
                         aria-pressed={selected}
-                        aria-label={`Select poster ${index + 1}: ${poster.label}`}
+                        aria-label={tr("Select poster {value1}: {value2}", {
+                          value1: index + 1,
+                          value2: poster.label,
+                        })}
                         disabled={disabled || !description.trim()}
                         onClick={() =>
                           onApply(selectPoster(description, poster.url))
@@ -194,16 +212,18 @@ export function PosterPicker({
                         />
                         <span>{poster.label}</span>
                         <strong>
-                          {selected ? "Selected" : "Use this poster"}
+                          {selected ? tr("Selected") : tr("Use this poster")}
                         </strong>
                       </button>
                       <a
                         href={previewUrl(poster.url)}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={`Open poster ${index + 1} at full size`}
+                        aria-label={tr("Open poster {value1} at full size", {
+                          value1: index + 1,
+                        })}
                       >
-                        View full size ↗
+                        {tr("View full size ↗")}
                       </a>
                     </article>
                   );
@@ -216,7 +236,7 @@ export function PosterPicker({
                   disabled={disabled || search.isPending}
                   onClick={() => find(gallery.page + 1)}
                 >
-                  Load more posters
+                  {tr("Load more posters")}
                 </button>
               )}
             </>

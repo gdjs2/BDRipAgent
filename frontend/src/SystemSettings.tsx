@@ -1,7 +1,9 @@
+import { t as tr } from "./i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "./api";
 import { DoubanConnection } from "./DoubanConnection";
+import { PreferencesControls } from "./PreferencesControls";
 
 type Settings = { generate_artifact_archives: boolean };
 
@@ -36,9 +38,11 @@ export function SystemSettings() {
     <>
       <header>
         <div>
-          <div className="eyebrow">APPLICATION PREFERENCES</div>
-          <h1>System settings</h1>
-          <p>Settings apply to all jobs and are saved across restarts.</p>
+          <div className="eyebrow">{tr("APPLICATION PREFERENCES")}</div>
+          <h1>{tr("System settings")}</h1>
+          <p>
+            {tr("Settings apply to all jobs and are saved across restarts.")}
+          </p>
         </div>
       </header>
       {(error || change.error) && (
@@ -46,9 +50,18 @@ export function SystemSettings() {
           {(error || change.error)?.message}
         </p>
       )}
+      <section className="appearance-settings">
+        <h2>{tr("Workspace preferences")}</h2>
+        <p>
+          {tr(
+            "Appearance and language are saved in this browser. Generated files, movie details, and agent instructions keep their original content.",
+          )}
+        </p>
+        <PreferencesControls />
+      </section>
       <DoubanConnection />
       <section>
-        <h2>Artifact downloads</h2>
+        <h2>{tr("Artifact downloads")}</h2>
         <label className="checkbox">
           <input
             type="checkbox"
@@ -60,24 +73,26 @@ export function SystemSettings() {
               change.mutate(event.target.checked);
             }}
           />
-          Generate artifact ZIP downloads automatically
+          {tr("Generate artifact ZIP downloads automatically")}
         </label>
         <p id="artifact-zip-description">
-          Off by default. When enabled, prepare a ZIP of each completed release
-          folder, including existing releases. Videos are stored without
-          recompression, so each ZIP needs about as much extra storage as the
-          release itself.
+          {tr(
+            "Off by default. When enabled, prepare a ZIP of each completed release folder, including existing releases. Videos are stored without recompression, so each ZIP needs about as much extra storage as the release itself.",
+          )}
         </p>
         <p>
-          Turning this off stops queued and active ZIP preparation. Existing
-          ZIPs and individual artifact downloads remain available.
+          {tr(
+            "Turning this off stops queued and active ZIP preparation. Existing ZIPs and individual artifact downloads remain available.",
+          )}
         </p>
         <p role="status">
           {change.isPending
-            ? "Saving…"
+            ? tr("Saving…")
             : data
-              ? `Automatic ZIP generation is ${data.generate_artifact_archives ? "on" : "off"}.`
-              : "Loading settings…"}
+              ? tr("Automatic ZIP generation is {value1}.", {
+                  value1: tr(data.generate_artifact_archives ? "on" : "off"),
+                })
+              : tr("Loading settings…")}
         </p>
       </section>
     </>

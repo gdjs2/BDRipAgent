@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
@@ -53,14 +54,17 @@ export function SubtitleReviewGuidance({
     <div className="subtitle-review-guidance">
       {!!history.data?.length && (
         <details>
-          <summary>Your review guidance ({history.data.length})</summary>
+          <summary>
+            {tr("Your review guidance (")}
+            {history.data.length})
+          </summary>
           {history.data.map((item) => (
             <blockquote key={item.id}>
               <small>
-                {new Date(item.created_at).toLocaleString()} ·{" "}
+                {new Date(item.created_at).toLocaleString(locale())} ·{" "}
                 {item.recheck_completed
-                  ? "Re-review all cues"
-                  : "Continue unfinished work"}
+                  ? tr("Re-review all cues")
+                  : tr("Continue unfinished work")}
               </small>
               <p>{item.message}</p>
             </blockquote>
@@ -69,21 +73,23 @@ export function SubtitleReviewGuidance({
       )}
       {canContinue && (
         <details open={!!message} className="review-guidance-editor">
-          <summary>Add guidance & continue review</summary>
+          <summary>{tr("Add guidance & continue review")}</summary>
           <p className="muted">
-            Explain how to resolve the reported problem. The agent receives your
-            message, earlier guidance and the previous review. Completed batches
-            are kept by default.
+            {tr(
+              "Explain how to resolve the reported problem. The agent receives your message, earlier guidance and the previous review. Completed batches are kept by default.",
+            )}
           </p>
           <label htmlFor={`subtitle-guidance-${taskId}`}>
-            Message to the subtitle agent
+            {tr("Message to the subtitle agent")}
           </label>
           <textarea
             id={`subtitle-guidance-${taskId}`}
             value={message}
             maxLength={8000}
             rows={4}
-            placeholder="For example: keep minor timing differences within the supported tolerance, and use the source English dialogue to repair damaged Chinese lines."
+            placeholder={tr(
+              "For example: keep minor timing differences within the supported tolerance, and use the source English dialogue to repair damaged Chinese lines.",
+            )}
             disabled={disabled || followup.isPending}
             onChange={(event) => {
               setMessage(event.target.value);
@@ -101,7 +107,7 @@ export function SubtitleReviewGuidance({
               disabled={disabled || followup.isPending}
               onChange={(event) => setRecheck(event.target.checked)}
             />
-            Re-review all cues with this guidance
+            {tr("Re-review all cues with this guidance")}
           </label>
           <div className="review-guidance-actions">
             <button
@@ -110,20 +116,20 @@ export function SubtitleReviewGuidance({
               onClick={() => followup.mutate()}
             >
               {followup.isPending
-                ? "Queuing continuation…"
-                : "Continue with guidance"}
+                ? tr("Queuing continuation…")
+                : tr("Continue with guidance")}
             </button>
             <small className="muted">
-              {message.length.toLocaleString()} / 8,000
+              {message.length.toLocaleString(locale())} / 8,000
             </small>
           </div>
           {followup.error && (
             <p className="error" role="alert">
-              {followup.error.message}
+              {tr(followup.error.message)}
             </p>
           )}
           {followup.isSuccess && (
-            <p role="status">Review queued with your guidance.</p>
+            <p role="status">{tr("Review queued with your guidance.")}</p>
           )}
         </details>
       )}

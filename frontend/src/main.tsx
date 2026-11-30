@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { VideoQuality } from "./VideoQuality";
 import { Incoming } from "./Incoming";
 import { SystemSettings } from "./SystemSettings";
@@ -28,6 +29,7 @@ import {
 } from "@tanstack/react-query";
 import {
   BrowserRouter,
+  Navigate,
   Link,
   NavLink,
   Route,
@@ -51,7 +53,20 @@ import { Release } from "./Release";
 import { ScreenshotGallery } from "./ScreenshotGallery";
 import { ApiError, api, clock, isConnectionError, readable, size } from "./api";
 import type { Config, IMDbMovie, Job, RateControl, Task } from "./types";
+import { AppShell } from "./AppShell";
+import { FilmArtwork } from "./FilmArtwork";
+import { Icon } from "./Icon";
+import { PreferencesControls } from "./PreferencesControls";
+import { usePreferences } from "./usePreferences";
 import "./style.css";
+import "./studio.css";
+import "./workspace.css";
+import { WorkspaceUtility } from "./WorkspaceUtility";
+import {
+  workspacePage,
+  videoHasStarted,
+  progressMetrics,
+} from "./workspace-model";
 
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } },
@@ -59,16 +74,17 @@ const client = new QueryClient({
 const ErrorBox = ({ error }: { error: Error | null }) =>
   error ? (
     <div className="error" role="alert">
-      {error.message}
+      {tr(error.message)}
     </div>
   ) : null;
 const Badge = ({ children }: { children: string }) => (
   <span className={`badge ${children.toLowerCase()}`}>
-    {readable(children)}
+    {tr(readable(children))}
   </span>
 );
 
 function App() {
+  usePreferences();
   const [expired, setExpired] = useState(false);
   const config = useQuery({
     queryKey: ["config"],
@@ -97,51 +113,26 @@ function App() {
   if (!config.data && config.error)
     return (
       <div className="login">
-        <h1>Connection interrupted</h1>
+        <PreferencesControls />
+        <h1>{tr("Connection interrupted")}</h1>
         <ErrorBox error={config.error} />
         <button disabled={config.isFetching} onClick={() => config.refetch()}>
-          {config.isFetching ? "Reconnecting…" : "Reconnect"}
+          {config.isFetching ? tr("Reconnecting…") : tr("Reconnect")}
         </button>
       </div>
     );
   if (!config.data)
-    return <div className="loading">Connecting to BDRip Agent…</div>;
+    return <div className="loading">{tr("Connecting to BDRip Agent…")}</div>;
   return (
     <>
-      <aside>
-        <Link className="brand" to="/">
-          <span className="brand-icon">◧</span> BDRip<span>AGENT</span>
-        </Link>
-        <div className="nav-label">WORKSPACE</div>
-        <NavLink to="/" end>
-          ▦ &nbsp; Dashboard
-        </NavLink>
-        <NavLink to="/new">＋ &nbsp; New movie job</NavLink>
-        <NavLink to="/incoming">▣ &nbsp; Incoming files</NavLink>
-        <NavLink to="/queue">☷ &nbsp; Queue</NavLink>
-        <NavLink to="/agent" end>
-          ✦ &nbsp; Agent Live
-        </NavLink>
-        <NavLink to="/agent/prompts">✎ &nbsp; Agent prompts</NavLink>
-        <NavLink to="/system">⚙ &nbsp; System settings</NavLink>
-        <div className="sidebar-foot">
-          <i /> Self-hosted encoding
-          <br />
-          <small>Source → encode → compare</small>
-          <button
-            className="text-button"
-            onClick={() =>
-              api("/session", undefined, "DELETE").then(() => {
-                client.clear();
-                setExpired(true);
-              })
-            }
-          >
-            Sign out
-          </button>
-        </div>
-      </aside>
-      <main>
+      <AppShell
+        onSignOut={() =>
+          api("/session", undefined, "DELETE").then(() => {
+            client.clear();
+            setExpired(true);
+          })
+        }
+      >
         <ErrorBox error={config.error} />
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -156,7 +147,7 @@ function App() {
             element={<JobPage config={config.data} />}
           />
         </Routes>
-      </main>
+      </AppShell>
       <CpuMonitor />
     </>
   );
@@ -170,9 +161,15 @@ function Login({ onLogin }: { onLogin: () => void }) {
   });
   return (
     <div className="login">
-      <div className="eyebrow">BDRIP AGENT</div>
-      <h1>Your encoding workspace.</h1>
-      <p>Enter the access token configured for this server.</p>
+      <div className="login-brand">
+        <span className="brand-icon">
+          <Icon name="film" size={24} />
+        </span>
+        <span>BDRip Agent</span>
+      </div>
+      <div className="eyebrow">{tr("BDRIP AGENT")}</div>
+      <h1>{tr("Your encoding workspace.")}</h1>
+      <p>{tr("Enter the access token configured for this server.")}</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -180,7 +177,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
         }}
       >
         <label>
-          Access token
+          {tr("Access token")}
           <input
             autoFocus
             type="password"
@@ -190,9 +187,10 @@ function Login({ onLogin }: { onLogin: () => void }) {
             autoComplete="current-password"
           />
         </label>
-        <button disabled={login.isPending}>Open workspace →</button>
+        <button disabled={login.isPending}>{tr("Open workspace →")}</button>
         <ErrorBox error={login.error} />
       </form>
+      <PreferencesControls />
     </div>
   );
 }
@@ -229,15 +227,16 @@ function Dashboard() {
     <>
       <header>
         <div>
-          <div className="eyebrow">MOVIE ENCODING AUTOMATION</div>
-          <h1>Workspace overview</h1>
-          <p>Keep every encode, decision, and comparison in one place.</p>
+          <div className="eyebrow">{tr("MOVIE ENCODING AUTOMATION")}</div>
+          <h1>{tr("Movie library")}</h1>
+          <p>{tr("Your movies, encodes, and next decisions.")}</p>
         </div>
         <Link className="button" to="/new">
-          ＋ New movie job
+          <Icon name="plus" />
+          {tr("New movie job")}
         </Link>
       </header>
-      <div className="stats">
+      <div className="stats" aria-label={tr("Library summary")}>
         {[
           ["Active jobs", data.filter((j) => j.state !== "COMPLETE").length],
           ["Waiting for input", waiting.length],
@@ -248,7 +247,7 @@ function Dashboard() {
             className={`stat ${["Waiting for input", "Failed tasks"].includes(String(label)) && Number(count) > 0 ? "needs-input" : ""}`}
             key={label}
           >
-            <span>{label}</span>
+            <span>{tr(label)}</span>
             <strong>{count}</strong>
           </div>
         ))}
@@ -257,25 +256,26 @@ function Dashboard() {
       <QueueSummary />
       <section>
         <div className="section-heading">
-          <h2>Movie jobs</h2>
+          <h2>{tr("Movie jobs")}</h2>
           <span>
-            {visible.length} of {data.length} encodes
+            {visible.length} {tr("of ")}
+            {data.length} {tr("encodes")}
           </span>
         </div>
         <div className="library-toolbar">
           <label>
-            Search library
+            {tr("Search library")}
             <input
               type="search"
               value={text}
-              placeholder="Movie, year, source or profile"
+              placeholder={tr("Movie, year, source or profile")}
               onChange={(event) => updateFilter("q", event.target.value)}
             />
           </label>
           <div
             className="library-filters"
             role="group"
-            aria-label="Library status"
+            aria-label={tr("Library status")}
           >
             {(
               [
@@ -293,63 +293,117 @@ function Dashboard() {
                 aria-pressed={filter === value}
                 onClick={() => updateFilter("filter", value)}
               >
-                {label}
+                {tr(label)}
               </button>
             ))}
           </div>
         </div>
         {data.length === 0 ? (
-          <Empty title="Your first encode starts here">
-            Copy a completed MKV into your incoming folder, then create a job.
+          <Empty title={tr("Your first encode starts here")}>
+            {tr(
+              "Copy a completed MKV into your incoming folder, then create a job.",
+            )}
           </Empty>
         ) : (
           groupLibrary(visible).map((group) => (
-            <div className="library-source" key={group[0].id}>
-              <div className="library-source-heading">
-                <span>{group[0].source_path}</span>
-                <small>
-                  {group.length} {group.length === 1 ? "encode" : "variants"}
-                </small>
-              </div>
-              {group.map((j) => (
-                <div className="job-row" key={j.id}>
-                  <div className="film-icon">▤</div>
-                  <Link to={`/jobs/${j.id}`} className="grow">
-                    <h3>
-                      {j.title}{" "}
-                      {j.year && <span className="muted">{j.year}</span>}
-                    </h3>
-                    <span className="muted">
-                      {j.analysis_profile} · {j.source_path}
-                    </span>
-                  </Link>
-                  <JobStatus job={j} />
-                  {j.analysis.smoke_test && <Badge>SMOKE TEST</Badge>}
-                  {failedTasks(j).length > 0 && <Badge>NEEDS ATTENTION</Badge>}
-                  {!j.state.startsWith("WAITING") &&
-                    j.tracks_editable &&
-                    j.track_analysis_complete &&
-                    !j.track_selection && <Badge>TRACK SELECTION NEEDED</Badge>}
-                  <RemoveJob job={j} />
-                </div>
-              ))}
-            </div>
+            <LibraryFilm key={group[0].id} jobs={group} />
           ))
         )}
         {data.length > 0 && visible.length === 0 && (
           <div className="empty">
-            <h3>No matching movies</h3>
-            <p>Try another search or status filter.</p>
+            <h3>{tr("No matching movies")}</h3>
+            <p>{tr("Try another search or status filter.")}</p>
             <button
               className="secondary"
               onClick={() => setParams({}, { replace: true })}
             >
-              Clear filters
+              {tr("Clear filters")}
             </button>
           </div>
         )}
       </section>
     </>
+  );
+}
+
+function LibraryFilm({ jobs }: { jobs: Job[] }) {
+  const [selected, setSelected] = useState(jobs[0].id);
+  const job = jobs.find((item) => item.id === selected) ?? jobs[0];
+  const attention = jobs.filter(
+    (item) => needsInput(item) || failedTasks(item).length > 0,
+  );
+  return (
+    <article className="library-film">
+      <FilmArtwork job={job} />
+      <div className="library-film-main">
+        <Link to={`/jobs/${job.id}`}>
+          <h3>
+            {job.title} {job.year && <span className="muted">{job.year}</span>}
+          </h3>
+        </Link>
+        <p>
+          {job.analysis.video
+            ? `${job.analysis.video.width} × ${job.analysis.video.height}`
+            : tr("Source analysis pending")}{" "}
+          ·{" "}
+          {tr(jobs.length === 1 ? "{count} encode" : "{count} variants", {
+            count: jobs.length,
+          })}
+        </p>
+        {attention.length > 0 && (
+          <span className="library-film-attention">
+            {tr("{count} variant(s) need attention", {
+              count: attention.length,
+            })}
+          </span>
+        )}
+      </div>
+      <div className="library-film-variant">
+        <div className="library-variant-picker">
+          {jobs.length > 1 ? (
+            <>
+              <label htmlFor={`variant-${jobs[0].id}`}>
+                {tr("Encoding variant")}
+              </label>
+              <select
+                id={`variant-${jobs[0].id}`}
+                value={job.id}
+                onChange={(event) => setSelected(event.target.value)}
+              >
+                {jobs.map((item, index) => (
+                  <option key={item.id} value={item.id}>
+                    {item.analysis_profile}
+                    {jobs.filter(
+                      (variant) =>
+                        variant.analysis_profile === item.analysis_profile,
+                    ).length > 1
+                      ? ` (${index + 1})`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <>
+              <span className="library-variant-label">
+                {tr("Encoding variant")}
+              </span>
+              <strong className="library-variant-value">
+                {job.analysis_profile}
+              </strong>
+            </>
+          )}
+        </div>
+        <div className="library-variant-status">
+          <span className="library-variant-label">{tr("Status")}</span>
+          <JobStatus job={job} />
+        </div>
+      </div>
+      <Link className="button secondary" to={`/jobs/${job.id}`}>
+        {tr("Open workspace")} ↗
+      </Link>
+      <RemoveJob job={job} />
+    </article>
   );
 }
 
@@ -470,21 +524,25 @@ function NewJob({ config }: { config: Config }) {
     <>
       <header>
         <div>
-          <div className="eyebrow">START A WORKFLOW</div>
-          <h1>New movie job</h1>
-          <p>Select an incoming MKV. Source analysis starts automatically.</p>
+          <div className="eyebrow">{tr("START A WORKFLOW")}</div>
+          <h1>{tr("New movie job")}</h1>
+          <p>
+            {tr(
+              "Select an incoming MKV. Source analysis starts automatically.",
+            )}
+          </p>
         </div>
       </header>
       <div className="two-column">
         <section>
-          <h2>Incoming sources</h2>
+          <h2>{tr("Incoming sources")}</h2>
           <p className="muted">
-            Files transferred with the .partial → .mkv rename protocol.
+            {tr("Files transferred with the .partial → .mkv rename protocol.")}
           </p>
           <ErrorBox error={sources.error} />
           {sources.data?.length === 0 && (
-            <Empty title="No incoming movies">
-              Add an MKV to your configured incoming folder.
+            <Empty title={tr("No incoming movies")}>
+              {tr("Add an MKV to your configured incoming folder.")}
             </Empty>
           )}
           {sources.data?.map((s) => (
@@ -499,7 +557,7 @@ function NewJob({ config }: { config: Config }) {
           ))}
         </section>
         <section>
-          <h2>Job configuration</h2>
+          <h2>{tr("Job configuration")}</h2>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -508,10 +566,12 @@ function NewJob({ config }: { config: Config }) {
             }}
           >
             <label>
-              IMDb ID or URL
+              {tr("IMDb ID or URL")}
               <input
                 value={imdbId}
-                placeholder="tt0133093 or https://www.imdb.com/title/tt0133093/"
+                placeholder={tr(
+                  "tt0133093 or https://www.imdb.com/title/tt0133093/",
+                )}
                 disabled={lookup.isPending || create.isPending}
                 onChange={(e) => {
                   setImdbId(e.target.value);
@@ -538,18 +598,19 @@ function NewJob({ config }: { config: Config }) {
                 lookup.mutate();
               }}
             >
-              {lookup.isPending ? "Looking up IMDb…" : "Look up IMDb"}
+              {lookup.isPending ? tr("Looking up IMDb…") : tr("Look up IMDb")}
             </button>
             <p className="muted">
-              Look up a movie to fill its title, year and release filenames.
-              Leave IMDb ID empty to enter them manually.
+              {tr(
+                "Look up a movie to fill its title, year and release filenames. Leave IMDb ID empty to enter them manually.",
+              )}
             </p>
             <ErrorBox error={lookup.error} />
             <label>
-              Movie title
+              {tr("Movie title")}
               {movie && movie.title_options.length > 1 ? (
                 <select
-                  aria-label="Movie title"
+                  aria-label={tr("Movie title")}
                   value={title}
                   disabled={create.isPending}
                   onChange={(e) => setTitle(e.target.value)}
@@ -562,7 +623,7 @@ function NewJob({ config }: { config: Config }) {
                 </select>
               ) : (
                 <input
-                  aria-label="Movie title"
+                  aria-label={tr("Movie title")}
                   required
                   value={title}
                   readOnly={imdbActive}
@@ -571,7 +632,7 @@ function NewJob({ config }: { config: Config }) {
               )}
             </label>
             <label>
-              Release year
+              {tr("Release year")}
               <input
                 required
                 type="number"
@@ -586,24 +647,28 @@ function NewJob({ config }: { config: Config }) {
             {movie && titleOption && (
               <div className="movie-preview" aria-live="polite">
                 <a href={movie.url} target="_blank" rel="noreferrer">
-                  {movie.imdb_id} · View on IMDb ↗
+                  {movie.imdb_id} {tr("· View on IMDb ↗")}
                 </a>
-                <p>Release filename{paired ? "s" : ""}</p>
+                <p>{tr(paired ? "Release filenames" : "Release filename")}</p>
                 {previewCodecs.map((codec) => (
                   <code key={codec}>
                     {config.profiles[profile]?.workflow === "uhd"
                       ? (titleOption.filenames_2160p?.[codec] ??
-                        "2160p filename will be finalized after source analysis")
+                        tr(
+                          "2160p filename will be finalized after source analysis",
+                        ))
                       : titleOption.filenames[codec]}
                   </code>
                 ))}
-                <small>The audio tag is finalized after track selection.</small>
+                <small>
+                  {tr("The audio tag is finalized after track selection.")}
+                </small>
               </div>
             )}
             <label>
-              Analysis & encode profile
+              {tr("Analysis & encode profile")}
               <select
-                aria-label="Analysis & encode profile"
+                aria-label={tr("Analysis & encode profile")}
                 value={profile}
                 onChange={(e) => {
                   setProfile(e.target.value);
@@ -625,8 +690,8 @@ function NewJob({ config }: { config: Config }) {
               >
                 {Object.entries(config.profiles).map(([name, p]) => (
                   <option key={name} value={name}>
-                    {name} · {p.bit_depth}-bit ·{" "}
-                    {p.preset || "choose settings per job"}
+                    {name} · {p.bit_depth}
+                    {tr("-bit ·")} {p.preset || tr("choose settings per job")}
                   </option>
                 ))}
               </select>
@@ -640,13 +705,13 @@ function NewJob({ config }: { config: Config }) {
                 }
                 onChange={(e) => setPaired(e.target.checked)}
               />
-              Create both x264 and x265 encodes
+              {tr("Create both x264 and x265 encodes")}
             </label>
             {paired && (
               <label>
-                Second encode profile
+                {tr("Second encode profile")}
                 <select
-                  aria-label="Second encode profile"
+                  aria-label={tr("Second encode profile")}
                   value={secondProfile}
                   onChange={(e) => setSecondProfile(e.target.value)}
                 >
@@ -658,49 +723,52 @@ function NewJob({ config }: { config: Config }) {
                     )
                     .map(([name, p]) => (
                       <option key={name} value={name}>
-                        {name} · {p.bit_depth}-bit · {p.preset}
+                        {name} · {p.bit_depth}
+                        {tr("-bit · ")}
+                        {p.preset}
                       </option>
                     ))}
                 </select>
               </label>
             )}
             <p className="muted">
-              WiKi filenames use the movie title, year, codec and selected
-              audio. The MKV title is Movie Name (Year). Each encode has seven
-              comparison frames, spaced at least {policy.min_spacing_seconds}{" "}
-              seconds from the other encode's frames.
+              {tr(
+                "WiKi filenames use the movie title, year, codec and selected audio. The MKV title is Movie Name (Year). Each encode has seven comparison frames, spaced at least ",
+              )}
+              {policy.min_spacing_seconds}{" "}
+              {tr("seconds from the other encode's frames.")}
             </p>
             <fieldset className="subtitle-discovery-options">
-              <legend>Missing subtitles</legend>
+              <legend>{tr("Missing subtitles")}</legend>
               <label className="track">
                 <input
                   type="checkbox"
                   checked={findSubtitles}
                   onChange={(e) => setFindSubtitles(e.target.checked)}
                 />
-                Find missing subtitles during analysis
+                {tr("Find missing subtitles during analysis")}
               </label>
               <p className="muted">
-                Search for missing original-language, English, Simplified
-                Chinese, and Traditional Chinese subtitles. The agent aligns
-                them against source subtitles, checks them, and prepares PGS
-                tracks for your review.
+                {tr(
+                  "Search for missing original-language, English, Simplified Chinese, and Traditional Chinese subtitles. The agent aligns them against source subtitles, checks them, and prepares PGS tracks for your review.",
+                )}
               </p>
               <label>
-                Original language codes (optional)
+                {tr("Original language codes (optional)")}
                 <input
                   value={originalLanguages}
                   onChange={(e) => setOriginalLanguages(e.target.value)}
-                  placeholder="e.g. ko or ja,en"
+                  placeholder={tr("e.g. ko or ja,en")}
                 />
                 <small>
-                  Used for original-language track flags and subtitle searches.
-                  You can also confirm these codes in Track Selection.
+                  {tr(
+                    "Used for original-language track flags and subtitle searches. You can also confirm these codes in Track Selection.",
+                  )}
                 </small>
               </label>
             </fieldset>
             <label>
-              Audio analysis maximum rounds
+              {tr("Audio analysis maximum rounds")}
               <input
                 type="number"
                 required
@@ -711,14 +779,15 @@ function NewJob({ config }: { config: Config }) {
                 onChange={(e) => setAudioRounds(Number(e.target.value))}
               />
               <small>
-                The agent stops earlier when differences are clear. At this
-                limit, unresolved differences are summarized for your review.
+                {tr(
+                  "The agent stops earlier when differences are clear. At this limit, unresolved differences are summarized for your review.",
+                )}
               </small>
             </label>
             <label>
-              Screenshot selection strategy
+              {tr("Screenshot selection strategy")}
               <select
-                aria-label="Screenshot selection strategy"
+                aria-label={tr("Screenshot selection strategy")}
                 value={policy.strategy ?? "local"}
                 onChange={(e) =>
                   setPolicy({
@@ -728,22 +797,22 @@ function NewJob({ config }: { config: Config }) {
                 }
               >
                 <option value="local">
-                  Local filtering · 200 scene samples (default)
+                  {tr("Local filtering · 200 scene samples (default)")}
                 </option>
                 <option value="agent">
-                  Agent review · sample more until enough good choices
+                  {tr("Agent review · sample more until enough good choices")}
                 </option>
               </select>
               <small>
-                Local mode checks image quality and duplicates without calling
-                the agent. Best starts empty; add frames from Shortlist
-                yourself.
+                {tr(
+                  "Local mode checks image quality and duplicates without calling the agent. Best starts empty; add frames from Shortlist yourself.",
+                )}
               </small>
             </label>
             {policy.strategy === "agent" && (
               <>
                 <label>
-                  Best screenshot candidates
+                  {tr("Best screenshot candidates")}
                   <input
                     type="number"
                     required
@@ -759,14 +828,15 @@ function NewJob({ config }: { config: Config }) {
                     }
                   />
                   <small>
-                    Review 30–40 choices, then pick your final pairs, such as 7
-                    per codec. Agent mode defaults to 30 and samples additional
-                    windows when needed.
+                    {tr(
+                      "Review 30–40 choices, then pick your final pairs, such as 7 per codec. Agent mode defaults to 30 and samples additional windows when needed.",
+                    )}
                   </small>
                 </label>
                 <label>
-                  Representative frames (remaining frames show encoding
-                  challenges)
+                  {tr(
+                    "Representative frames (remaining frames show encoding challenges)",
+                  )}
                   <input
                     type="number"
                     min="0"
@@ -785,7 +855,7 @@ function NewJob({ config }: { config: Config }) {
               </>
             )}
             <label>
-              Screenshot scan decoder
+              {tr("Screenshot scan decoder")}
               <select
                 value={policy.decoder ?? "cuda"}
                 onChange={(e) =>
@@ -796,15 +866,16 @@ function NewJob({ config }: { config: Config }) {
                 }
               >
                 <option value="cpu">CPU</option>
-                <option value="cuda">NVIDIA GPU (CPU fallback)</option>
+                <option value="cuda">{tr("NVIDIA GPU (CPU fallback)")}</option>
               </select>
             </label>
             <p className="muted">
-              GPU accelerates the candidate scan when available. Final
-              screenshots use CPU decoding to preserve picture-type labels.
+              {tr(
+                "GPU accelerates the candidate scan when available. Final screenshots use CPU decoding to preserve picture-type labels.",
+              )}
             </p>
             <label>
-              Screenshot selection policy
+              {tr("Screenshot selection policy")}
               <textarea
                 rows={5}
                 value={policy.policy}
@@ -823,7 +894,9 @@ function NewJob({ config }: { config: Config }) {
                 (imdbActive && !movie)
               }
             >
-              {create.isPending ? "Creating…" : "Create job & analyze →"}
+              {create.isPending
+                ? tr("Creating…")
+                : tr("Create job & analyze →")}
             </button>
             <ErrorBox error={create.error} />
           </form>
@@ -835,9 +908,27 @@ function NewJob({ config }: { config: Config }) {
 
 function JobPage({ config }: { config: Config }) {
   const tabNav = useRef<HTMLElement>(null);
+  const [params, setParams] = useSearchParams();
+  const panel = params.get("panel");
+  const setPanel = (value: string | null) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set("panel", value);
+        else next.delete("panel");
+        return next;
+      },
+      { replace: true },
+    );
   const { pathname } = useLocation();
   const { id } = useParams(),
     query = useQueryClient();
+  const variants = useQuery({
+    queryKey: ["jobs"],
+    queryFn: () => api<Job[]>("/jobs"),
+    refetchInterval: 10000,
+  });
+  const navigate = useNavigate();
   const job = useQuery({
     queryKey: ["job", id],
     queryFn: () => api<Job>(`/jobs/${id}`),
@@ -899,13 +990,18 @@ function JobPage({ config }: { config: Config }) {
   }, [pathname, job.data?.id]);
   if (job.error && (!job.data || !isConnectionError(job.error)))
     return <ErrorBox error={job.error} />;
-  if (!job.data) return <div className="loading">Loading job…</div>;
+  if (!job.data) return <div className="loading">{tr("Loading job…")}</div>;
   const j = job.data;
-  const inputTabs = new Set(failedTasks(j).map((task) => taskPage(task.type)));
+  const siblings = groupLibrary(variants.data ?? []).find((group) =>
+    group.some((item) => item.id === j.id),
+  ) ?? [j];
+  const inputTabs = new Set(
+    failedTasks(j).map((task) => workspacePage(taskPage(task.type))),
+  );
   const manualPage: Record<string, string> = {
     WAITING_FOR_TRACK_SELECTION: "tracks",
-    WAITING_FOR_ENCODE_SELECTION: "crf",
-    WAITING_FOR_SCREENSHOT_SELECTION: "screenshots",
+    WAITING_FOR_ENCODE_SELECTION: "video",
+    WAITING_FOR_SCREENSHOT_SELECTION: "review",
     WAITING_FOR_RELEASE_DETAILS: "release",
   };
   if (manualPage[j.state]) inputTabs.add(manualPage[j.state]);
@@ -917,16 +1013,19 @@ function JobPage({ config }: { config: Config }) {
   return (
     <>
       <Link className="back" to="/">
-        ← All jobs
+        {tr("← All jobs")}
       </Link>
       {job.error && (
         <p className="error" role="status">
-          Connection interrupted. Showing the last update while reconnecting.
+          {tr(
+            "Connection interrupted. Showing the last update while reconnecting.",
+          )}
         </p>
       )}
-      <header>
-        <div>
-          <div className="eyebrow">MOVIE WORKSPACE</div>
+      <header className="movie-header">
+        <FilmArtwork job={j} large />
+        <div className="movie-heading">
+          <div className="eyebrow">{tr("MOVIE WORKSPACE")}</div>
           <h1>{j.title}</h1>
           <p>{j.source_path}</p>
           {j.imdb_id && (
@@ -935,40 +1034,116 @@ function JobPage({ config }: { config: Config }) {
               target="_blank"
               rel="noreferrer"
             >
-              IMDb: {j.imdb_id} ↗
+              {tr("IMDb: ")}
+              {j.imdb_id} ↗
             </a>
           )}
         </div>
-        <div className="job-status-badges">
-          <Badge>{j.analysis_profile}</Badge>
-          <JobStatus job={j} />
-          {needsTracks && !j.state.startsWith("WAITING") && (
-            <Badge>TRACK SELECTION NEEDED</Badge>
-          )}
+        <div className="movie-context-bar">
+          <div className="movie-context-main">
+            <div className="workspace-variant-picker">
+              {siblings.length > 1 ? (
+                <>
+                  <label htmlFor="workspace-variant">
+                    {tr("Encoding variant")}
+                  </label>
+                  <select
+                    id="workspace-variant"
+                    value={j.id}
+                    onChange={(event) =>
+                      navigate(
+                        `/jobs/${event.target.value}/${workspacePage(pathname.split("/").filter(Boolean)[2] ?? "")}`,
+                      )
+                    }
+                  >
+                    {siblings.map((item, index) => (
+                      <option key={item.id} value={item.id}>
+                        {item.analysis_profile}
+                        {siblings.filter(
+                          (variant) =>
+                            variant.analysis_profile === item.analysis_profile,
+                        ).length > 1
+                          ? ` (${index + 1})`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : (
+                <>
+                  <span className="workspace-context-label">
+                    {tr("Encoding variant")}
+                  </span>
+                  <strong className="workspace-profile">
+                    {j.analysis_profile}
+                  </strong>
+                </>
+              )}
+            </div>
+            <div className="workspace-status">
+              <span className="workspace-context-label">{tr("Status")}</span>
+              <div className="job-status-badges">
+                <JobStatus job={j} />
+              </div>
+              {needsTracks && !j.state.startsWith("WAITING") && (
+                <Link
+                  className="workspace-track-attention"
+                  to={`/jobs/${j.id}/tracks`}
+                >
+                  {tr("Track selection needed")} →
+                </Link>
+              )}
+            </div>
+          </div>
+          <div className="workspace-tools">
+            <button className="secondary" onClick={() => setPanel("files")}>
+              <Icon name="incoming" size={16} />
+              {tr("Files")}
+            </button>
+            <button className="secondary" onClick={() => setPanel("activity")}>
+              <Icon name="activity" size={16} />
+              {tr("Activity")}
+            </button>
+          </div>
         </div>
       </header>
+      {failedTasks(j).length > 0 && (
+        <div className="workspace-alert" role="status">
+          <span>
+            {tr("{count} task(s) need attention", {
+              count: failedTasks(j).length,
+            })}
+          </span>
+          {failedTasks(j).map((task) => (
+            <Link
+              key={task.id}
+              to={`/jobs/${j.id}/${workspacePage(taskPage(task.type))}`}
+            >
+              {tr(readable(task.type))} →
+            </Link>
+          ))}
+          <button className="text-button" onClick={() => setPanel("activity")}>
+            {tr("Open activity")}
+          </button>
+        </div>
+      )}
       {j.analysis.smoke_test && (
         <div className="callout" role="status">
-          <h2>Smoke test — source video reused</h2>
+          <h2>{tr("Smoke test — source video reused")}</h2>
           <p>
-            Video encoding and encode validation are skipped. The remux uses the
-            uncropped source video; comparison images reuse cropped source
-            frames. Outputs are marked SMOKE-TEST.
+            {tr(
+              "Video encoding and encode validation are skipped. The remux uses the uncropped source video; comparison images reuse cropped source frames. Outputs are marked SMOKE-TEST.",
+            )}
           </p>
         </div>
       )}
-      <nav className="tabs" ref={tabNav} aria-label="Job pages">
+      <nav className="tabs" ref={tabNav} aria-label={tr("Job pages")}>
         {[
           ["", "Overview"],
+          ["video", "Video"],
           ["tracks", "Tracks"],
-          [
-            "crf",
-            j.analysis.workflow === "uhd" ? "Encode settings" : "CRF analysis",
-          ],
-          ["encode", "Encode status"],
-          ["screenshots", "Screenshots"],
+          ["review", "Review"],
           ["release", "Release"],
-          ["artifacts", "Artifacts & logs"],
         ].map(([path, label]) => (
           <NavLink
             key={path}
@@ -977,18 +1152,31 @@ function JobPage({ config }: { config: Config }) {
             className={({ isActive }) =>
               `${isActive ? "active" : ""} ${inputTabs.has(path) ? "needs-input" : ""}`
             }
-            title={inputTabs.has(path) ? "Your input is needed" : undefined}
+            title={inputTabs.has(path) ? tr("Your input is needed") : undefined}
           >
-            {label}
+            {tr(label)}
           </NavLink>
         ))}
       </nav>
       <Routes>
         <Route index element={<Overview job={j} stages={config.stages} />} />
         <Route path="tracks" element={<Tracks key={j.id} job={j} />} />
-        <Route path="crf" element={<CRF job={j} />} />
-        <Route path="encode" element={<EncodeStatus job={j} />} />
-        <Route path="screenshots" element={<Gallery job={j} />} />
+        <Route path="video" element={<VideoWorkspace key={j.id} job={j} />} />
+        <Route path="review" element={<Gallery job={j} />} />
+        <Route
+          path="crf"
+          element={
+            <Navigate replace to={`/jobs/${id}/video?view=calibration`} />
+          }
+        />
+        <Route
+          path="encode"
+          element={<Navigate replace to={`/jobs/${id}/video?view=status`} />}
+        />
+        <Route
+          path="screenshots"
+          element={<Navigate replace to={`/jobs/${id}/review`} />}
+        />
         <Route
           path="release"
           element={
@@ -1005,229 +1193,343 @@ function JobPage({ config }: { config: Config }) {
             />
           }
         />
-        <Route path="artifacts" element={<Artifacts job={j} />} />
+        <Route
+          path="artifacts"
+          element={<Navigate replace to={`/jobs/${id}?panel=files`} />}
+        />
       </Routes>
-      <JobTaskLog key={j.id} job={j} />
+      {(panel === "files" || panel === "activity") && (
+        <WorkspaceUtility
+          title={panel === "files" ? tr("Files") : tr("Activity")}
+          onClose={() => setPanel(null)}
+        >
+          {panel === "files" ? (
+            <Artifacts job={j} />
+          ) : (
+            <>
+              <p className="muted">
+                {tr("Task history, diagnostics and live logs for this encode.")}
+              </p>
+              {[...j.tasks]
+                .sort((a, b) => b.created_at.localeCompare(a.created_at))
+                .map((task) => (
+                  <details className="activity-attempt" key={task.id}>
+                    <summary>
+                      {tr(readable(task.type))} · {tr(readable(task.status))} ·{" "}
+                      {tr("Attempt ")}
+                      {task.attempt}
+                    </summary>
+                    <TaskCard task={task} />
+                    <pre>{JSON.stringify(task.progress_detail, null, 2)}</pre>
+                  </details>
+                ))}
+              <JobTaskLog key={j.id} job={j} />
+              <AgentTranscript job={j} />
+            </>
+          )}
+        </WorkspaceUtility>
+      )}
     </>
   );
 }
 
 function Overview({ job, stages }: { job: Job; stages: string[] }) {
-  const index = stages.indexOf(job.state),
-    video = job.analysis.video;
-  const review = latestTask({
-    ...job,
-    tasks: job.tasks.filter((t) => t.type === "review_tracks"),
-  });
-  const stopped = review && ["FAILED", "CANCELLED"].includes(review.status);
-  const active = job.tasks.filter((t) =>
-    ["QUEUED", "RUNNING"].includes(t.status),
+  const video = job.analysis.video;
+  const active = job.tasks.filter((task) =>
+    ["RUNNING", "QUEUED"].includes(task.status),
   );
+  const videoTask = [...job.tasks]
+    .filter((task) => ["encode", "validate", "mux"].includes(task.type))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const videoLabel =
+    job.validation.valid === false
+      ? tr("Validation needs attention")
+      : job.state === "COMPLETE" || job.validation.valid
+        ? tr("Video ready")
+        : videoTask
+          ? tr(readable(videoTask.type)) +
+            " · " +
+            tr(readable(videoTask.status))
+          : tr("Target & calibration");
+  const decisions = [
+    ...((job.tracks_editable &&
+      (!job.track_selection || job.subtitle_discovery?.review_required)) ||
+    job.state === "WAITING_FOR_TRACK_SELECTION"
+      ? [
+          {
+            page: "tracks",
+            title: tr("Choose the tracks to preserve"),
+            detail: job.track_analysis_complete
+              ? tr("Review audio and subtitles, then confirm shared choices.")
+              : tr("Track review is running alongside video processing."),
+          },
+        ]
+      : []),
+    ...(job.state === "WAITING_FOR_ENCODE_SELECTION"
+      ? [
+          {
+            page: "video",
+            title: tr("Your encode decision is ready"),
+            detail: tr("Choose your target and start the encode."),
+          },
+        ]
+      : []),
+    ...(job.state === "WAITING_FOR_SCREENSHOT_SELECTION"
+      ? [
+          {
+            page: "review",
+            title: tr("Choose your final screenshots"),
+            detail: tr(
+              "Review the recommendations and choose 1–15 comparison pairs.",
+            ),
+          },
+        ]
+      : []),
+    ...(job.state === "WAITING_FOR_RELEASE_DETAILS"
+      ? [
+          {
+            page: "release",
+            title: tr("Add your release details"),
+            detail: tr("Confirm the shared details to generate this release."),
+          },
+        ]
+      : []),
+  ];
   return (
-    <div className="overview-layout">
-      <div className="overview-main">
-        {active.map((task) => (
-          <TaskCard key={task.id} task={task} />
-        ))}
-        {failedTasks(job).map((task) => (
-          <TaskCard key={task.id} task={task} />
-        ))}
-        {((job.tracks_editable && !job.track_selection) ||
-          job.state === "WAITING_FOR_TRACK_SELECTION") && (
-          <Callout
-            to="tracks"
-            title={
-              stopped
-                ? "Track review needs attention"
-                : job.track_analysis_complete
-                  ? "Choose the tracks to preserve"
-                  : "Tracks are being reviewed"
-            }
-            label={
-              stopped
-                ? "REVIEW STOPPED"
-                : job.track_analysis_complete
-                  ? "YOUR INPUT IS NEEDED"
-                  : "IN PROGRESS"
-            }
-          >
-            {stopped
-              ? "Track review stopped. Open Tracks to inspect the error and retry; video processing can continue."
-              : job.track_analysis_complete
-                ? "Audio comparisons and subtitle descriptions are ready. Confirm your tracks before remuxing."
-                : "Audio and subtitle review runs alongside CRF analysis and encoding. Descriptions appear as they finish."}
-          </Callout>
-        )}
-        {job.state === "WAITING_FOR_ENCODE_SELECTION" && (
-          <Callout to="crf" title="Your encode decision is ready">
-            {job.analysis.workflow === "uhd"
-              ? "Choose a UHD preset and a CRF or two-pass bitrate to start encoding."
-              : "Choose a CRF or two-pass bitrate to start encoding."}
-          </Callout>
-        )}
-        {job.state === "WAITING_FOR_SCREENSHOT_SELECTION" && (
-          <Callout to="screenshots" title="Choose your final screenshots">
-            Review the recommendations and choose 1–15 comparison pairs.
-          </Callout>
-        )}
-        {job.state === "WAITING_FOR_RELEASE_DETAILS" && (
-          <Callout to="release" title="Add your release details">
-            Confirm your release details to generate the local files, with
-            optional screenshot uploads.
-          </Callout>
-        )}
-        {job.state !== "COMPLETE" &&
-          job.state !== "WAITING_FOR_RELEASE_DETAILS" && (
-            <Callout
-              to="release"
-              title={
-                job.analysis.release_details
-                  ? "Release draft saved"
-                  : "Prepare release details anytime"
-              }
-              label="AVAILABLE ANYTIME"
-            >
-              Save or edit release details while video processing runs.
-            </Callout>
+    <div className="workspace-overview">
+      <section className="overview-editorial">
+        <div className="eyebrow">{tr("AT A GLANCE")}</div>
+        <h2>
+          {job.state === "COMPLETE"
+            ? tr("Your release is ready")
+            : tr("A place for every decision.")}
+        </h2>
+        <p>
+          {tr(
+            "Video, tracks and release details can move forward independently. Pick up where your attention is needed.",
           )}
-        {job.state === "COMPLETE" && (
-          <Callout to="release" title="Your release is ready" label="COMPLETE">
-            Preview the generated text and download the torrent from Release.
-          </Callout>
-        )}
-      </div>
-      <div>
-        <section className="workflow-panel">
-          <h2>Workflow</h2>
-          <div className="workflow-status">
-            <span>Video pipeline</span>
-            <Badge>{job.state}</Badge>
-          </div>
-          <div className="workflow-status">
-            <span>Track selection</span>
-            <Badge>
+        </p>
+        <div className="workspace-lanes">
+          <Link to="video">
+            <small>{tr("THIS ENCODE")}</small>
+            <strong>{tr("Video")}</strong>
+            <span className="lane-state">{videoLabel}</span>
+            <span>{tr("Target, progress and quality")} →</span>
+          </Link>
+          <Link to="tracks">
+            <small>{tr("SHARED BY SOURCE")}</small>
+            <strong>{tr("Tracks")}</strong>
+            <span className="lane-state">
               {job.track_selection
-                ? "CONFIRMED"
+                ? tr("Confirmed")
                 : job.track_analysis_complete
-                  ? "READY TO SELECT"
-                  : stopped
-                    ? "STOPPED"
-                    : (review?.status ?? "PENDING")}
-            </Badge>
+                  ? tr("Ready to select")
+                  : tr("In progress")}
+            </span>
+            <span>{tr("Audio, subtitles and evidence")} →</span>
+          </Link>
+          <Link to="release">
+            <small>{tr("SHARED DETAILS · ENCODE OUTPUT")}</small>
+            <strong>{tr("Release")}</strong>
+            <span className="lane-state">
+              {job.analysis.release_result
+                ? tr("Files ready")
+                : job.analysis.release_details
+                  ? tr("Draft saved")
+                  : tr("Draft anytime")}
+            </span>
+            <span>{tr("Details, preview and downloads")} →</span>
+          </Link>
+        </div>
+      </section>
+      <div className="overview-columns">
+        <section className="decision-list">
+          <div className="section-heading">
+            <h2>{tr("Your decisions")}</h2>
+            <span className="badge">{decisions.length}</span>
           </div>
-          <div className="workflow-status">
-            <span>Release details</span>
-            <Badge>
-              {job.analysis.release_details ? "SAVED" : "NOT FILLED"}
-            </Badge>
-          </div>
-          <details className="workflow-details">
-            <summary>All workflow steps</summary>
-            <div className="timeline">
-              {stages
-                .filter(
-                  (s) =>
-                    s !== "NEW" &&
-                    (job.analysis.workflow !== "uhd" ||
-                      s !== "RUNNING_CRF_ANALYSIS"),
-                )
-                .map((s) => (
-                  <div
-                    key={s}
-                    className={
-                      s === job.state
-                        ? `current ${s.startsWith("WAITING_FOR_") ? "needs-input" : ""}`
-                        : stages.indexOf(s) < index
-                          ? "done"
-                          : ""
-                    }
-                  >
-                    <b>
-                      {stages.indexOf(s) < index
-                        ? "✓"
-                        : s === job.state
-                          ? "●"
-                          : "○"}
-                    </b>
-                    {readable(s)}
-                  </div>
-                ))}
-            </div>
-          </details>
-        </section>
-        <section>
-          <h2>Source details</h2>
-          {video ? (
-            <>
-              <div className="metrics">
-                <div>
-                  <small>VIDEO</small>
-                  <strong>
-                    {video.codec.toUpperCase()} · {video.bit_depth}-bit
-                  </strong>
-                </div>
-                <div>
-                  <small>RESOLUTION</small>
-                  <strong>
-                    {video.width} × {video.height}
-                  </strong>
-                </div>
-                <div>
-                  <small>FRAME RATE</small>
-                  <strong>{video.fps}</strong>
-                </div>
-                <div>
-                  <small>VIDEO BITRATE</small>
-                  <strong>
-                    {video.bit_rate
-                      ? `${(video.bit_rate / 1000000).toFixed(2)} Mbps`
-                      : "Not reported"}
-                  </strong>
-                </div>
-                <div>
-                  <small>DURATION</small>
-                  <strong>{clock(video.duration)}</strong>
-                </div>
+          {decisions.map((decision, index) => (
+            <Link
+              className="decision-row"
+              key={decision.page}
+              to={decision.page}
+            >
+              <span className="decision-index">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <div>
+                <h3>{decision.title}</h3>
+                <p>{decision.detail}</p>
               </div>
-              <h3>HandBrake crop</h3>
-              <div className="crop">
-                {Object.entries(job.analysis.crop ?? {}).map(([k, v]) => (
-                  <div key={k}>
-                    <small>{k}</small>
-                    <strong>{v}px</strong>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="muted">Source analysis is queued or running.</p>
+              <span aria-hidden="true">↗</span>
+            </Link>
+          ))}
+          {!decisions.length && (
+            <p className="muted">
+              {tr(
+                "No decisions waiting. You can review tracks or prepare release details anytime.",
+              )}
+            </p>
+          )}
+          {job.state === "COMPLETE" && (
+            <Link className="button" to="release">
+              {tr("Open release")} →
+            </Link>
           )}
         </section>
+        <section className="current-work">
+          <div className="section-heading">
+            <h2>{tr("Current work")}</h2>
+            <span className="muted">
+              {active.length} {tr("active")}
+            </span>
+          </div>
+          {active.map((task) => (
+            <div className="current-work-row" key={task.id}>
+              <Link to={workspacePage(taskPage(task.type))}>
+                <strong>{tr(readable(task.type))}</strong>
+                <span>{tr(readable(task.status))}</span>
+              </Link>
+              <progress
+                aria-label={tr("Task progress")}
+                value={
+                  taskProgress(task).indeterminate
+                    ? undefined
+                    : taskProgress(task).percent
+                }
+                max="100"
+              />
+            </div>
+          ))}
+          {!active.length && (
+            <p className="muted">{tr("No tasks are running.")}</p>
+          )}
+          {failedTasks(job).map((task) => (
+            <TaskCard task={task} key={task.id} />
+          ))}
+        </section>
       </div>
+      <details className="workspace-disclosure">
+        <summary>{tr("Source details & workflow history")}</summary>
+        <section className="source-summary">
+          <h3>{tr("Source details")}</h3>
+          {video ? (
+            <div className="metrics">
+              <div>
+                <small>{tr("VIDEO")}</small>
+                <strong>
+                  {video.codec.toUpperCase()} · {video.bit_depth}
+                  {tr("-bit")}
+                </strong>
+              </div>
+              <div>
+                <small>{tr("RESOLUTION")}</small>
+                <strong>
+                  {video.width} × {video.height}
+                </strong>
+              </div>
+              <div>
+                <small>{tr("FRAME RATE")}</small>
+                <strong>{video.fps}</strong>
+              </div>
+              <div>
+                <small>{tr("DURATION")}</small>
+                <strong>{clock(video.duration)}</strong>
+              </div>
+            </div>
+          ) : (
+            <p>{tr("Source analysis is queued or running.")}</p>
+          )}
+          <p className="artifact-path">{job.source_path}</p>
+          <h3>{tr("HandBrake crop")}</h3>
+          <div className="crop">
+            {Object.entries(job.analysis.crop ?? {}).map(([key, value]) => (
+              <div key={key}>
+                <small>{tr(key)}</small>
+                <strong>
+                  {value}
+                  {tr("px")}
+                </strong>
+              </div>
+            ))}
+          </div>
+          <h3>{tr("Workflow")}</h3>
+          <div className="workflow-history">
+            {stages
+              .filter(
+                (stage) =>
+                  stage !== "NEW" &&
+                  (job.analysis.workflow !== "uhd" ||
+                    stage !== "RUNNING_CRF_ANALYSIS"),
+              )
+              .map((stage) => (
+                <span
+                  key={stage}
+                  className={stage === job.state ? "current" : ""}
+                >
+                  {tr(readable(stage))}
+                </span>
+              ))}
+          </div>
+        </section>
+      </details>
     </div>
   );
 }
-function Callout({
-  to,
-  title,
-  children,
-  label = "YOUR INPUT IS NEEDED",
-}: {
-  to: string;
-  title: string;
-  children: ReactNode;
-  label?: string;
-}) {
+
+function VideoWorkspace({ job }: { job: Job }) {
+  const [params] = useSearchParams();
+  const [view, setView] = useState(
+    params.get("view") ?? (videoHasStarted(job) ? "status" : "calibration"),
+  );
+  // Keep the chosen view stable as background updates arrive.
+  const started = videoHasStarted(job);
   return (
-    <div
-      className={`callout ${["YOUR INPUT IS NEEDED", "REVIEW STOPPED"].includes(label) ? "needs-input" : ""}`}
-    >
-      <small>{label}</small>
-      <h2>{title}</h2>
-      <p>{children}</p>
-      <Link className="button" to={to}>
-        Review & continue →
-      </Link>
+    <div className="video-workspace">
+      <div className="workspace-section-heading">
+        <div>
+          <div className="eyebrow">{tr("THIS ENCODE")}</div>
+          <h2>{tr("Video")}</h2>
+          <p>
+            {tr(
+              "From target selection to the finished encode, in one workspace.",
+            )}
+          </p>
+        </div>
+        <div
+          className="segmented-control"
+          role="group"
+          aria-label={tr("Video view")}
+        >
+          <button
+            className={view === "calibration" ? "" : "secondary"}
+            aria-pressed={view === "calibration"}
+            onClick={() => setView("calibration")}
+          >
+            {tr("Calibration & target")}
+          </button>
+          <button
+            className={view === "status" ? "" : "secondary"}
+            aria-pressed={view === "status"}
+            onClick={() => setView("status")}
+          >
+            {tr("Progress & quality")}
+          </button>
+        </div>
+      </div>
+      {started && view === "calibration" && (
+        <p className="scope-note">
+          {tr(
+            "Your encode has started. Saved calibration remains available here.",
+          )}
+        </p>
+      )}
+      <div hidden={view !== "calibration"}>
+        <CRF job={job} />
+      </div>
+      <div hidden={view !== "status"}>
+        <EncodeStatus job={job} />
+      </div>
     </div>
   );
 }
@@ -1280,10 +1582,13 @@ function SDRCRF({ job }: { job: Job }) {
       <>
         <div className="section-heading">
           <div>
-            <h2>Calibrating your encoding target</h2>
+            <h2>{tr("Calibrating your encoding target")}</h2>
             <p>
-              CRF Studio measures CRF 13 and 20 using {job.analysis_profile}.
-              The bitrate / QP curve will appear when analysis completes.
+              {tr("CRF Studio measures CRF 13 and 20 using ")}
+              {job.analysis_profile}
+              {tr(
+                ". The bitrate / QP curve will appear when analysis completes.",
+              )}
             </p>
           </div>
         </div>
@@ -1292,9 +1597,10 @@ function SDRCRF({ job }: { job: Job }) {
     );
   if (!job.crf)
     return (
-      <Empty title="CRF analysis is not queued yet">
-        CRF analysis starts after the source scan. Track review runs alongside
-        it.
+      <Empty title={tr("CRF analysis is not queued yet")}>
+        {tr(
+          "CRF analysis starts after the source scan. Track review runs alongside it.",
+        )}
       </Empty>
     );
   const { samples, profile_snapshot } = job.crf.data;
@@ -1305,13 +1611,18 @@ function SDRCRF({ job }: { job: Job }) {
       {task && <TaskCard task={task} />}
       <div className="section-heading">
         <div>
-          <h2>Find your encoding target</h2>
+          <h2>{tr("Find your encoding target")}</h2>
           <p>
-            Measured samples and predicted values for {job.analysis_profile}.
-            Pin a bitrate to inspect its predicted QP and approximate CRF.
+            {tr("Measured samples and predicted values for ")}
+            {job.analysis_profile}
+            {tr(
+              ". Pin a bitrate to inspect its predicted QP and approximate CRF.",
+            )}
           </p>
         </div>
-        <Badge>{job.encode_config ? "TARGET SAVED" : "CHOOSE A TARGET"}</Badge>
+        <Badge>
+          {job.encode_config ? tr("TARGET SAVED") : tr("CHOOSE A TARGET")}
+        </Badge>
       </div>
       <BitrateCurve
         key={job.id}
@@ -1334,7 +1645,7 @@ function SDRCRF({ job }: { job: Job }) {
           job.state === "WAITING_FOR_ENCODE_SELECTION" ? "needs-input" : ""
         }
       >
-        <h2>Final encode selection</h2>
+        <h2>{tr("Final encode selection")}</h2>
         <form
           className="inline-form"
           onSubmit={(e) => {
@@ -1343,13 +1654,13 @@ function SDRCRF({ job }: { job: Job }) {
           }}
         >
           <label>
-            Profile
+            {tr("Profile")}
             <input value={job.analysis_profile} readOnly />
           </label>
           <label>
-            Rate control
+            {tr("Rate control")}
             <select
-              aria-label="Rate control"
+              aria-label={tr("Rate control")}
               value={mode}
               disabled={
                 job.state !== "WAITING_FOR_ENCODE_SELECTION" ||
@@ -1361,8 +1672,8 @@ function SDRCRF({ job }: { job: Job }) {
                 confirm.reset();
               }}
             >
-              <option value="crf">Constant quality (CRF)</option>
-              <option value="bitrate">Average bitrate (2-pass)</option>
+              <option value="crf">{tr("Constant quality (CRF)")}</option>
+              <option value="bitrate">{tr("Average bitrate (2-pass)")}</option>
             </select>
           </label>
           {mode === "crf" ? (
@@ -1381,14 +1692,14 @@ function SDRCRF({ job }: { job: Job }) {
             </label>
           ) : (
             <label>
-              Target video bitrate (Mbps)
+              {tr("Target video bitrate (Mbps)")}
               <input
                 required
                 type="number"
                 min="0.001"
                 max="1000"
                 step="0.001"
-                placeholder="e.g. 8"
+                placeholder={tr("e.g. 8")}
                 value={bitrate}
                 disabled={job.state !== "WAITING_FOR_ENCODE_SELECTION"}
                 onChange={(e) => setBitrate(e.target.value)}
@@ -1403,35 +1714,40 @@ function SDRCRF({ job }: { job: Job }) {
               job.state !== "WAITING_FOR_ENCODE_SELECTION"
             }
           >
-            Confirm & add to queue →
+            {tr("Confirm & add to queue →")}
           </button>
         </form>
         <p className="muted">
           {mode === "bitrate"
-            ? "Two full passes target the average video bitrate. Audio and container overhead add to the final file size."
-            : "Constant quality adjusts the bitrate to maintain your chosen CRF."}
+            ? tr(
+                "Two full passes target the average video bitrate. Audio and container overhead add to the final file size.",
+              )
+            : tr(
+                "Constant quality adjusts the bitrate to maintain your chosen CRF.",
+              )}
         </p>
         <ErrorBox error={confirm.error} />
         <p className="muted">
           {editableEncodingTask(job) && (
             <>
               <Link to={`/jobs/${job.id}/encode`}>
-                Change the saved encoding target →
+                {tr("Change the saved encoding target →")}
               </Link>{" "}
             </>
           )}
-          Queued jobs start when a slot is available and continue when you close
-          your browser. <Link to="/queue">Manage queue →</Link>
+          {tr(
+            "Queued jobs start when a slot is available and continue when you close your browser. ",
+          )}
+          <Link to="/queue">{tr("Manage queue →")}</Link>
         </p>
       </section>
       {job.state === "WAITING_FOR_ENCODE_SELECTION" && (
         <section>
-          <h2>Test the remaining steps</h2>
+          <h2>{tr("Test the remaining steps")}</h2>
           <p>
-            Reuse the source video to test remuxing, screenshot selection, and
-            rendering. Encoding and encode validation are skipped. This job and
-            its outputs will be marked SMOKE-TEST; use a separate job for a real
-            encode.
+            {tr(
+              "Reuse the source video to test remuxing, screenshot selection, and rendering. Encoding and encode validation are skipped. This job and its outputs will be marked SMOKE-TEST; use a separate job for a real encode.",
+            )}
           </p>
           <button
             type="button"
@@ -1440,33 +1756,36 @@ function SDRCRF({ job }: { job: Job }) {
             onClick={() => smoke.mutate()}
           >
             {smoke.isPending
-              ? "Queueing smoke test…"
-              : "Run smoke test — skip encoding"}
+              ? tr("Queueing smoke test…")
+              : tr("Run smoke test — skip encoding")}
           </button>
           <ErrorBox error={smoke.error} />
         </section>
       )}
-      <section>
-        <h2>Measured samples</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>CRF</th>
-              <th>Bitrate</th>
-              <th>Average B-frame QP</th>
-            </tr>
-          </thead>
-          <tbody>
-            {samples.map((p) => (
-              <tr key={p.crf}>
-                <td>{p.crf}</td>
-                <td>{(p.bitrate_kbps / 1000).toFixed(3)} Mbps</td>
-                <td>{p.average_qp?.toFixed(2) ?? "—"}</td>
+      <details className="workspace-disclosure">
+        <summary>{tr("Measured samples")}</summary>
+        <section>
+          <h2>{tr("Measured samples")}</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>CRF</th>
+                <th>{tr("Bitrate")}</th>
+                <th>{tr("Average B-frame QP")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+            </thead>
+            <tbody>
+              {samples.map((p) => (
+                <tr key={p.crf}>
+                  <td>{p.crf}</td>
+                  <td>{(p.bitrate_kbps / 1000).toFixed(3)} Mbps</td>
+                  <td>{p.average_qp?.toFixed(2) ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </details>
     </>
   );
 }
@@ -1490,8 +1809,8 @@ function TaskAttempt({ task }: { task: Task }) {
       <div className="section-heading">
         <h2>
           {task.type === "crf_analysis"
-            ? "CRF analysis progress"
-            : readable(task.type)}
+            ? tr("CRF analysis progress")
+            : tr(readable(task.type))}
         </h2>
         <Badge>{pause?.status ?? task.status}</Badge>
       </div>
@@ -1500,8 +1819,10 @@ function TaskAttempt({ task }: { task: Task }) {
           role="status"
           className={`callout ${pause.status === "Paused" ? "needs-input" : ""}`}
         >
-          {pause.status}. Your progress is retained. The encode keeps its queue
-          slot and can be resumed or cancelled.
+          {tr(pause.status)}
+          {tr(
+            ". Your progress is retained. Paused encodes release their encoding slot after confirmation; resuming waits for capacity.",
+          )}
         </p>
       )}
       {task.type === "crf_analysis" ? (
@@ -1512,13 +1833,16 @@ function TaskAttempt({ task }: { task: Task }) {
             <p role="status">{task.progress_detail.phase}</p>
           )}
           <progress
-            aria-label="Task progress"
+            aria-label={tr("Task progress")}
             value={progress.indeterminate ? undefined : progress.percent}
             max="100"
           />
           <div className="section-heading">
-            <span>{progress.label}</span>
-            <small>Attempt {task.attempt}</small>
+            <span>{tr(progress.label)}</span>
+            <small>
+              {tr("Attempt ")}
+              {task.attempt}
+            </small>
           </div>
           {typeof task.progress_detail.tool_percentage === "number" && (
             <p className="muted">
@@ -1528,39 +1852,31 @@ function TaskAttempt({ task }: { task: Task }) {
           )}
           {typeof task.progress_detail.pass_number === "number" && (
             <p className="muted">
-              Pass {task.progress_detail.pass_number} of{" "}
+              {tr("Pass ")}
+              {task.progress_detail.pass_number} {tr("of")}{" "}
               {task.progress_detail.pass_count}
               {typeof task.progress_detail.pass_percentage === "number" &&
-                ` · ${task.progress_detail.pass_percentage.toFixed(1)}% of this pass`}
+                tr(" · {value1}% of this pass", {
+                  value1: task.progress_detail.pass_percentage.toFixed(1),
+                })}
             </p>
           )}
           <div className="metrics">
             {Object.entries(task.progress_detail)
-              .filter(
-                ([k]) =>
-                  ![
-                    "pass_number",
-                    "pass_count",
-                    "pass_percentage",
-                    "phase",
-                    "tool",
-                    "tool_percentage",
-                    "indeterminate",
-                    "progress_basis",
-                    "phase_percentage",
-                  ].includes(k),
-              )
+              .filter(([key]) => progressMetrics.has(key))
               .map(([k, v]) => (
                 <div key={k}>
-                  <small>{readable(k)}</small>
+                  <small>{tr(readable(k))}</small>
                   <strong>
                     {typeof v === "number"
                       ? k.includes("seconds")
                         ? clock(v)
                         : k.endsWith("bytes")
-                          ? `${(v / 1024 / 1024).toFixed(1)} MiB`
+                          ? tr("{value1} MiB", {
+                              value1: (v / 1024 / 1024).toFixed(1),
+                            })
                           : Number.isInteger(v)
-                            ? v.toLocaleString()
+                            ? v.toLocaleString(locale())
                             : v.toFixed(1)
                       : String(v ?? "—")}
                   </strong>
@@ -1576,7 +1892,7 @@ function TaskAttempt({ task }: { task: Task }) {
           disabled={action.isPending}
           onClick={() => action.mutate("retry")}
         >
-          Retry this stage
+          {tr("Retry this stage")}
         </button>
       )}
       <EncodingPauseButton task={task} />
@@ -1586,7 +1902,7 @@ function TaskAttempt({ task }: { task: Task }) {
           disabled={action.isPending || task.cancel_requested}
           onClick={() => action.mutate("cancel")}
         >
-          {task.cancel_requested ? "Cancelling…" : "Cancel task"}
+          {task.cancel_requested ? tr("Cancelling…") : tr("Cancel task")}
         </button>
       )}
       <ErrorBox error={action.error} />
@@ -1607,24 +1923,30 @@ function EncodeStatus({ job }: { job: Job }) {
       {task ? (
         <TaskCard task={task} />
       ) : (
-        <Empty title="No running encode">
-          Choose an encoding target in CRF analysis. You can select tracks while
-          the video encodes.
+        <Empty title={tr("No running encode")}>
+          {tr(
+            "Choose an encoding target in CRF analysis. You can select tracks while the video encodes.",
+          )}
         </Empty>
       )}
-      <EncoderSummary job={job} />
-      <VideoQuality job={job} />
-      <EncodingConfiguration job={job} />
+      <div className="video-results">
+        <EncoderSummary job={job} />
+        <VideoQuality job={job} />
+      </div>
+      <details className="workspace-disclosure">
+        <summary>{tr("Saved configuration & recorded commands")}</summary>
+        <EncodingConfiguration job={job} />
+      </details>
       {job.validation.valid !== undefined && (
         <section>
           <h2>
-            Encode validation{" "}
+            {tr("Encode validation")}{" "}
             <Badge>
               {job.validation.skipped
-                ? "SKIPPED"
+                ? tr("SKIPPED")
                 : job.validation.valid
-                  ? "PASSED"
-                  : "FAILED"}
+                  ? tr("PASSED")
+                  : tr("FAILED")}
             </Badge>
           </h2>
           {job.validation.errors?.map((e) => (
@@ -1635,7 +1957,10 @@ function EncodeStatus({ job }: { job: Job }) {
           {job.validation.warnings?.map((e) => (
             <p key={e}>{e}</p>
           ))}
-          <pre>{JSON.stringify(job.validation.metrics, null, 2)}</pre>
+          <details>
+            <summary>{tr("Validation measurements")}</summary>
+            <pre>{JSON.stringify(job.validation.metrics, null, 2)}</pre>
+          </details>
         </section>
       )}
     </>
@@ -1660,9 +1985,9 @@ function ScreenshotDecoderSettings({ job }: { job: Job }) {
   });
   return (
     <section>
-      <h2>Screenshot decoding</h2>
+      <h2>{tr("Screenshot decoding")}</h2>
       <label>
-        Screenshot scan decoder
+        {tr("Screenshot scan decoder")}
         <select
           value={decoder}
           disabled={running || save.isPending}
@@ -1672,25 +1997,26 @@ function ScreenshotDecoderSettings({ job }: { job: Job }) {
           }}
         >
           <option value="cpu">CPU</option>
-          <option value="cuda">NVIDIA GPU (CPU fallback)</option>
+          <option value="cuda">{tr("NVIDIA GPU (CPU fallback)")}</option>
         </select>
       </label>
       <p className="muted">
-        Applies to the next candidate scan or retry. GPU initialization failures
-        fall back to CPU and are recorded in the task log. Final screenshots use
-        CPU decoding to preserve picture-type labels.
+        {tr(
+          "Applies to the next candidate scan or retry. GPU initialization failures fall back to CPU and are recorded in the task log. Final screenshots use CPU decoding to preserve picture-type labels.",
+        )}
       </p>
       {running && (
         <p className="muted">
-          The current scan is running. To change its decoder, cancel the task,
-          save your choice, then retry the stage.
+          {tr(
+            "The current scan is running. To change its decoder, cancel the task, save your choice, then retry the stage.",
+          )}
         </p>
       )}
       <button
         disabled={running || save.isPending || decoder === current}
         onClick={() => save.mutate()}
       >
-        {save.isPending ? "Saving…" : "Save decoder"}
+        {save.isPending ? tr("Saving…") : tr("Save decoder")}
       </button>
       <ErrorBox error={save.error} />
     </section>
@@ -1718,7 +2044,7 @@ function Gallery({ job }: { job: Job }) {
         <>
           {task && task.status !== "SUCCEEDED" && <TaskCard task={task} />}
           <details className="screenshot-settings">
-            <summary>Screenshot settings and agent transcript</summary>
+            <summary>{tr("Screenshot settings and agent transcript")}</summary>
             <ScreenshotDecoderSettings key={job.id} job={job} />
             <AgentTranscript key={`agent-${job.id}`} job={job} />
           </details>
@@ -1744,25 +2070,26 @@ function JobTaskLog({ job }: { job: Job }) {
         onToggle={(event) => setExpanded(event.currentTarget.open)}
       >
         <summary id="task-log-heading">
-          Task log {task && <Badge>{task.status}</Badge>}
+          {tr("Task log ")}
+          {task && <Badge>{task.status}</Badge>}
         </summary>
         {expanded && (
           <>
             <label>
-              View task log
+              {tr("View task log")}
               <select
-                aria-label="View task log"
+                aria-label={tr("View task log")}
                 value={selectedTask?.id ?? ""}
                 disabled={job.tasks.length === 0}
                 onChange={(e) => setSelected(e.target.value)}
               >
-                <option value="">This page’s task (automatic)</option>
+                <option value="">{tr("This page’s task (automatic)")}</option>
                 {[...job.tasks]
                   .sort((a, b) => b.created_at.localeCompare(a.created_at))
                   .map((t) => (
                     <option key={t.id} value={t.id}>
-                      {readable(t.type)} · attempt {t.attempt} ·{" "}
-                      {readable(t.status)}
+                      {tr(readable(t.type))} {tr("· attempt ")}
+                      {t.attempt} · {tr(readable(t.status))}
                     </option>
                   ))}
               </select>
@@ -1770,15 +2097,16 @@ function JobTaskLog({ job }: { job: Job }) {
             {task ? (
               <>
                 <small>
-                  {readable(task.type)} · attempt {task.attempt}
+                  {tr(readable(task.type))} {tr("· attempt ")}
+                  {task.attempt}
                   {task.status === "RUNNING" &&
-                    " · Live · refreshes every 3 seconds"}
+                    tr(" · Live · refreshes every 3 seconds")}
                 </small>
                 <LogViewer task={task} />
               </>
             ) : (
               <p className="muted">
-                No tasks yet. Logs will appear when processing begins.
+                {tr("No tasks yet. Logs will appear when processing begins.")}
               </p>
             )}
           </>
@@ -1798,10 +2126,10 @@ function LogViewer({ task }: { task: Task }) {
   return (
     <>
       <ErrorBox error={logs.error} />
-      <pre className="logs" aria-label="Task log output">
+      <pre className="logs" aria-label={tr("Task log output")}>
         {logs.isPending
-          ? "Loading task log…"
-          : logs.data?.text || "No log output yet."}
+          ? tr("Loading task log…")
+          : logs.data?.text || tr("No log output yet.")}
       </pre>
     </>
   );

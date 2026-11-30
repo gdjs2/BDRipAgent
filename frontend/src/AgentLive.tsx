@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./api";
@@ -17,6 +18,7 @@ function responseText(text: string) {
 }
 
 export function AgentLive() {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [runs, setRuns] = useState<Conversation[]>([]);
   const [connection, setConnection] = useState("Connecting");
   const [error, setError] = useState("");
@@ -103,22 +105,26 @@ export function AgentLive() {
     }
   }
   const active = [...runs].reverse().find((run) => run.state === "running");
+  const selectedRun =
+    runs.find((run) => run.id === selectedId) ?? runs[runs.length - 1];
   return (
     <div className="agent-live-page">
       <header>
         <div>
-          <div className="eyebrow">SHARED AGENT WORKSPACE</div>
-          <h1>Agent Live</h1>
-          <p>Every prompt. Every response. One live conversation feed.</p>
+          <div className="eyebrow">{tr("SHARED AGENT WORKSPACE")}</div>
+          <h1>{tr("Agent Live")}</h1>
+          <p>
+            {tr("Every prompt. Every response. One live conversation feed.")}
+          </p>
           <Link to="/agent/prompts" className="text-button">
-            Edit agent prompts →
+            {tr("Edit agent prompts →")}
           </Link>
         </div>
         <span
           className={`agent-live-connection ${connection === "Live" ? "connected" : ""}`}
         >
           <i />
-          {connection}
+          {tr(connection)}
         </span>
       </header>
       <section className="agent-live-window">
@@ -126,11 +132,11 @@ export function AgentLive() {
           <div className="agent-live-current">
             <span className="agent-live-avatar">✦</span>
             <div>
-              <strong>{active?.stage ?? "Agent conversations"}</strong>
+              <strong>{active?.stage ?? tr("Agent conversations")}</strong>
               <small>
                 {active
                   ? `${active.title} · ${active.profile}`
-                  : "Recent activity · waiting for the next response"}
+                  : tr("Recent activity · waiting for the next response")}
               </small>
             </div>
           </div>
@@ -138,146 +144,191 @@ export function AgentLive() {
             className={following ? "secondary" : ""}
             aria-pressed={following}
             onClick={() => {
+              setSelectedId(null);
               follow.current = true;
               setFollowing(true);
               if (viewport.current)
                 viewport.current.scrollTop = viewport.current.scrollHeight;
             }}
           >
-            {following ? "Following live" : "↓ Follow live"}
+            {following ? tr("Following live") : tr("↓ Follow live")}
           </button>
         </div>
         {error && (
           <div className="error" role="alert">
-            {error}{" "}
+            {tr(error)}{" "}
             <button
               className="secondary"
               onClick={() => setRetry((value) => value + 1)}
             >
-              Reconnect
+              {tr("Reconnect")}
             </button>
           </div>
         )}
-        <div
-          className="agent-live-feed"
-          ref={viewport}
-          tabIndex={0}
-          aria-label="Agent conversation history"
-          onScroll={() => {
-            const el = viewport.current;
-            if (!el) return;
-            const bottom =
-              el.scrollHeight - el.scrollTop - el.clientHeight < 70;
-            follow.current = bottom;
-            setFollowing(bottom);
-          }}
-        >
-          {more && (
-            <button
-              className="secondary agent-live-older"
-              disabled={loading}
-              onClick={older}
-            >
-              {loading
-                ? "Loading conversations…"
-                : "Load earlier conversations"}
-            </button>
-          )}
-          {!runs.length && (
-            <div className="agent-live-empty">
-              <span>✦</span>
-              <h2>
-                {connection === "Connecting"
-                  ? "Opening the conversation…"
-                  : "Ready when the agent is"}
-              </h2>
-              <p>
-                Subtitle reviews, screenshot selection and track analysis will
-                appear here automatically.
-              </p>
-            </div>
-          )}
-          {runs.map((run) => (
-            <article className="agent-live-conversation" key={run.id}>
-              <div className="agent-live-divider">
-                <span>{run.stage}</span>
-                <time dateTime={run.created_at}>
-                  {new Date(run.created_at).toLocaleString()}
-                </time>
-              </div>
-              <div className="agent-live-context">
-                <Link to={`/jobs/${run.job_id}`}>{run.title}</Link>
-                <span>{run.profile}</span>
-                <span className={`agent-live-state ${run.state}`}>
-                  {run.state === "running"
-                    ? "Responding"
-                    : run.state === "error"
-                      ? "Needs attention"
-                      : "Complete"}
-                </span>
-              </div>
-              <div className="agent-live-prompt">
-                <div className="agent-live-role">
-                  PROMPT <span>Application → agent</span>
-                  {run.prompt_key && (
-                    <Link
-                      to={`/agent/prompts?task=${encodeURIComponent(run.prompt_key)}`}
-                    >
-                      Edit instructions · revision {run.prompt_revision ?? 0}
-                    </Link>
+        <div className="agent-conversation-workspace">
+          <aside
+            className="agent-conversation-list"
+            aria-label={tr("Conversations")}
+          >
+            <div className="eyebrow">{tr("CONVERSATIONS")}</div>
+            {[...runs].reverse().map((run) => (
+              <button
+                key={run.id}
+                className={`secondary ${selectedRun?.id === run.id ? "selected" : ""}`}
+                aria-pressed={selectedRun?.id === run.id}
+                onClick={() => {
+                  setSelectedId(run.id);
+                  follow.current = false;
+                  setFollowing(false);
+                  if (viewport.current) viewport.current.scrollTop = 0;
+                }}
+              >
+                <small>
+                  {run.stage} ·{" "}
+                  {tr(
+                    run.state === "running"
+                      ? "Responding"
+                      : run.state === "error"
+                        ? "Needs attention"
+                        : "Complete",
                   )}
-                </div>
-                <pre>
-                  {run.prompt.length > 420
-                    ? run.prompt.slice(0, 420) + "…"
-                    : run.prompt || "Loading prompt…"}
-                </pre>
-                {run.prompt.length > 420 && (
-                  <details>
-                    <summary>
-                      Read full prompt · {run.prompt.length.toLocaleString()}{" "}
-                      characters
-                    </summary>
-                    <pre>{run.prompt}</pre>
-                  </details>
-                )}
-                {!!run.images.length && (
-                  <small>
-                    {run.images.length} image attachments ·{" "}
-                    {run.images.join(", ")}
-                  </small>
-                )}
+                </small>
+                <strong>{run.title}</strong>
+                <span>
+                  {run.profile} ·{" "}
+                  {new Date(run.created_at).toLocaleString(locale())}
+                </span>
+              </button>
+            ))}
+            {more && (
+              <button className="secondary" disabled={loading} onClick={older}>
+                {loading
+                  ? tr("Loading conversations…")
+                  : tr("Load earlier conversations")}
+              </button>
+            )}
+          </aside>
+          <div
+            className="agent-live-feed"
+            ref={viewport}
+            tabIndex={0}
+            aria-label={tr("Agent conversation history")}
+            onScroll={() => {
+              const el = viewport.current;
+              if (!el) return;
+              const bottom =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 70;
+              follow.current = bottom;
+              setFollowing(bottom);
+            }}
+          >
+            {!runs.length && (
+              <div className="agent-live-empty">
+                <span>✦</span>
+                <h2>
+                  {connection === "Connecting"
+                    ? tr("Opening the conversation…")
+                    : tr("Ready when the agent is")}
+                </h2>
+                <p>
+                  {tr(
+                    "Subtitle reviews, screenshot selection and track analysis will appear here automatically.",
+                  )}
+                </p>
               </div>
-              <div className="agent-live-response">
-                <div className="agent-live-role">
-                  ✦ AGENT{" "}
-                  <span>
-                    {run.state === "running"
-                      ? "Streaming response"
-                      : "Response"}
-                  </span>
-                </div>
-                {run.messages.map((message) => (
-                  <pre key={message.id}>{responseText(message.text)}</pre>
-                ))}
-                {!run.messages.length && (
-                  <p className="muted">
-                    {run.state === "running"
-                      ? "The agent is reviewing the prompt…"
-                      : "No response text was recorded."}
-                  </p>
-                )}
-                <div className={`agent-live-status ${run.state}`} role="status">
-                  {run.state === "running" && <i />}
-                  {run.status}
-                </div>
-              </div>
-            </article>
-          ))}
+            )}
+            {runs
+              .filter((run) => run.id === selectedRun?.id)
+              .map((run) => (
+                <article className="agent-live-conversation" key={run.id}>
+                  <div className="agent-live-divider">
+                    <span>{run.stage}</span>
+                    <time dateTime={run.created_at}>
+                      {new Date(run.created_at).toLocaleString(locale())}
+                    </time>
+                  </div>
+                  <div className="agent-live-context">
+                    <Link to={`/jobs/${run.job_id}`}>{run.title}</Link>
+                    <span>{run.profile}</span>
+                    <span className={`agent-live-state ${run.state}`}>
+                      {run.state === "running"
+                        ? tr("Responding")
+                        : run.state === "error"
+                          ? tr("Needs attention")
+                          : tr("Complete")}
+                    </span>
+                  </div>
+                  <div className="agent-live-prompt">
+                    <div className="agent-live-role">
+                      {tr("PROMPT ")}
+                      <span>{tr("Application → agent")}</span>
+                      {run.prompt_key && (
+                        <Link
+                          to={`/agent/prompts?task=${encodeURIComponent(run.prompt_key)}`}
+                        >
+                          {tr("Edit instructions · revision ")}
+                          {run.prompt_revision ?? 0}
+                        </Link>
+                      )}
+                    </div>
+                    <pre>
+                      {run.prompt.length > 420
+                        ? run.prompt.slice(0, 420) + "…"
+                        : run.prompt || tr("Loading prompt…")}
+                    </pre>
+                    {run.prompt.length > 420 && (
+                      <details>
+                        <summary>
+                          {tr("Read full prompt · ")}
+                          {run.prompt.length.toLocaleString(locale())}{" "}
+                          {tr("characters")}
+                        </summary>
+                        <pre>{run.prompt}</pre>
+                      </details>
+                    )}
+                    {!!run.images.length && (
+                      <small>
+                        {run.images.length} {tr("image attachments ·")}{" "}
+                        {run.images.join(", ")}
+                      </small>
+                    )}
+                  </div>
+                  <div className="agent-live-response">
+                    <div className="agent-live-role">
+                      {tr("✦ AGENT")}{" "}
+                      <span>
+                        {run.state === "running"
+                          ? tr("Streaming response")
+                          : tr("Response")}
+                      </span>
+                    </div>
+                    {run.messages.map((message) => (
+                      <pre key={message.id}>{responseText(message.text)}</pre>
+                    ))}
+                    {!run.messages.length && (
+                      <p className="muted">
+                        {run.state === "running"
+                          ? tr("The agent is reviewing the prompt…")
+                          : tr("No response text was recorded.")}
+                      </p>
+                    )}
+                    <div
+                      className={`agent-live-status ${run.state}`}
+                      role="status"
+                    >
+                      {run.state === "running" && <i />}
+                      {tr(run.status)}
+                    </div>
+                  </div>
+                </article>
+              ))}
+          </div>
         </div>
         <div className="agent-live-footer">
-          <span>Prompts and responses are saved automatically.</span>
-          <span>{runs.length} conversations loaded</span>
+          <span>{tr("Prompts and responses are saved automatically.")}</span>
+          <span>
+            {runs.length} {tr("conversations loaded")}
+          </span>
         </div>
       </section>
     </div>

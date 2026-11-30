@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
@@ -51,19 +52,29 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
   const queued = task?.status === "QUEUED";
   return (
     <section
-      aria-label={replacement ? "Re-encode video" : "Adjust encoding target"}
+      aria-label={
+        replacement ? tr("Re-encode video") : tr("Adjust encoding target")
+      }
     >
-      <h2>{replacement ? "Re-encode video" : "Adjust encoding target"}</h2>
+      <h2>
+        {replacement ? tr("Re-encode video") : tr("Adjust encoding target")}
+      </h2>
       <p className="muted">
         {replacement
-          ? "Queue a replacement with a new CRF or bitrate. Existing video and release files remain available until replaced. Validation, screenshot review and release generation must run again; track selections and release details are retained."
+          ? tr(
+              "Queue a replacement with a new CRF or bitrate. Existing video and release files remain available until replaced. Validation, screenshot review and release generation must run again; track selections and release details are retained.",
+            )
           : queued
-            ? "Changes apply when this queued encode starts. Its queue position and hold setting stay the same."
-            : "Save your new target, then use Retry this stage below to restart encoding. Saving keeps this job stopped."}
+            ? tr(
+                "Changes apply when this queued encode starts. Its queue position and hold setting stay the same.",
+              )
+            : tr(
+                "Save your new target, then use Retry this stage below to restart encoding. Saving keeps this job stopped.",
+              )}
       </p>
       {replacement && !job.reencode?.available && (
         <p role="status">
-          {job.reencode?.reason ?? "Re-encoding is unavailable."}
+          {job.reencode?.reason ?? tr("Re-encoding is unavailable.")}
         </p>
       )}
       <form
@@ -74,9 +85,9 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
         }}
       >
         <label>
-          Rate control
+          {tr("Rate control")}
           <select
-            aria-label="Rate control"
+            aria-label={tr("Rate control")}
             value={rateControl}
             disabled={save.isPending}
             onChange={(event) => {
@@ -84,13 +95,13 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
               save.reset();
             }}
           >
-            <option value="crf">Constant quality (CRF)</option>
-            <option value="bitrate">Average bitrate (2-pass)</option>
+            <option value="crf">{tr("Constant quality (CRF)")}</option>
+            <option value="bitrate">{tr("Average bitrate (2-pass)")}</option>
           </select>
         </label>
         {rateControl === "bitrate" ? (
           <label>
-            Target video bitrate (Mbps)
+            {tr("Target video bitrate (Mbps)")}
             <input
               type="number"
               required
@@ -131,22 +142,22 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
           }
         >
           {save.isPending
-            ? "Saving…"
+            ? tr("Saving…")
             : replacement
-              ? "Queue re-encode"
-              : "Save encoding target"}
+              ? tr("Queue re-encode")
+              : tr("Save encoding target")}
         </button>
       </form>
       {save.error && (
         <p className="error" role="alert">
-          {save.error.message}
+          {tr(save.error.message)}
         </p>
       )}
       {save.isSuccess && (
         <p role="status">
           {queued
-            ? "Target saved for the queued encode."
-            : "Target saved. Retry this stage when ready."}
+            ? tr("Target saved for the queued encode.")
+            : tr("Target saved. Retry this stage when ready.")}
         </p>
       )}
     </section>

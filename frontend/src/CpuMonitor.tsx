@@ -1,3 +1,5 @@
+import { t as tr } from "./i18n";
+import { Icon } from "./Icon";
 import {
   useEffect,
   useLayoutEffect,
@@ -15,7 +17,6 @@ type CpuSample = {
   percent: number | null;
   cores: { id: number; percent: number | null }[];
   logical_cores: number;
-  frequency_mhz?: number | null;
   load_average?: {
     one_minute: number;
     five_minutes: number;
@@ -56,7 +57,6 @@ export function CpuMonitor() {
   const available = sample?.available === true && !stats.error && !stale;
   const value = available ? sample.percent : null;
   const load = !stats.error && !stale ? sample?.load_average : null;
-  const frequency = !stats.error && !stale ? sample?.frequency_mhz : null;
   const status = stats.isPending
     ? "Connecting…"
     : stale
@@ -132,14 +132,14 @@ export function CpuMonitor() {
       className={`cpu-monitor ${expanded ? "is-expanded" : "is-folded"}`}
       style={position}
       role="region"
-      aria-label="CPU monitor"
+      aria-label={tr("CPU monitor")}
     >
       <div className="cpu-monitor-bar">
         <button
           type="button"
           className="cpu-move"
-          aria-label="Move CPU monitor"
-          title="Drag to move; use arrow keys to reposition"
+          aria-label={tr("Move CPU monitor")}
+          title={tr("Drag to move; use arrow keys to reposition")}
           onPointerDown={(event) => {
             if (event.button !== 0 || !event.isPrimary) return;
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -190,14 +190,20 @@ export function CpuMonitor() {
           className="cpu-toggle"
           aria-expanded={expanded}
           aria-controls="cpu-monitor-body"
-          aria-label={expanded ? "Collapse CPU monitor" : "Expand CPU monitor"}
+          aria-label={
+            expanded ? tr("Collapse CPU monitor") : tr("Expand CPU monitor")
+          }
           onClick={() => setExpanded(!expanded)}
         >
           <span className={`cpu-live-dot ${available ? "is-live" : ""}`} />
           <span>CPU</span>
           <strong>{percent(value)}</strong>
           <span className="cpu-chevron" aria-hidden="true">
-            {expanded ? "⌄" : "⌃"}
+            <Icon
+              name="chevron"
+              size={14}
+              style={{ transform: `rotate(${expanded ? 90 : -90}deg)` }}
+            />
           </span>
         </button>
       </div>
@@ -205,17 +211,19 @@ export function CpuMonitor() {
         <div id="cpu-monitor-body" className="cpu-monitor-body">
           <div className="cpu-overview">
             <div>
-              <span>Server CPU</span>
+              <span>{tr("Server CPU")}</span>
               <strong>{percent(value)}</strong>
             </div>
             <small>
-              {available ? `${sample.logical_cores} logical cores` : status}
+              {available
+                ? tr("{value1} logical cores", { value1: sample.logical_cores })
+                : tr(status)}
             </small>
           </div>
           <div
             className={`cpu-total-track ${value == null ? "" : `cpu-load-${cpuLoad(value)}`}`}
             role="meter"
-            aria-label="Overall CPU utilization"
+            aria-label={tr("Overall CPU utilization")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={value ?? undefined}
@@ -224,32 +232,20 @@ export function CpuMonitor() {
             <i style={{ width: `${value ?? 0}%` }} />
           </div>
           <div
-            className="cpu-frequency"
-            aria-label="Average CPU frequency"
-            title="Current frequency averaged across the logical cores reported by the host."
-          >
-            <span>Average frequency</span>
-            <strong>
-              {frequency != null &&
-              Number.isFinite(frequency) &&
-              frequency > 0 ? (
-                <>
-                  {(frequency / 1000).toFixed(2)} <small>GHz</small>
-                </>
-              ) : (
-                "Unavailable"
-              )}
-            </strong>
-          </div>
-          <div
             className="cpu-load-average"
             role="group"
-            aria-label="System load averages"
+            aria-label={tr("System load averages")}
           >
             <div className="cpu-load-heading">
-              <span>Load average</span>
-              <small title="Average number of runnable tasks or tasks waiting for I/O. A load near the logical core count can indicate full capacity.">
-                {available ? `${sample.logical_cores} cores` : "System load"}
+              <span>{tr("Load average")}</span>
+              <small
+                title={tr(
+                  "Average number of runnable tasks or tasks waiting for I/O. A load near the logical core count can indicate full capacity.",
+                )}
+              >
+                {available
+                  ? tr("{value1} cores", { value1: sample.logical_cores })
+                  : tr("System load")}
               </small>
             </div>
             <dl>
@@ -261,7 +257,7 @@ export function CpuMonitor() {
                 ] as const
               ).map(([label, average]) => (
                 <div key={label}>
-                  <dt>{label}</dt>
+                  <dt>{tr(label)}</dt>
                   <dd>
                     {average != null && Number.isFinite(average)
                       ? average.toFixed(2)
@@ -273,7 +269,10 @@ export function CpuMonitor() {
           </div>
           <CpuHistory points={history} />
           {available && (
-            <div className="cpu-core-grid" aria-label="Per-core utilization">
+            <div
+              className="cpu-core-grid"
+              aria-label={tr("Per-core utilization")}
+            >
               {sample.cores.map((core) => (
                 <div
                   className="cpu-core"
@@ -284,7 +283,10 @@ export function CpuMonitor() {
                   aria-valuemax={100}
                   aria-valuenow={core.percent ?? undefined}
                   aria-valuetext={percent(core.percent)}
-                  title={`CPU ${core.id}: ${percent(core.percent)}`}
+                  title={tr("CPU {value1}: {value2}", {
+                    value1: core.id,
+                    value2: percent(core.percent),
+                  })}
                 >
                   <span>{core.id}</span>
                   <strong>{percent(core.percent)}</strong>
@@ -296,8 +298,8 @@ export function CpuMonitor() {
             </div>
           )}
           <div className="cpu-monitor-foot">
-            <span>{status}</span>
-            <span>Whole server</span>
+            <span>{tr(status)}</span>
+            <span>{tr("Whole server")}</span>
           </div>
         </div>
       )}

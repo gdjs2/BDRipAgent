@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, clock } from "./api";
@@ -44,12 +45,12 @@ export function FinalMedia({ job }: { job: Job }) {
   return (
     <section className="final-media">
       <div className="section-heading">
-        <h2>Final video</h2>
-        <span className="muted">Preview & media information</span>
+        <h2>{tr("Final video")}</h2>
+        <span className="muted">{tr("Preview & media information")}</span>
       </div>
       {movies.length > 1 && (
         <label>
-          Video file
+          {tr("Video file")}
           <select
             value={current.id}
             onChange={(e) => setSelected(e.target.value)}
@@ -58,8 +59,8 @@ export function FinalMedia({ job }: { job: Job }) {
               <option key={file.id} value={file.id}>
                 {file.path.split("/").pop()} ·{" "}
                 {file.artifact_type === "RELEASE_MEDIA"
-                  ? "Release copy"
-                  : "Remuxed video"}
+                  ? tr("Release copy")
+                  : tr("Remuxed video")}
               </option>
             ))}
           </select>
@@ -85,30 +86,31 @@ function MediaDetails({ file }: { file: Artifact }) {
       <p className="artifact-path">{file.path.split("/").pop()}</p>
       {info.data?.display_transform && (
         <p className="muted">
-          {info.data.display_transform}. The downloadable video retains HDR.
+          {info.data.display_transform}
+          {tr(". The downloadable video retains HDR.")}
         </p>
       )}
       <p className="muted">
-        Compatibility preview, up to 720p with stereo audio. Selected subtitles
-        are rendered into the preview. The downloadable MKV retains its original
-        quality and tracks.
+        {tr(
+          "Compatibility preview, up to 720p with stereo audio. Selected subtitles are rendered into the preview. The downloadable MKV retains its original quality and tracks.",
+        )}
       </p>
       <div className="screenshot-actions">
         <button type="button" onClick={() => setPlaying((value) => !value)}>
-          {playing ? "Close video preview" : "Open video preview"}
+          {playing ? tr("Close video preview") : tr("Open video preview")}
         </button>
         <a className="button secondary" href={`/api/artifacts/${file.id}`}>
-          Download MKV
+          {tr("Download MKV")}
         </a>
       </div>
       {(playing || showInfo) && info.isPending && (
-        <p role="status">Reading video tracks and MediaInfo…</p>
+        <p role="status">{tr("Reading video tracks and MediaInfo…")}</p>
       )}
       {info.error && (
         <p className="error" role="alert">
-          {info.error.message}{" "}
+          {tr(info.error.message)}{" "}
           <button className="secondary" onClick={() => info.refetch()}>
-            Retry media information
+            {tr("Retry media information")}
           </button>
         </p>
       )}
@@ -118,14 +120,14 @@ function MediaDetails({ file }: { file: Artifact }) {
         open={showInfo}
         onToggle={(event) => setShowInfo(event.currentTarget.open)}
       >
-        <summary>MediaInfo · text report</summary>
+        <summary>{tr("MediaInfo · text report")}</summary>
         {info.data && (
           <>
-            <pre tabIndex={0} aria-label="MediaInfo text report">
+            <pre tabIndex={0} aria-label={tr("MediaInfo text report")}>
               {info.data.text}
             </pre>
             {info.data.truncated && (
-              <p className="muted">Report limited to 1 MiB.</p>
+              <p className="muted">{tr("Report limited to 1 MiB.")}</p>
             )}
           </>
         )}
@@ -232,21 +234,21 @@ function Player({ file, info }: { file: Artifact; info: MediaInfo }) {
         controls
         playsInline
         preload="metadata"
-        aria-label="Final video preview"
+        aria-label={tr("Final video preview")}
         onWaiting={() => setLoading(true)}
         onPlaying={() => setLoading(false)}
         onCanPlay={() => setLoading(false)}
       />
-      {loading && <p role="status">Preparing preview…</p>}
+      {loading && <p role="status">{tr("Preparing preview…")}</p>}
       {error && (
         <p role="alert" className="error">
-          {error}{" "}
+          {tr(error)}{" "}
           <button
             type="button"
             className="secondary"
             onClick={() => setRetry((value) => value + 1)}
           >
-            Retry playback
+            {tr("Retry playback")}
           </button>
         </p>
       )}
@@ -260,24 +262,24 @@ function Player({ file, info }: { file: Artifact; info: MediaInfo }) {
         ).map(([kind, selected, update]) => (
           <label key={kind}>
             {kind === "subtitle"
-              ? "Subtitles"
+              ? tr("Subtitles")
               : kind === "audio"
-                ? "Audio track"
-                : "Video track"}
+                ? tr("Audio track")
+                : tr("Video track")}
             <select
               aria-label={
                 kind === "subtitle"
-                  ? "Subtitles"
+                  ? tr("Subtitles")
                   : kind === "audio"
-                    ? "Audio track"
-                    : "Video track"
+                    ? tr("Audio track")
+                    : tr("Video track")
               }
               value={selected}
               onChange={(e) => update(Number(e.target.value))}
             >
               {kind !== "video" && (
                 <option value={-1}>
-                  {kind === "subtitle" ? "Off" : "No audio"}
+                  {kind === "subtitle" ? tr("Off") : tr("No audio")}
                 </option>
               )}
               {info.tracks
@@ -286,17 +288,19 @@ function Player({ file, info }: { file: Artifact; info: MediaInfo }) {
                   <option key={t.index} value={t.index} disabled={!t.supported}>
                     #{t.index} · {t.name}
                     {t.width ? ` · ${t.width}×${t.height}` : ""}
-                    {t.channels ? ` · ${t.channels} ch` : ""}
-                    {!t.supported ? " (preview unavailable)" : ""}
+                    {t.channels
+                      ? tr(" · {value1} ch", { value1: t.channels })
+                      : ""}
+                    {!t.supported ? tr(" (preview unavailable)") : ""}
                   </option>
                 ))}
             </select>
           </label>
         ))}
         <label>
-          Playback speed
+          {tr("Playback speed")}
           <select
-            aria-label="Playback speed"
+            aria-label={tr("Playback speed")}
             defaultValue="1"
             onChange={(e) => {
               speed.current = Number(e.target.value);
@@ -312,7 +316,7 @@ function Player({ file, info }: { file: Artifact; info: MediaInfo }) {
         </label>
         {info.chapters.length > 0 && (
           <label>
-            Chapter
+            {tr("Chapter")}
             <select
               defaultValue=""
               onChange={(e) => {
@@ -320,7 +324,7 @@ function Player({ file, info }: { file: Artifact; info: MediaInfo }) {
                   ref.current.currentTime = Number(e.target.value);
               }}
             >
-              <option value="">Jump to chapter…</option>
+              <option value="">{tr("Jump to chapter…")}</option>
               {info.chapters.map((chapter, index) => (
                 <option key={index} value={chapter.start}>
                   {clock(chapter.start)} · {chapter.title}

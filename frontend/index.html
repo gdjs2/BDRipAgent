@@ -3,7 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101214" />
+    <meta name="theme-color" content="#f7f8fc" />
+    <script>
+      // Apply appearance before styles load, including on login and deep links.
+      try {
+        var savedTheme = localStorage.getItem("bdrip.ui.theme");
+        document.documentElement.dataset.theme = ["light", "dark", "system"].includes(savedTheme) ? savedTheme : "system";
+      } catch (_) { document.documentElement.dataset.theme = "system"; }
+    </script>
     <title>BDRip Agent</title>
   </head>
   <body>

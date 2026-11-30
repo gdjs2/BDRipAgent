@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, size, uploadAudio } from "./api";
@@ -65,39 +66,41 @@ export function AudioUpload({
   const busy = disabled || upload.isPending || action.isPending;
   const fileError =
     files.length > 32
-      ? "Choose up to 32 audio files at a time."
+      ? tr("Choose up to 32 audio files at a time.")
       : files
           .map((file) =>
             !formats
               .split(",")
               .some((ext) => file.name.toLowerCase().endsWith(ext))
-              ? `${file.name}: unsupported audio format.`
+              ? tr("{filename}: unsupported audio format.", {
+                  filename: file.name,
+                })
               : !file.size
-                ? `${file.name}: this file is empty.`
+                ? tr("{filename}: this file is empty.", { filename: file.name })
                 : file.size > 16 * 1024 ** 3
-                  ? `${file.name}: exceeds the 16 GB limit.`
+                  ? tr("{filename}: exceeds the 16 GB limit.", {
+                      filename: file.name,
+                    })
                   : "",
           )
           .find(Boolean);
   return (
     <details className="audio-upload">
       <summary>
-        Add audio from files{" "}
+        {tr("Add audio from files")}{" "}
         <span className="muted">
-          AC3 · DTS · TrueHD · FLAC · WAV · AAC · MKA
+          {tr("AC3 · DTS · TrueHD · FLAC · WAV · AAC · MKA")}
         </span>
       </summary>
       <p>
-        Upload one or more files, each containing a single audio track. The
-        agent reviews local audio evidence, identifies language and roles such
-        as commentary or audio description, and suggests names and flags.
-        Reviewed tracks remain unselected until you choose them.
+        {tr(
+          "Upload one or more files, each containing a single audio track. The agent reviews local audio evidence, identifies language and roles such as commentary or audio description, and suggests names and flags. Reviewed tracks remain unselected until you choose them.",
+        )}
       </p>
       <p className="muted">
-        Files are shared across encodes of this source and retained for
-        remuxing. Audio is copied without re-encoding. Timing is used as
-        supplied; check synchronization and use audio from the same cut of the
-        movie.
+        {tr(
+          "Files are shared across encodes of this source and retained for remuxing. Audio is copied without re-encoding. Timing is used as supplied; check synchronization and use audio from the same cut of the movie.",
+        )}
       </p>
       <form
         onSubmit={(event) => {
@@ -106,7 +109,7 @@ export function AudioUpload({
         }}
       >
         <label>
-          Audio files
+          {tr("Audio files")}
           <input
             ref={input}
             type="file"
@@ -119,8 +122,9 @@ export function AudioUpload({
             }}
           />
           <small>
-            Up to 32 files per batch, 16 GB per file. Containers must contain
-            one audio track only.
+            {tr(
+              "Up to 32 files per batch, 16 GB per file. Containers must contain one audio track only.",
+            )}
           </small>
         </label>
         {!!files.length && (
@@ -134,8 +138,8 @@ export function AudioUpload({
         )}
         <button type="submit" disabled={busy || !files.length || !!fileError}>
           {upload.isPending
-            ? "Uploading & queuing review…"
-            : "Upload & review audio"}
+            ? tr("Uploading & queuing review…")
+            : tr("Upload & review audio")}
         </button>
         {upload.isPending && (
           <div role="status">
@@ -143,53 +147,58 @@ export function AudioUpload({
             <progress
               max={100}
               value={progress !== null && progress < 100 ? progress : undefined}
-              aria-label="Audio upload progress"
+              aria-label={tr("Audio upload progress")}
             />
             <small>
               {progress === 100
-                ? "Validating audio file…"
+                ? tr("Validating audio file…")
                 : progress === null
-                  ? "Uploading…"
-                  : `${Math.round(progress)}% uploaded`}
+                  ? tr("Uploading…")
+                  : tr("{value1}% uploaded", { value1: Math.round(progress) })}
             </small>
           </div>
         )}
         {(fileError || upload.error) && (
           <p className="error" role="alert">
-            {fileError || upload.error?.message}
+            {fileError || (upload.error && tr(upload.error.message))}
           </p>
         )}
         {upload.isSuccess && (
           <p role="status">
-            Audio uploads received. Review status appears below; choose the
-            resulting tracks after review finishes.
+            {tr(
+              "Audio uploads received. Review status appears below; choose the resulting tracks after review finishes.",
+            )}
           </p>
         )}
       </form>
       {imports.length > 0 && (
         <div className="subtitle-imports">
-          <h4>Uploaded audio reviews</h4>
+          <h4>{tr("Uploaded audio reviews")}</h4>
           {imports.map((item) => (
             <div className="callout" key={item.id}>
               <strong>{item.filename}</strong>{" "}
               <span
                 className={`badge ${["FAILED", "CANCELLED"].includes(item.status) ? "needs-input" : item.status === "SUCCEEDED" ? "succeeded" : "running"}`}
               >
-                {item.status === "UPLOADED" ? "Awaiting review" : item.status}
+                {item.status === "UPLOADED"
+                  ? tr("Awaiting review")
+                  : item.status}
               </span>
               <p>
                 {item.error ||
                   item.detail?.phase ||
                   (item.status === "SUCCEEDED"
-                    ? "Reviewed. Select the audio track below to include it."
-                    : "Waiting for audio review")}
+                    ? tr(
+                        "Reviewed. Select the audio track below to include it.",
+                      )
+                    : tr("Waiting for audio review"))}
               </p>
               <div className="screenshot-actions">
                 <a
                   href={`/api/jobs/${job.id}/audio/uploads/${item.id}/download`}
                   download
                 >
-                  Download uploaded audio
+                  {tr("Download uploaded audio")}
                 </a>
                 {item.status === "UPLOADED" && (
                   <button
@@ -199,7 +208,7 @@ export function AudioUpload({
                       action.mutate({ path: `/jobs/${job.id}/audio/review` })
                     }
                   >
-                    Review pending audio
+                    {tr("Review pending audio")}
                   </button>
                 )}
                 {["FAILED", "CANCELLED"].includes(item.status) &&
@@ -211,7 +220,7 @@ export function AudioUpload({
                         action.mutate({ path: `/tasks/${item.task_id}/retry` })
                       }
                     >
-                      Retry audio review
+                      {tr("Retry audio review")}
                     </button>
                   )}
                 {["QUEUED", "RUNNING"].includes(item.status) &&
@@ -223,7 +232,7 @@ export function AudioUpload({
                         action.mutate({ path: `/tasks/${item.task_id}/cancel` })
                       }
                     >
-                      Cancel audio review
+                      {tr("Cancel audio review")}
                     </button>
                   )}
                 {!["QUEUED", "RUNNING"].includes(item.status) && (
@@ -236,16 +245,18 @@ export function AudioUpload({
                     }
                     onClick={() => setConfirm(item.id)}
                   >
-                    Remove audio upload
+                    {tr("Remove audio upload")}
                   </button>
                 )}
               </div>
               {confirm === item.id && (
                 <div role="alert">
                   <p>
-                    Remove {item.filename} from all encodes of this source?
-                    Existing output files retain their current audio until
-                    remuxed. Stored uploads are retained.
+                    {tr("Remove ")}
+                    {item.filename}{" "}
+                    {tr(
+                      "from all encodes of this source? Existing output files retain their current audio until remuxed. Stored uploads are retained.",
+                    )}
                   </p>
                   <div className="screenshot-actions">
                     <button
@@ -258,14 +269,14 @@ export function AudioUpload({
                         })
                       }
                     >
-                      Confirm removal
+                      {tr("Confirm removal")}
                     </button>
                     <button
                       className="secondary"
                       disabled={action.isPending}
                       onClick={() => setConfirm(null)}
                     >
-                      Keep audio
+                      {tr("Keep audio")}
                     </button>
                   </div>
                 </div>
@@ -276,7 +287,7 @@ export function AudioUpload({
       )}
       {action.error && (
         <p className="error" role="alert">
-          {action.error.message}
+          {tr(action.error.message)}
         </p>
       )}
     </details>

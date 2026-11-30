@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "./api";
@@ -34,30 +35,32 @@ export function ReleaseNaming({
   return (
     <div className="release-naming">
       <p className="muted">
-        The naming agent starts automatically after PT-Gen extracts movie
-        information. Names use / without spaces or regional labels. Your changes
-        stay editable. <Link to="/agent/prompts">Edit naming instructions</Link>
-        .
+        {tr(
+          "The naming agent starts automatically after PT-Gen extracts movie information. Names use / without spaces or regional labels. Your changes stay editable. ",
+        )}
+        <Link to="/agent/prompts">{tr("Edit naming instructions")}</Link>.
       </p>
       {busy && (
         <p role="status">
           {task.status === "QUEUED"
-            ? "Movie information and naming queued…"
-            : task.progress_detail?.phase || "Generating Chinese release name…"}
+            ? tr("Movie information and naming queued…")
+            : task.progress_detail?.phase ||
+              tr("Generating Chinese release name…")}
         </p>
       )}
       {task && ["FAILED", "CANCELLED"].includes(task.status) && (
         <p className="attention-text" role="status">
-          Automatic naming{" "}
-          {task.status === "FAILED" ? "failed" : "was cancelled"}.
-          {task.error_message ? ` ${task.error_message}` : ""} You can retry or
-          enter the name yourself.
+          {tr("Automatic naming")}{" "}
+          {task.status === "FAILED" ? tr("failed") : tr("was cancelled")}.
+          {task.error_message ? ` ${task.error_message}` : ""}{" "}
+          {tr("You can retry or enter the name yourself.")}
         </p>
       )}
       {result?.needs_review && (
         <p className="attention-text" role="status">
-          The naming agent needs your review. Enter a name or check the movie
-          information and try again.
+          {tr(
+            "The naming agent needs your review. Enter a name or check the movie information and try again.",
+          )}
         </p>
       )}
       {result?.warnings.map((warning, index) => (
@@ -68,7 +71,7 @@ export function ReleaseNaming({
       {proposed && proposed !== name && (
         <div>
           <label>
-            Suggested Chinese name
+            {tr("Suggested Chinese name")}
             <input readOnly value={proposed} />
           </label>
           <button
@@ -77,21 +80,23 @@ export function ReleaseNaming({
             disabled={disabled || busy}
             onClick={() => onApply(proposed)}
           >
-            Use suggested Chinese name
+            {tr("Use suggested Chinese name")}
           </button>
           <p className="muted">
-            Your current name is kept until you choose this suggestion.
+            {tr("Your current name is kept until you choose this suggestion.")}
           </p>
         </div>
       )}
       {proposed && proposed === name && (
         <p className="muted" role="status">
-          Chinese name generated. Review it and save your release details.
+          {tr(
+            "Chinese name generated. Review it and save your release details.",
+          )}
         </p>
       )}
       {result?.evidence.length ? (
         <details>
-          <summary>Naming sources</summary>
+          <summary>{tr("Naming sources")}</summary>
           {result.evidence.map((item, index) => (
             <p key={index}>{item.source_excerpt}</p>
           ))}
@@ -109,14 +114,14 @@ export function ReleaseNaming({
         onClick={() => generate.mutate()}
       >
         {task && ["FAILED", "CANCELLED"].includes(task.status)
-          ? "Retry Chinese naming"
+          ? tr("Retry Chinese naming")
           : result
-            ? "Regenerate Chinese name"
-            : "Generate Chinese name"}
+            ? tr("Regenerate Chinese name")
+            : tr("Generate Chinese name")}
       </button>
       {generate.error && (
         <p className="error" role="alert">
-          {generate.error.message}
+          {tr(generate.error.message)}
         </p>
       )}
       <AgentTranscript job={job} naming />

@@ -1,3 +1,4 @@
+import { t as tr, locale } from "./i18n";
 import { FinalMedia } from "./MediaPreview";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -40,17 +41,21 @@ export function Artifacts({ job }: { job: Job }) {
       <ArtifactArchive job={job} />
       <section className="artifacts-panel">
         <div className="section-heading">
-          <h2>Generated artifacts</h2>
-          <span>{job.artifacts.length} files</span>
+          <h2>{tr("Generated artifacts")}</h2>
+          <span>
+            {job.artifacts.length} {tr("files")}
+          </span>
         </div>
         <p>
-          Find release files, media, analysis reports, and logs. Read generated
-          text in the <Link to={`/jobs/${job.id}/release`}>Release tab</Link>.
+          {tr(
+            "Find release files, media, analysis reports, and logs. Read generated text in the ",
+          )}
+          <Link to={`/jobs/${job.id}/release`}>{tr("Release tab")}</Link>.
         </p>
         <div
           className="artifact-filters"
           role="group"
-          aria-label="Artifact categories"
+          aria-label={tr("Artifact categories")}
         >
           {groups.map((name) => (
             <button
@@ -63,12 +68,12 @@ export function Artifacts({ job }: { job: Job }) {
                 setLimit(20);
               }}
             >
-              {name}
+              {tr(name)}
             </button>
           ))}
         </div>
         <label>
-          Find a file
+          {tr("Find a file")}
           <input
             type="search"
             value={search}
@@ -76,7 +81,7 @@ export function Artifacts({ job }: { job: Job }) {
               setSearch(e.target.value);
               setLimit(20);
             }}
-            placeholder="Search names or file types"
+            placeholder={tr("Search names or file types")}
           />
         </label>
         <div className="artifact-list">
@@ -85,17 +90,21 @@ export function Artifacts({ job }: { job: Job }) {
               <div className="grow">
                 <strong>{file.path.split("/").pop()}</strong>
                 <small>
-                  {readable(file.artifact_type)} · {size(file.size)}
+                  {tr(readable(file.artifact_type))} · {size(file.size)}
                 </small>
                 {file.info?.backup && (
                   <small className="backup-expiry">
                     {file.info.backup.expires_at
-                      ? `Backup · expires ${new Date(file.info.backup.expires_at).toLocaleString()}`
-                      : "Backup · kept until manually deleted"}
+                      ? tr("Backup · expires {value1}", {
+                          value1: new Date(
+                            file.info.backup.expires_at,
+                          ).toLocaleString(locale()),
+                        })
+                      : tr("Backup · kept until manually deleted")}
                   </small>
                 )}
                 <details>
-                  <summary>File location</summary>
+                  <summary>{tr("File location")}</summary>
                   <code>{file.path}</code>
                 </details>
               </div>
@@ -104,9 +113,11 @@ export function Artifacts({ job }: { job: Job }) {
                 href={`/api/artifacts/${file.id}`}
                 target="_blank"
                 rel="noreferrer"
-                aria-label={`Open ${file.path.split("/").pop()}`}
+                aria-label={tr("Open {value1}", {
+                  value1: file.path.split("/").pop(),
+                })}
               >
-                Open ↗
+                {tr("Open ↗")}
               </a>
             </article>
           ))}
@@ -114,13 +125,14 @@ export function Artifacts({ job }: { job: Job }) {
         {!files.length && (
           <p className="muted">
             {job.artifacts.length
-              ? "No files match this filter."
-              : "Files will appear as processing finishes."}
+              ? tr("No files match this filter.")
+              : tr("Files will appear as processing finishes.")}
           </p>
         )}
         {files.length > limit && (
           <button className="secondary" onClick={() => setLimit(limit + 20)}>
-            Show more ({files.length - limit} remaining)
+            {tr("Show more (")}
+            {files.length - limit} {tr("remaining)")}
           </button>
         )}
       </section>

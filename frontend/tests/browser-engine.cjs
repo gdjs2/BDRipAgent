@@ -8,6 +8,7 @@ if (!['chromium', 'webkit', 'firefox'].includes(engine)) {
 exports.launchBrowser = (options = {}) => {
   const {args, ...common} = options;
   return playwright[engine].launch({
+    ...(process.env.BROWSER_EXECUTABLE ? {executablePath: process.env.BROWSER_EXECUTABLE} : {}),
     ...common,
     ...(engine === 'chromium' ? {args} : {}),
   });

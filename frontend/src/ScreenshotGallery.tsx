@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -66,6 +67,7 @@ export function ScreenshotGallery({
         ? "shortlist"
         : "best",
   );
+  const [focusedId, setFocusedId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<number[] | null>(null);
   const items = data.data?.items ?? [];
@@ -90,6 +92,13 @@ export function ScreenshotGallery({
         : view === "new"
           ? latestBatch
           : final;
+  const focused =
+    displayed.find((shot) => shot.id === focusedId) ?? displayed[0];
+  const focusedComparisons =
+    focused &&
+    (view === "final"
+      ? focused.info.comparisons
+      : (focused.info.review_comparisons ?? focused.info.comparisons));
   const chosen = (
     draft ?? best.filter((s) => s.selected).map((s) => s.candidate_id)
   ).filter((id) => best.some((s) => s.candidate_id === id && !s.reservation));
@@ -188,138 +197,122 @@ export function ScreenshotGallery({
       : (open.info.review_comparisons ?? open.info.comparisons));
   return (
     <div className="screenshot-review">
-      <h2>Screenshot review</h2>
-      <p>
-        Keep up to 40 best choices, remove any you do not want, or add
-        replacements from the full shortlist. Choose 1–15 final pairs. Both
-        images in every pair must be B-frames. Frames reserved by the other
-        codec, including nearby frames within the required spacing, cannot be
-        selected.
-      </p>
-      <p className="muted">
-        Sampling is shared by all jobs using this source. New batches appear in
-        each encode’s shortlist in source frame order after its frame checks.
-        Best choices are shared; final selections stay separate for each encode.
-      </p>
-      {controls}
-      <ScreenshotFramePicker job={job} onAdded={() => setView("new")} />
-      <section className="screenshot-best-settings">
-        <label>
-          Screenshot selection strategy
-          <select
-            aria-label="Screenshot selection strategy"
-            value={strategy}
-            disabled={reviewing || editing}
-            onChange={(e) =>
-              saveStrategy.mutate(e.target.value as "local" | "agent")
-            }
-          >
-            <option value="local">
-              Local filtering · 200 scene samples (default)
-            </option>
-            <option value="agent">Agent review · adaptive sampling</option>
-          </select>
-        </label>
+      <div className="workspace-section-heading">
+        <div>
+          <div className="eyebrow">
+            {tr("SHARED BEST · FINAL PICKS PER ENCODE")}
+          </div>
+          <h2>{tr("Screenshot review")}</h2>
+          <p>
+            {tr(
+              "One frame at a time. Build your Best list, then choose the final pairs.",
+            )}
+          </p>
+        </div>
+      </div>
+      <details className="workspace-disclosure review-guidance">
+        <summary>{tr("Selection rules & shared choices")}</summary>
+        <p>
+          {tr(
+            "Keep up to 40 best choices, remove any you do not want, or add replacements from the full shortlist. Choose 1–15 final pairs. Both images in every pair must be B-frames. Frames reserved by the other codec, including nearby frames within the required spacing, cannot be selected.",
+          )}
+        </p>
         <p className="muted">
-          {strategy === "local"
-            ? "Sample 200 regions across the movie and filter them locally. Best starts empty: open Shortlist and use Add to best for each frame you want. Local checks cannot judge spoilers or reliably identify credits. No agent is used."
-            : "The agent visually reviews candidates and samples fresh windows if fewer than the requested best choices are suitable. Default: 30 choices; up to four sampling rounds and two hours."}
+          {tr(
+            "Sampling is shared by all jobs using this source. New batches appear in each encode’s shortlist in source frame order after its frame checks. Best choices are shared; final selections stay separate for each encode.",
+          )}
         </p>
-        {saveStrategy.error && (
-          <p className="error">{saveStrategy.error.message}</p>
-        )}
-        {strategy === "agent" && (
-          <>
-            <label>
-              Best screenshot candidates
-              <input
-                type="number"
-                min="2"
-                max="40"
-                step="1"
-                required
-                value={bestCount}
-                disabled={reviewing || editing}
-                onChange={(e) => {
-                  setBestCount(Number(e.target.value));
-                  saveCount.reset();
-                }}
-              />
-            </label>
-            <button
-              className="secondary"
-              disabled={
-                reviewing || editing || !validCount || bestCount === target
+      </details>
+      {controls}
+      <details className="workspace-disclosure review-tools">
+        <summary>{tr("Sampling, strategy & frame tools")}</summary>
+        <ScreenshotFramePicker job={job} onAdded={() => setView("new")} />
+        <section className="screenshot-best-settings">
+          <label>
+            {tr("Screenshot selection strategy")}
+            <select
+              aria-label={tr("Screenshot selection strategy")}
+              value={strategy}
+              disabled={reviewing || editing}
+              onChange={(e) =>
+                saveStrategy.mutate(e.target.value as "local" | "agent")
               }
-              onClick={() => saveCount.mutate()}
             >
-              {saveCount.isPending ? "Saving…" : "Save candidate count"}
-            </button>
-            <p className="muted">
-              Rank 2–40 best choices per encode, then choose your final pairs
-              (for example, 7 from each codec). Refresh reuses prepared
-              candidates. Sample again explores new moments across the movie. If
-              too few suitable frames remain, the review reports the shortfall.
-            </p>
-          </>
-        )}
-        {reviewing && (
-          <p role="status">
-            Screenshot processing is running. Settings can be changed when it
-            finishes or is cancelled.
-          </p>
-        )}
-        {saveCount.isSuccess && (
-          <p role="status">Candidate count saved for the next review.</p>
-        )}
-      </section>
-      {more.error && <p className="error">{more.error.message}</p>}
-      {job.analysis.screenshot_more && (
-        <p
-          className={
-            job.analysis.screenshot_more.warning
-              ? "callout needs-input"
-              : "muted"
-          }
-        >
-          {job.analysis.screenshot_more.warning ??
-            `Added ${job.analysis.screenshot_more.added} screenshots to Shortlist. Add any you like to Best.`}
-        </p>
-      )}
-      {job.analysis.screenshot_review?.warning && (
-        <p className="callout needs-input">
-          {job.analysis.screenshot_review.warning}
-        </p>
-      )}
-      {(canEdit ||
-        [
-          "SCREENSHOT_AGENT_SELECTION",
-          "SCREENSHOT_CANDIDATE_GENERATION",
-        ].includes(job.state)) && (
-        <div className="screenshot-actions">
-          <button
-            className="secondary"
-            disabled={
-              editing ||
-              reviewing ||
-              !validCount ||
-              job.tasks.some(
-                (t) =>
-                  !["quality", "metadata"].includes(t.lane ?? "pipeline") &&
-                  (t.status === "QUEUED" || t.status === "RUNNING"),
-              )
-            }
-            onClick={() => more.mutate()}
-          >
-            {more.isPending
-              ? "Queuing more screenshots…"
-              : "Find 15 more screenshots"}
-          </button>
+              <option value="local">
+                {tr("Local filtering · 200 scene samples (default)")}
+              </option>
+              <option value="agent">
+                {tr("Agent review · adaptive sampling")}
+              </option>
+            </select>
+          </label>
           <p className="muted">
-            Sample new moments and append up to 15 quality-checked frames. Your
-            Best list and final choices are kept.
+            {strategy === "local"
+              ? tr(
+                  "Sample 200 regions across the movie and filter them locally. Best starts empty: open Shortlist and use Add to best for each frame you want. Local checks cannot judge spoilers or reliably identify credits. No agent is used.",
+                )
+              : tr(
+                  "The agent visually reviews candidates and samples fresh windows if fewer than the requested best choices are suitable. Default: 30 choices; up to four sampling rounds and two hours.",
+                )}
           </p>
-          {!canEdit && (
+          {saveStrategy.error && (
+            <p className="error">{tr(saveStrategy.error.message)}</p>
+          )}
+          {strategy === "agent" && (
+            <>
+              <label>
+                {tr("Best screenshot candidates")}
+                <input
+                  type="number"
+                  min="2"
+                  max="40"
+                  step="1"
+                  required
+                  value={bestCount}
+                  disabled={reviewing || editing}
+                  onChange={(e) => {
+                    setBestCount(Number(e.target.value));
+                    saveCount.reset();
+                  }}
+                />
+              </label>
+              <button
+                className="secondary"
+                disabled={
+                  reviewing || editing || !validCount || bestCount === target
+                }
+                onClick={() => saveCount.mutate()}
+              >
+                {saveCount.isPending
+                  ? tr("Saving…")
+                  : tr("Save candidate count")}
+              </button>
+              <p className="muted">
+                {tr(
+                  "Rank 2–40 best choices per encode, then choose your final pairs (for example, 7 from each codec). Refresh reuses prepared candidates. Sample again explores new moments across the movie. If too few suitable frames remain, the review reports the shortfall.",
+                )}
+              </p>
+            </>
+          )}
+          {reviewing && (
+            <p role="status">
+              {tr(
+                "Screenshot processing is running. Settings can be changed when it finishes or is cancelled.",
+              )}
+            </p>
+          )}
+          {saveCount.isSuccess && (
+            <p role="status">
+              {tr("Candidate count saved for the next review.")}
+            </p>
+          )}
+        </section>
+        {(canEdit ||
+          [
+            "SCREENSHOT_AGENT_SELECTION",
+            "SCREENSHOT_CANDIDATE_GENERATION",
+          ].includes(job.state)) && (
+          <div className="screenshot-actions">
             <button
               className="secondary"
               disabled={
@@ -332,47 +325,92 @@ export function ScreenshotGallery({
                     (t.status === "QUEUED" || t.status === "RUNNING"),
                 )
               }
-              onClick={() => prepare.mutate(false)}
+              onClick={() => more.mutate()}
             >
-              Retry with selected strategy
+              {more.isPending
+                ? tr("Queuing more screenshots…")
+                : tr("Find 15 more screenshots")}
             </button>
-          )}
-        </div>
+            <p className="muted">
+              {tr(
+                "Sample new moments and append up to 15 quality-checked frames. Your Best list and final choices are kept.",
+              )}
+            </p>
+            {!canEdit && (
+              <button
+                className="secondary"
+                disabled={
+                  editing ||
+                  reviewing ||
+                  !validCount ||
+                  job.tasks.some(
+                    (t) =>
+                      !["quality", "metadata"].includes(t.lane ?? "pipeline") &&
+                      (t.status === "QUEUED" || t.status === "RUNNING"),
+                  )
+                }
+                onClick={() => prepare.mutate(false)}
+              >
+                {tr("Retry with selected strategy")}
+              </button>
+            )}
+          </div>
+        )}
+      </details>
+      {more.error && <p className="error">{tr(more.error.message)}</p>}
+      {job.analysis.screenshot_more && (
+        <p
+          className={
+            job.analysis.screenshot_more.warning
+              ? "callout needs-input"
+              : "muted"
+          }
+        >
+          {job.analysis.screenshot_more.warning ??
+            tr(
+              "Added {value1} screenshots to Shortlist. Add any you like to Best.",
+              { value1: job.analysis.screenshot_more.added },
+            )}
+        </p>
+      )}
+      {job.analysis.screenshot_review?.warning && (
+        <p className="callout needs-input">
+          {job.analysis.screenshot_review.warning}
+        </p>
       )}
       {job.state === "WAITING_FOR_RELEASE_DETAILS" && (
         <div className="callout needs-input">
-          <h3>Your final screenshots are ready</h3>
+          <h3>{tr("Your final screenshots are ready")}</h3>
           <p>
-            Add the Chinese name, source, extra description, and tracker to
-            generate release files, with optional screenshot uploads.
+            {tr(
+              "Add the Chinese name, source, extra description, and tracker to generate release files, with optional screenshot uploads.",
+            )}
           </p>
           <Link className="button" to={`/jobs/${job.id}/release`}>
-            Continue to release →
+            {tr("Continue to release →")}
           </Link>
         </div>
       )}
-      <p className="muted">
-        Best is shared across all encodes of this source. Final picks remain
-        separate for each encode.
-      </p>
+
       {!!data.data?.shared_best?.unavailable && (
         <p className="muted">
-          {data.data.shared_best.unavailable} shared Best frame(s) are not
-          available as verified B-frame pairs in this encode. They remain saved
-          for the other versions.
+          {data.data.shared_best.unavailable}{" "}
+          {tr(
+            "shared Best frame(s) are not available as verified B-frame pairs in this encode. They remain saved for the other versions.",
+          )}
         </p>
       )}
       <div
         className="screenshot-views"
         role="group"
-        aria-label="Screenshot views"
+        aria-label={tr("Screenshot views")}
       >
         {(
           [
-            ["best", `Best ${best.length}`],
-            ["shortlist", `Shortlist (${shortlist.length})`],
-            ["new", `New batch (${latestBatch.length})`],
-            ["final", `Final (${final.length})`],
+            ["best", `${tr("Best")} ${best.length}`],
+            ["shortlist", `${tr("Shortlist")} (${shortlist.length})`],
+            ["new", `${tr("New batch")} (${latestBatch.length})`],
+            ["final", `${tr("Final")} (${final.length})`],
           ] as [View, string][]
         ).map(([value, label]) => (
           <button
@@ -381,18 +419,20 @@ export function ScreenshotGallery({
             aria-pressed={view === value}
             onClick={() => setView(value)}
           >
-            {label}
+            {tr(label)}
           </button>
         ))}
       </div>
       {strategy === "local" && view === "best" && !best.length && (
         <section className="callout needs-input">
-          <h3>Your Best list is empty</h3>
+          <h3>{tr("Your Best list is empty")}</h3>
           <p>
-            Open Shortlist and use Add to best to collect the frames you like.
+            {tr(
+              "Open Shortlist and use Add to best to collect the frames you like.",
+            )}
           </p>
           <button className="secondary" onClick={() => setView("shortlist")}>
-            Browse shortlist
+            {tr("Browse shortlist")}
           </button>
         </section>
       )}
@@ -402,81 +442,25 @@ export function ScreenshotGallery({
         job.state === "COMPLETE" &&
         shortlist.length > 0 && (
           <section>
-            <h3>Prepare the best {bestCount} from your saved shortlist</h3>
+            <h3>
+              {tr("Prepare the best ")}
+              {bestCount} {tr("from your saved shortlist")}
+            </h3>
             <p>
-              Your existing final images stay available. Rank the saved
-              candidates using your chosen strategy and prepare comparison pairs
-              for review.
+              {tr(
+                "Your existing final images stay available. Rank the saved candidates using your chosen strategy and prepare comparison pairs for review.",
+              )}
             </p>
             <button
               disabled={editing || !validCount}
               onClick={() => prepare.mutate(false)}
             >
               {prepare.isPending
-                ? "Queuing review…"
-                : `Prepare best ${bestCount}`}
+                ? tr("Queuing review…")
+                : tr("Prepare best {value1}", { value1: bestCount })}
             </button>
           </section>
         )}
-      {canChoose && view === "best" && (
-        <section
-          className={`screenshot-choice-bar ${job.state === "WAITING_FOR_SCREENSHOT_SELECTION" ? "needs-input" : ""}`}
-        >
-          <div>
-            <h3>{chosen.length} of up to 15 pairs chosen</h3>
-            <p>
-              Select your favorites in Best {best.length}. Frame spacing and
-              B-frame checks still apply.
-            </p>
-          </div>
-          <div className="screenshot-actions">
-            {strategy === "agent" && (
-              <button
-                className="secondary"
-                disabled={editing || !validCount}
-                onClick={() => prepare.mutate(false)}
-              >
-                {prepare.isPending
-                  ? "Queuing review…"
-                  : `Refresh best ${bestCount}`}
-              </button>
-            )}
-            <button
-              className="secondary"
-              disabled={editing}
-              onClick={() => {
-                setDraft(
-                  best
-                    .filter((s) => !s.reservation)
-                    .slice(0, 15)
-                    .map((s) => s.candidate_id),
-                );
-                choose.reset();
-              }}
-            >
-              Choose up to 15 available
-            </button>
-            <button
-              className="secondary"
-              disabled={editing}
-              onClick={() => {
-                setDraft([]);
-                choose.reset();
-              }}
-            >
-              Clear choices
-            </button>
-            <button
-              disabled={!chosen.length || chosen.length > 15 || editing}
-              onClick={() => choose.mutate()}
-            >
-              {choose.isPending
-                ? "Saving…"
-                : `Confirm ${chosen.length} & render`}
-            </button>
-          </div>
-        </section>
-      )}
       {[
         data.error,
         choose.error,
@@ -487,62 +471,84 @@ export function ScreenshotGallery({
         (error, index) =>
           error && (
             <p className="error" role="alert" key={index}>
-              {error.message}
+              {tr(error.message)}
             </p>
           ),
       )}
       {view === "shortlist" && (
         <p className="muted">
-          Browse the available quality-checked source frames and use Add to best
-          for your favorites. New batches appear first. Click a frame for its
-          full-resolution preview; comparison pairs are rendered when you
-          confirm your final choices. Best can hold up to 40 frames.
+          {tr(
+            "Browse the available quality-checked source frames and use Add to best for your favorites. New batches appear first. Click a frame for its full-resolution preview; comparison pairs are rendered when you confirm your final choices. Best can hold up to 40 frames.",
+          )}
         </p>
       )}
       {!displayed.length && (
         <div className="empty">
           <h3>
             {view === "final"
-              ? "No final pairs chosen yet"
-              : "Review images will appear here"}
+              ? tr("No final pairs chosen yet")
+              : tr("Review images will appear here")}
           </h3>
           <p>
             {job.state === "WAITING_FOR_SCREENSHOT_SELECTION"
-              ? "Open Best to choose your final pairs."
-              : "Screenshot review follows validation and remuxing."}
+              ? tr("Open Best to choose your final pairs.")
+              : tr("Screenshot review follows validation and remuxing.")}
           </p>
         </div>
       )}
       <section
         aria-label={
-          view === "new" ? "New screenshot batch" : "Screenshot gallery"
+          view === "new" ? tr("New screenshot batch") : tr("Screenshot gallery")
         }
-        className={view === "new" ? "screenshot-new-batch" : undefined}
+        className={`review-stage ${view === "new" ? "screenshot-new-batch" : ""}`}
       >
         {view === "new" && (
           <div className="section-heading">
             <div>
-              <h3>Latest added screenshots</h3>
+              <h3>{tr("Latest added screenshots")}</h3>
               <p className="muted">
                 {latestBatch.length
-                  ? "Only the latest additions are shown here, in frame order. Add your favorites to Best; they also remain in the full shortlist."
+                  ? tr(
+                      "Only the latest additions are shown here, in frame order. Add your favorites to Best; they also remain in the full shortlist.",
+                    )
                   : reviewing || more.isPending
-                    ? "Preparing additional frames. They will appear here when the batch is ready."
-                    : "No additional batch yet. Use Find 15 more screenshots to explore more frames."}
+                    ? tr(
+                        "Preparing additional frames. They will appear here when the batch is ready.",
+                      )
+                    : tr(
+                        "No additional batch yet. Use Find 15 more screenshots to explore more frames.",
+                      )}
               </p>
             </div>
             <button className="secondary" onClick={() => setView("best")}>
-              Open Best ({best.length})
+              {tr("Open Best (")}
+              {best.length})
             </button>
           </div>
         )}
-        <div className="gallery">
+        <div className="review-picker-heading">
+          <h3>{tr("Candidate picker")}</h3>
+          <p>
+            {tr(
+              "Pick a candidate to preview below. Your selections stay in the picker.",
+            )}
+          </p>
+        </div>
+        <div
+          className="gallery review-filmstrip"
+          aria-label={tr("Frame filmstrip")}
+        >
           {displayed.map((shot) => (
             <div
               key={shot.id}
-              className={`review-tile ${chosen.includes(shot.candidate_id) && view === "best" ? "chosen" : ""}`}
+              className={`review-tile ${focused?.id === shot.id ? "focused" : ""} ${chosen.includes(shot.candidate_id) && view === "best" ? "chosen" : ""}`}
             >
-              <button className="shot-card" onClick={() => setOpenId(shot.id)}>
+              <button
+                className="shot-card"
+                aria-pressed={focused?.id === shot.id}
+                aria-controls="candidate-preview"
+                onClick={() => setFocusedId(shot.id)}
+              >
                 <img
                   loading="lazy"
                   src={imageURL(
@@ -550,31 +556,35 @@ export function ScreenshotGallery({
                       shot.info.comparisons?.src ??
                       shot.info.path,
                   )}
-                  alt={`Source frame ${shot.info.source_frame_number}`}
+                  alt={tr("Source frame {value1}", {
+                    value1: shot.info.source_frame_number,
+                  })}
                 />
                 <div>
                   <small>
-                    {newCandidates.has(shot.candidate_id) && "NEW BATCH · "}
+                    {newCandidates.has(shot.candidate_id) && tr("NEW BATCH · ")}
                     {shot.info.recommendation_rank &&
-                      `BEST #${shot.info.recommendation_rank} · `}
-                    {clock(shot.info.timeline_seconds)} · FRAME{" "}
+                      tr("BEST #{value1} · ", {
+                        value1: shot.info.recommendation_rank,
+                      })}
+                    {clock(shot.info.timeline_seconds)} {tr("· FRAME")}{" "}
                     {shot.info.source_frame_number}
                   </small>
                   <h3>
-                    Candidate #{shot.candidate_id}
+                    {tr("Candidate #")}
+                    {shot.candidate_id}
                     {shot.info.category
                       ? ` · ${readable(shot.info.category)}`
                       : ""}
                   </h3>
-                  <p>{shot.info.reason ?? "Source shortlist candidate"}</p>
+                  <p>{shot.info.reason ?? tr("Source shortlist candidate")}</p>
                 </div>
               </button>
               {shot.reservation && (
-                <p className="muted" role="status">
-                  Reserved by {shot.reservation.codec}: frame{" "}
-                  {shot.reservation.frame_number}. Keep at least{" "}
-                  {shot.reservation.spacing_seconds} seconds apart.
-                </p>
+                <ReservationNotice
+                  reservation={shot.reservation}
+                  id={`reservation-${shot.id}`}
+                />
               )}
               {canEdit && view !== "final" && (
                 <div className="screenshot-curation">
@@ -582,10 +592,12 @@ export function ScreenshotGallery({
                     <button
                       className="secondary"
                       disabled={editing}
-                      aria-label={`Remove candidate ${shot.candidate_id} from best`}
+                      aria-label={tr("Remove candidate {value1} from best", {
+                        value1: shot.candidate_id,
+                      })}
                       onClick={() => editBest(shot.candidate_id, false)}
                     >
-                      Remove from best
+                      {tr("Remove from best")}
                     </button>
                   ) : (
                     <button
@@ -595,12 +607,14 @@ export function ScreenshotGallery({
                         best.length >= 40 ||
                         Boolean(shot.reservation)
                       }
-                      aria-label={`Add candidate ${shot.candidate_id} to best`}
+                      aria-label={tr("Add candidate {value1} to best", {
+                        value1: shot.candidate_id,
+                      })}
                       onClick={() => editBest(shot.candidate_id, true)}
                     >
                       {best.length >= 40
-                        ? "Best list full (40/40)"
-                        : "Add to best"}
+                        ? tr("Best list full (40/40)")
+                        : tr("Add to best")}
                     </button>
                   )}
                 </div>
@@ -609,24 +623,176 @@ export function ScreenshotGallery({
                 <label className="screenshot-pick">
                   <input
                     type="checkbox"
-                    aria-label={`Choose candidate ${shot.candidate_id}`}
+                    aria-label={tr("Choose candidate {value1}", {
+                      value1: shot.candidate_id,
+                    })}
                     checked={chosen.includes(shot.candidate_id)}
                     disabled={editing || Boolean(shot.reservation)}
+                    aria-describedby={
+                      shot.reservation ? `reservation-${shot.id}` : undefined
+                    }
                     onChange={() => toggle(shot.candidate_id)}
                   />
-                  Choose this pair
+                  {tr("Choose this pair")}
                 </label>
               )}
             </div>
           ))}
         </div>
+        {canChoose && view === "best" && (
+          <section
+            className={`screenshot-choice-bar ${job.state === "WAITING_FOR_SCREENSHOT_SELECTION" ? "needs-input" : ""}`}
+          >
+            <div>
+              <h3>
+                {chosen.length} {tr("of up to 15 pairs chosen")}
+              </h3>
+              <p>
+                {tr("Select your favorites in Best ")}
+                {best.length}
+                {tr(". Frame spacing and B-frame checks still apply.")}
+              </p>
+            </div>
+            <div
+              className="final-selection-tray"
+              aria-label={tr("Chosen pairs")}
+            >
+              {best
+                .filter((shot) => chosen.includes(shot.candidate_id))
+                .map((shot) => (
+                  <button
+                    className="secondary"
+                    key={shot.id}
+                    onClick={() => setFocusedId(shot.id)}
+                    aria-label={tr("Inspect chosen candidate {value1}", {
+                      value1: shot.candidate_id,
+                    })}
+                  >
+                    <img
+                      src={imageURL(shot.info.thumbnail ?? shot.info.path)}
+                      alt=""
+                    />
+                    <span>#{shot.candidate_id}</span>
+                  </button>
+                ))}
+            </div>
+            <div className="screenshot-actions">
+              {strategy === "agent" && (
+                <button
+                  className="secondary"
+                  disabled={editing || !validCount}
+                  onClick={() => prepare.mutate(false)}
+                >
+                  {prepare.isPending
+                    ? tr("Queuing review…")
+                    : tr("Refresh best {value1}", { value1: bestCount })}
+                </button>
+              )}
+              <button
+                className="secondary"
+                disabled={editing}
+                onClick={() => {
+                  setDraft(
+                    best
+                      .filter((s) => !s.reservation)
+                      .slice(0, 15)
+                      .map((s) => s.candidate_id),
+                  );
+                  choose.reset();
+                }}
+              >
+                {tr("Choose up to 15 available")}
+              </button>
+              <button
+                className="secondary"
+                disabled={editing}
+                onClick={() => {
+                  setDraft([]);
+                  choose.reset();
+                }}
+              >
+                {tr("Clear choices")}
+              </button>
+              <button
+                disabled={!chosen.length || chosen.length > 15 || editing}
+                onClick={() => choose.mutate()}
+              >
+                {choose.isPending
+                  ? tr("Saving…")
+                  : tr("Confirm {value1} & render", { value1: chosen.length })}
+              </button>
+            </div>
+          </section>
+        )}
+        {focused && (
+          <div className="review-viewer" id="candidate-preview">
+            <div className="section-heading">
+              <div>
+                <small>
+                  {clock(focused.info.timeline_seconds)} · {tr("Candidate #")}
+                  {focused.candidate_id}
+                </small>
+                <h3>
+                  {tr("Frame")} {focused.info.source_frame_number}
+                </h3>
+              </div>
+              <button
+                className="secondary"
+                onClick={() => setOpenId(focused.id)}
+              >
+                {tr("Open full-resolution comparison")} ↗
+              </button>
+            </div>
+            <div
+              className={
+                focusedComparisons
+                  ? "review-comparison-pair"
+                  : "review-source-frame"
+              }
+            >
+              {(focusedComparisons
+                ? (["src", "encode"] as const)
+                : (["src"] as const)
+              ).map((type) => (
+                <figure key={type}>
+                  <img
+                    src={imageURL(
+                      focusedComparisons?.[type] ??
+                        focused.info.path ??
+                        focused.info.thumbnail,
+                    )}
+                    alt={
+                      type === "src"
+                        ? tr("Full-resolution source")
+                        : tr("Full-resolution encode")
+                    }
+                  />
+                  <figcaption>
+                    {type === "src"
+                      ? tr("Source")
+                      : job.analysis.smoke_test
+                        ? tr("Smoke test — source reused")
+                        : job.release_name || job.analysis_profile}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            <p>{focused.info.reason ?? tr("Source shortlist candidate")}</p>
+            {focused.reservation && (
+              <ReservationNotice
+                reservation={focused.reservation}
+                id={`preview-reservation-${focused.id}`}
+              />
+            )}
+          </div>
+        )}
       </section>
       {open && (
         <div
           className="modal"
           role="dialog"
           aria-modal="true"
-          aria-label="Screenshot comparison"
+          aria-label={tr("Screenshot comparison")}
           onClick={() => setOpenId(null)}
         >
           <div
@@ -635,12 +801,13 @@ export function ScreenshotGallery({
           >
             <div className="section-heading">
               <h2>
-                Candidate #{open.candidate_id} · Frame{" "}
+                {tr("Candidate #")}
+                {open.candidate_id} {tr("· Frame")}{" "}
                 {open.info.source_frame_number} ·{" "}
                 {clock(open.info.timeline_seconds)}
               </h2>
               <button className="secondary" onClick={() => setOpenId(null)}>
-                Close ×
+                {tr("Close ×")}
               </button>
             </div>
             <div className={comparisons ? "two-column" : ""}>
@@ -653,9 +820,9 @@ export function ScreenshotGallery({
                   <div key={type}>
                     <h3>
                       {type === "src"
-                        ? "Source"
+                        ? tr("Source")
                         : job.analysis.smoke_test
-                          ? "Smoke test — source reused"
+                          ? tr("Smoke test — source reused")
                           : job.release_name}
                     </h3>
                     <a href={imageURL(path)} target="_blank" rel="noreferrer">
@@ -664,8 +831,8 @@ export function ScreenshotGallery({
                         src={imageURL(path)}
                         alt={
                           type === "src"
-                            ? "Full-resolution source"
-                            : "Full-resolution encode"
+                            ? tr("Full-resolution source")
+                            : tr("Full-resolution encode")
                         }
                       />
                     </a>
@@ -675,30 +842,54 @@ export function ScreenshotGallery({
             </div>
             {!comparisons && (
               <p className="muted">
-                Source shortlist preview. Add this frame to your best list and
-                confirm your choices to render its comparison pair.
+                {tr(
+                  "Source shortlist preview. Add this frame to your best list and confirm your choices to render its comparison pair.",
+                )}
               </p>
             )}
             <p>{open.info.reason}</p>
             <small>
-              Source PTS: {open.info.source_pts_seconds.toFixed(6)} seconds ·
-              B-frames verified in both videos
+              {tr("Source PTS: ")}
+              {open.info.source_pts_seconds.toFixed(6)}{" "}
+              {tr("seconds · B-frames verified in both videos")}
             </small>
             {canChoose && view === "best" && open.info.recommendation_rank && (
               <label className="screenshot-pick">
                 <input
                   type="checkbox"
-                  aria-label={`Choose candidate ${open.candidate_id} in preview`}
+                  aria-label={tr("Choose candidate {value1} in preview", {
+                    value1: open.candidate_id,
+                  })}
                   checked={chosen.includes(open.candidate_id)}
                   disabled={editing || Boolean(open.reservation)}
                   onChange={() => toggle(open.candidate_id)}
                 />
-                Choose this pair
+                {tr("Choose this pair")}
               </label>
             )}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ReservationNotice({
+  reservation,
+  id,
+}: {
+  reservation: NonNullable<Shot["reservation"]>;
+  id: string;
+}) {
+  return (
+    <div className="shot-reservation" id={id} role="note">
+      <strong>{tr("Reserved by {codec}", { codec: reservation.codec })}</strong>
+      <span>
+        {tr("Frame {frame} · {seconds}s minimum spacing", {
+          frame: reservation.frame_number,
+          seconds: reservation.spacing_seconds,
+        })}
+      </span>
     </div>
   );
 }

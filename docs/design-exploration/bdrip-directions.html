@@ -1,0 +1,319 @@
+<style>
+  #bdrip-designs .bd-stage { min-height: 720px; }
+  #bdrip-designs .bd-app { --bd-bg: light-dark(#ffffff,#14151a); --bd-side: light-dark(#f7f7fa,#101116); --bd-panel: light-dark(#fafafc,#1b1c23); --bd-text: light-dark(#20212b,#ededf2); --bd-muted: light-dark(#676979,#a0a1b2); --bd-line: light-dark(#e9e9ef,#30313b); --bd-accent: #7161dc; --bd-on-accent:#fff; --bd-soft: light-dark(#f0edff,#28233f); --bd-good: light-dark(#25725d,#80ccb2); --bd-warn: light-dark(#94661c,#e8c27a); --bd-radius: 10px; color:var(--bd-text); background:var(--bd-bg); font:13px/1.5 Inter,ui-sans-serif,system-ui,sans-serif; min-height:720px; border:1px solid var(--bd-line); border-radius:14px; overflow:clip; position:relative; isolation:isolate; }
+  #bdrip-designs .bd-app *, #bdrip-designs .bd-app *::before, #bdrip-designs .bd-app *::after { box-sizing:border-box; }
+  #bdrip-designs .bd-app [hidden] { display:none !important; }
+  #bdrip-designs .bd-app h1, #bdrip-designs .bd-app h2, #bdrip-designs .bd-app h3, #bdrip-designs .bd-app p { margin:0; color:inherit; }
+  #bdrip-designs .bd-app h1 { font-size:29px; font-weight:600; line-height:1.2; letter-spacing:-1.1px; }
+  #bdrip-designs .bd-app h2 { font-size:17px; font-weight:600; line-height:1.4; letter-spacing:-.3px; }
+  #bdrip-designs .bd-app h3 { font-size:13px; font-weight:550; line-height:1.4; }
+  #bdrip-designs .bd-app button, #bdrip-designs .bd-app input, #bdrip-designs .bd-app select { font:inherit; }
+  #bdrip-designs .bd-app button { cursor:pointer; }
+  #bdrip-designs .bd-app button:focus-visible, #bdrip-designs .bd-app input:focus-visible, #bdrip-designs .bd-app select:focus-visible { outline:2px solid var(--bd-accent); outline-offset:3px; }
+  #bdrip-designs .bd-app button { transition:background .15s,transform .15s; }
+  #bdrip-designs .bd-app button:hover { filter:brightness(.96); }
+  #bdrip-designs .bd-app i[data-lucide], #bdrip-designs .bd-app svg.lucide { width:16px; height:16px; flex-shrink:0; }
+  #bdrip-designs .bd-brand { display:flex; align-items:center; gap:9px; font-size:14px; font-weight:650; letter-spacing:-.3px; white-space:nowrap; }
+  #bdrip-designs .bd-logo { width:25px; height:25px; display:grid; place-items:center; background:var(--bd-accent); color:var(--bd-on-accent); border-radius:7px; }
+  #bdrip-designs .bd-logo::after { content:""; width:10px; height:13px; border:2px solid currentColor; border-left-width:5px; border-radius:1px; transform:rotate(-9deg); }
+  #bdrip-designs .bd-dim { color:var(--bd-muted) !important; }
+  #bdrip-designs .bd-meta { font-size:11px; color:var(--bd-muted); }
+  #bdrip-designs .bd-mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; font-variant-numeric:tabular-nums; }
+  #bdrip-designs .bd-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1.35px; color:var(--bd-muted); }
+  #bdrip-designs .bd-action { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:9px 13px; border:1px solid transparent; border-radius:calc(var(--bd-radius) - 3px); color:var(--bd-on-accent); background:var(--bd-accent); font-weight:550; white-space:nowrap; }
+  #bdrip-designs .bd-secondary { color:var(--bd-text); background:var(--bd-bg); border-color:var(--bd-line); }
+  #bdrip-designs .bd-plain { display:inline-flex; align-items:center; gap:7px; background:transparent; border:0; padding:7px 0; color:var(--bd-muted); }
+  #bdrip-designs .bd-flex { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  #bdrip-designs .bd-between { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  #bdrip-designs .bd-pill { display:inline-flex; align-items:center; gap:6px; font-size:11px; padding:4px 8px; border-radius:5px; background:var(--bd-soft); color:var(--bd-accent); white-space:nowrap; }
+  #bdrip-designs .bd-pill::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
+  #bdrip-designs .bd-pill.waiting { color:var(--bd-warn); background:color-mix(in srgb,var(--bd-warn) 10%,var(--bd-bg)); }
+  #bdrip-designs .bd-pill.ready { color:var(--bd-good); background:color-mix(in srgb,var(--bd-good) 9%,var(--bd-bg)); }
+  #bdrip-designs .bd-progress { height:4px; background:var(--bd-line); border-radius:10px; overflow:hidden; }
+  #bdrip-designs .bd-progress span { display:block; height:100%; background:var(--bd-accent); border-radius:inherit; }
+  #bdrip-designs .bd-precision { display:grid; grid-template-columns:166px minmax(0,1fr); }
+  #bdrip-designs .bd-sidebar { background:var(--bd-side); border-right:1px solid var(--bd-line); padding:24px 13px 16px; display:flex; flex-direction:column; gap:24px; }
+  #bdrip-designs .bd-sidebar .bd-brand { padding-left:7px; }
+  #bdrip-designs .bd-nav { display:flex; flex-direction:column; gap:3px; }
+  #bdrip-designs .bd-nav .bd-label { padding:0 10px 10px; }
+  #bdrip-designs .bd-nav-item { display:flex; align-items:center; gap:9px; min-height:35px; padding:8px 10px; color:var(--bd-muted); border-radius:6px; font-size:12px; }
+  #bdrip-designs .bd-nav-item.current { background:var(--bd-soft); color:var(--bd-accent); font-weight:550; }
+  #bdrip-designs .bd-nav-item .bd-count { margin-left:auto; font-size:10px; }
+  #bdrip-designs .bd-server { margin-top:auto; padding:12px 7px 0; border-top:1px solid var(--bd-line); }
+  #bdrip-designs .bd-server .bd-flex { font-size:11px; gap:6px; }
+  #bdrip-designs .bd-dot { width:6px; height:6px; background:var(--bd-good); border-radius:50%; display:inline-block; }
+  #bdrip-designs .bd-topbar { min-height:56px; display:flex; align-items:center; justify-content:space-between; padding:0 28px; border-bottom:1px solid var(--bd-line); gap:12px; color:var(--bd-muted); font-size:11px; }
+  #bdrip-designs .bd-topbar .bd-flex { gap:7px; }
+  #bdrip-designs .bd-page { padding:30px 28px; }
+  #bdrip-designs .bd-heading { margin-bottom:24px; }
+  #bdrip-designs .bd-heading p { color:var(--bd-muted); font-size:12px; margin-top:7px; }
+  #bdrip-designs .bd-counts { display:flex; align-items:center; gap:18px; padding-bottom:20px; font-size:11px; color:var(--bd-muted); flex-wrap:wrap; }
+  #bdrip-designs .bd-counts strong { color:var(--bd-text); font-size:13px; font-weight:550; margin-right:4px; }
+  #bdrip-designs .bd-notice { padding:12px 14px; border:1px solid color-mix(in srgb,var(--bd-warn) 22%,var(--bd-bg)); background:color-mix(in srgb,var(--bd-warn) 6%,var(--bd-bg)); border-radius:var(--bd-radius); display:flex; align-items:center; gap:10px; margin-bottom:24px; color:var(--bd-text); }
+  #bdrip-designs .bd-notice > i, #bdrip-designs .bd-notice > svg { color:var(--bd-warn); }
+  #bdrip-designs .bd-notice .bd-plain { margin-left:auto; padding:0; color:var(--bd-warn); font-size:11px; }
+  #bdrip-designs .bd-list-layout { display:grid; grid-template-columns:minmax(0,1fr) 205px; gap:22px; }
+  #bdrip-designs .bd-toolbar { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--bd-line); margin-bottom:4px; flex-wrap:wrap; }
+  #bdrip-designs .bd-filters { display:flex; gap:14px; }
+  #bdrip-designs .bd-filter { padding:10px 0; font-size:11px; color:var(--bd-muted); border:0; border-bottom:2px solid transparent; background:transparent; }
+  #bdrip-designs .bd-filter[aria-pressed="true"] { color:var(--bd-text); border-bottom-color:var(--bd-accent); }
+  #bdrip-designs .bd-search { display:flex; align-items:center; gap:6px; color:var(--bd-muted); max-width:150px; }
+  #bdrip-designs .bd-search input { min-width:0; width:100%; background:transparent; border:0; padding:6px 0; color:var(--bd-text); font-size:11px; }
+  #bdrip-designs .bd-search input::placeholder { color:var(--bd-muted); }
+  #bdrip-designs .bd-job-row { display:grid; grid-template-columns:35px minmax(0,1fr) auto; align-items:center; gap:12px; width:100%; text-align:left; color:var(--bd-text); padding:17px 6px; border:0; border-bottom:1px solid var(--bd-line); background:transparent; border-radius:0; }
+  #bdrip-designs .bd-job-row[aria-pressed="true"] { background:color-mix(in srgb,var(--bd-soft) 55%,var(--bd-bg)); }
+  #bdrip-designs .bd-job-row h3 { font-size:12px; margin-bottom:4px; }
+  #bdrip-designs .bd-job-row .bd-progress { margin-top:8px; max-width:180px; height:3px; }
+  #bdrip-designs .bd-row-status { text-align:right; }
+  #bdrip-designs .bd-row-status .bd-meta { margin-top:5px; }
+  #bdrip-designs .bd-art { --art-base:#345863; --art-sun:#e1bb82; background:var(--art-base); position:relative; overflow:hidden; isolation:isolate; }
+  #bdrip-designs .bd-art::before { content:""; position:absolute; width:67%; aspect-ratio:1; background:var(--art-sun); border-radius:50%; left:35%; top:12%; }
+  #bdrip-designs .bd-art::after { content:""; position:absolute; width:170%; height:80%; background:color-mix(in srgb,var(--art-base) 65%,#111); left:-20%; top:52%; transform:rotate(-28deg); }
+  #bdrip-designs .bd-art.wedding { --art-base:#46545b; --art-sun:#e3b9a0; }
+  #bdrip-designs .bd-art.days { --art-base:#275c6c; --art-sun:#dcbb77; }
+  #bdrip-designs .bd-art.mood { --art-base:#713c3e; --art-sun:#c79166; }
+  #bdrip-designs .bd-thumb { width:32px; height:43px; border-radius:4px; }
+  #bdrip-designs .bd-inspector { border-left:1px solid var(--bd-line); padding-left:20px; }
+  #bdrip-designs .bd-inspector .bd-art { height:100px; border-radius:var(--bd-radius); margin-bottom:14px; }
+  #bdrip-designs .bd-inspector h2 { font-size:15px; margin-bottom:4px; }
+  #bdrip-designs .bd-inspector dl { margin:18px 0; }
+  #bdrip-designs .bd-inspector dl div, #bdrip-designs .bd-facts div { display:flex; justify-content:space-between; gap:10px; margin:9px 0; font-size:11px; }
+  #bdrip-designs .bd-inspector dt, #bdrip-designs .bd-facts dt { color:var(--bd-muted); }
+  #bdrip-designs .bd-inspector dd, #bdrip-designs .bd-facts dd { margin:0; }
+  #bdrip-designs .bd-inspector .bd-action { width:100%; font-size:11px; }
+  #bdrip-designs .bd-inspector-note { font-size:11px; margin-top:14px !important; color:var(--bd-muted) !important; }
+  #bdrip-designs .bd-footer { display:flex; align-items:center; gap:7px; margin-top:22px; color:var(--bd-muted); font-size:10px; }
+  #bdrip-designs .bd-cinema { --bd-bg:light-dark(#f5f5f8,#111217); --bd-side:light-dark(#ebebf0,#181920); --bd-panel:light-dark(#ffffff,#1c1d25); --bd-text:light-dark(#22232e,#f4f4f7); --bd-line:light-dark(#dddde6,#2c2d37); --bd-muted:light-dark(#686879,#a6a6b7); --bd-accent:#d9935b; --bd-on-accent:#1b160f; --bd-soft:light-dark(#f8e7d9,#382b23); display:grid; grid-template-columns:60px minmax(0,1fr); }
+  #bdrip-designs .bd-rail { padding:23px 0; display:flex; flex-direction:column; align-items:center; gap:29px; background:var(--bd-side); border-right:1px solid var(--bd-line); color:var(--bd-muted); }
+  #bdrip-designs .bd-rail .bd-logo { margin-bottom:12px; }
+  #bdrip-designs .bd-rail .selected { color:var(--bd-accent); background:var(--bd-soft); border-radius:8px; width:36px; height:36px; display:grid; place-items:center; }
+  #bdrip-designs .bd-rail .bd-last { margin-top:auto; }
+  #bdrip-designs .bd-cinema .bd-topbar { padding:0 29px; min-height:61px; }
+  #bdrip-designs .bd-cinema .bd-page { padding:27px 29px; }
+  #bdrip-designs .bd-cinema h1 { font-size:33px; letter-spacing:-1.3px; }
+  #bdrip-designs .bd-feature { min-height:166px; background:var(--bd-panel); border:1px solid var(--bd-line); border-radius:var(--bd-radius); display:grid; grid-template-columns:minmax(0,1fr) 38%; margin:21px 0; overflow:hidden; }
+  #bdrip-designs .bd-feature-content { padding:21px 23px; }
+  #bdrip-designs .bd-feature h2 { font-size:22px; letter-spacing:-.65px; margin:8px 0 5px; }
+  #bdrip-designs .bd-feature .bd-progress { margin:15px 0 8px; max-width:300px; }
+  #bdrip-designs .bd-feature .bd-art::after { top:55%; transform:rotate(-22deg); }
+  #bdrip-designs .bd-feature .bd-art span { position:absolute; z-index:1; bottom:18px; left:22px; right:15px; color:#faf0e4; font-family:Georgia,serif; font-size:25px; letter-spacing:-.8px; }
+  #bdrip-designs .bd-cinema .bd-toolbar { margin-bottom:17px; }
+  #bdrip-designs .bd-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; }
+  #bdrip-designs .bd-movie-card { padding:0; border:1px solid var(--bd-line); border-radius:var(--bd-radius); background:var(--bd-panel); overflow:hidden; text-align:left; color:var(--bd-text); }
+  #bdrip-designs .bd-movie-card[aria-pressed="true"] { border-color:var(--bd-accent); }
+  #bdrip-designs .bd-movie-card .bd-art { height:113px; }
+  #bdrip-designs .bd-art-title { position:absolute; z-index:1; bottom:12px; left:15px; right:14px; color:#fff3e6; font-family:Georgia,serif; font-size:20px; letter-spacing:-.5px; line-height:1.1; }
+  #bdrip-designs .bd-art-mark { position:absolute; z-index:1; left:15px; top:13px; color:#fff3e6; text-transform:uppercase; letter-spacing:2px; font-size:8px; }
+  #bdrip-designs .bd-movie-card-content { padding:13px; }
+  #bdrip-designs .bd-movie-card h3 { margin:0 0 4px; font-size:12px; }
+  #bdrip-designs .bd-movie-card .bd-pill { margin-top:11px; font-size:10px; }
+  #bdrip-designs .bd-cinema .bd-footer { border-top:1px solid var(--bd-line); padding-top:15px; margin-top:20px; }
+  #bdrip-designs .bd-atelier { --bd-bg:light-dark(#fbfaf7,#1b1b18); --bd-side:light-dark(#f4f2ed,#23231f); --bd-panel:light-dark(#ffffff,#272722); --bd-text:light-dark(#303630,#efeee5); --bd-muted:light-dark(#6c726b,#b0b2a5); --bd-line:light-dark(#e4e5dc,#3b3e34); --bd-accent:light-dark(#47715d,#9cc7a8); --bd-on-accent:light-dark(#ffffff,#172a1d); --bd-soft:light-dark(#eaf0e8,#2d3b2e); }
+  #bdrip-designs .bd-atelier .bd-topbar { padding:0 30px; min-height:74px; }
+  #bdrip-designs .bd-horizontal { display:flex; gap:23px; font-size:12px; color:var(--bd-muted); }
+  #bdrip-designs .bd-horizontal .current { color:var(--bd-accent); font-weight:600; }
+  #bdrip-designs .bd-atelier .bd-page { padding:32px 38px; }
+  #bdrip-designs .bd-atelier h1 { font-family:Georgia,'Times New Roman',serif; font-size:43px; font-weight:400; letter-spacing:-1.6px; }
+  #bdrip-designs .bd-atelier .bd-heading { margin:14px 0 25px; }
+  #bdrip-designs .bd-atelier .bd-action { border-radius:30px; padding:10px 16px; }
+  #bdrip-designs .bd-atelier .bd-action.bd-secondary { border-color:var(--bd-line); }
+  #bdrip-designs .bd-editorial-layout { display:grid; grid-template-columns:minmax(0,1fr) 229px; gap:32px; margin-top:25px; }
+  #bdrip-designs .bd-atelier .bd-job-row { grid-template-columns:22px 43px minmax(0,1fr) auto; gap:14px; padding:21px 0; }
+  #bdrip-designs .bd-number { font-family:Georgia,serif; font-size:19px; font-weight:400; color:var(--bd-muted); }
+  #bdrip-designs .bd-atelier .bd-thumb { width:42px; height:56px; border-radius:3px; }
+  #bdrip-designs .bd-atelier .bd-job-row h3 { font-size:14px; font-weight:500; }
+  #bdrip-designs .bd-atelier .bd-row-status .bd-pill { padding:0; background:transparent; }
+  #bdrip-designs .bd-atelier .bd-notice { margin-bottom:0; background:var(--bd-soft); border:0; color:var(--bd-accent); border-radius:0; padding:15px 16px; }
+  #bdrip-designs .bd-review-box { background:var(--bd-side); padding:20px; border-radius:var(--bd-radius); }
+  #bdrip-designs .bd-review-box h2 { font-family:Georgia,serif; font-weight:400; font-size:23px; margin:8px 0 19px; }
+  #bdrip-designs .bd-review-item { display:flex; gap:9px; align-items:flex-start; padding:15px 0; border-top:1px solid var(--bd-line); }
+  #bdrip-designs .bd-review-item .bd-check { color:var(--bd-accent); padding-top:3px; }
+  #bdrip-designs .bd-review-item h3 { font-size:12px; }
+  #bdrip-designs .bd-review-item p { color:var(--bd-muted); font-size:11px; margin-top:3px; }
+  #bdrip-designs .bd-review-box .bd-action { margin-top:15px; width:100%; font-size:11px; }
+  #bdrip-designs .bd-workspace-heading { margin:15px 0 22px; }
+  #bdrip-designs .bd-workspace-heading h1 { margin:8px 0; }
+  #bdrip-designs .bd-job-tabs { display:flex; flex-wrap:wrap; gap:20px; border-bottom:1px solid var(--bd-line); margin-bottom:22px; }
+  #bdrip-designs .bd-job-tabs button { border:0; background:transparent; padding:9px 0 11px; border-bottom:2px solid transparent; color:var(--bd-muted); font-size:12px; }
+  #bdrip-designs .bd-job-tabs button[aria-pressed="true"] { color:var(--bd-text); border-bottom-color:var(--bd-accent); }
+  #bdrip-designs .bd-workspace-grid { display:grid; grid-template-columns:minmax(0,1fr) 200px; gap:24px; }
+  #bdrip-designs .bd-box { border:1px solid var(--bd-line); border-radius:var(--bd-radius); padding:18px; background:var(--bd-panel); }
+  #bdrip-designs .bd-box p { color:var(--bd-muted); font-size:12px; margin:6px 0 14px; }
+  #bdrip-designs .bd-encode-line { display:flex; justify-content:space-between; font-size:12px; margin:17px 0 9px; }
+  #bdrip-designs .bd-track { display:flex; gap:10px; align-items:center; padding:13px 0; border-bottom:1px solid var(--bd-line); }
+  #bdrip-designs .bd-track input { accent-color:var(--bd-accent); width:15px; height:15px; flex-shrink:0; }
+  #bdrip-designs .bd-track strong { display:block; font-size:12px; font-weight:550; }
+  #bdrip-designs .bd-track:last-of-type { border-bottom:0; margin-bottom:14px; }
+  #bdrip-designs .bd-step { display:flex; gap:9px; margin:14px 0; color:var(--bd-muted); font-size:11px; }
+  #bdrip-designs .bd-step.done { color:var(--bd-good); }
+  #bdrip-designs .bd-step.active { color:var(--bd-accent); }
+  #bdrip-designs .bd-live-note { color:var(--bd-good) !important; min-height:18px; font-size:11px !important; margin-top:8px !important; }
+  #bdrip-designs .bd-new-form { max-width:500px; display:grid; gap:18px; margin-top:22px; }
+  #bdrip-designs .bd-field { display:grid; gap:7px; font-size:12px; }
+  #bdrip-designs .bd-field input, #bdrip-designs .bd-field select { width:100%; min-height:40px; padding:9px 11px; border:1px solid var(--bd-line); border-radius:7px; background:var(--bd-panel); color:var(--bd-text); }
+  #bdrip-designs .bd-empty { padding:35px 4px; color:var(--bd-muted); font-size:12px; }
+  @media (max-width:850px) { #bdrip-designs .bd-precision { grid-template-columns:142px minmax(0,1fr); } #bdrip-designs .bd-list-layout, #bdrip-designs .bd-editorial-layout { grid-template-columns:minmax(0,1fr) 180px; gap:17px; } #bdrip-designs .bd-page { padding:25px 20px; } #bdrip-designs .bd-inspector { padding-left:15px; } #bdrip-designs .bd-atelier .bd-page { padding:28px 24px; } #bdrip-designs .bd-horizontal { gap:14px; } }
+  @media (max-width:680px) { #bdrip-designs .bd-stage, #bdrip-designs .bd-app { min-height:920px; } #bdrip-designs .bd-precision { grid-template-columns:1fr; } #bdrip-designs .bd-sidebar { flex-direction:row; padding:14px 18px; align-items:center; border-right:0; border-bottom:1px solid var(--bd-line); gap:12px; } #bdrip-designs .bd-sidebar .bd-nav, #bdrip-designs .bd-sidebar .bd-server { display:none; } #bdrip-designs .bd-topbar { padding:0 18px; min-height:46px; } #bdrip-designs .bd-list-layout { grid-template-columns:1fr; } #bdrip-designs .bd-inspector { border-left:0; border-top:1px solid var(--bd-line); padding:20px 0 0; display:grid; grid-template-columns:100px 1fr; gap:0 17px; } #bdrip-designs .bd-inspector .bd-art { grid-row:1/4; height:130px; } #bdrip-designs .bd-inspector dl { margin:7px 0; } #bdrip-designs .bd-inspector-note { grid-column:1/-1; } #bdrip-designs .bd-cinema { grid-template-columns:1fr; } #bdrip-designs .bd-rail { display:none; } #bdrip-designs .bd-cinema .bd-topbar { padding:0 20px; } #bdrip-designs .bd-cinema .bd-page { padding:23px 20px; } #bdrip-designs .bd-cards { gap:10px; } #bdrip-designs .bd-movie-card .bd-art { height:110px; } #bdrip-designs .bd-art-title { font-size:17px; left:10px; } #bdrip-designs .bd-movie-card-content { padding:10px; } #bdrip-designs .bd-editorial-layout { grid-template-columns:1fr; } #bdrip-designs .bd-review-box { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; } #bdrip-designs .bd-review-box .bd-label, #bdrip-designs .bd-review-box h2, #bdrip-designs .bd-review-box .bd-action { grid-column:1/-1; } #bdrip-designs .bd-workspace-grid { grid-template-columns:1fr; } #bdrip-designs .bd-horizontal { display:none; } }
+  @media (max-width:430px) { #bdrip-designs .bd-stage, #bdrip-designs .bd-app { min-height:1140px; } #bdrip-designs .bd-page, #bdrip-designs .bd-atelier .bd-page, #bdrip-designs .bd-cinema .bd-page { padding:23px 17px; } #bdrip-designs .bd-heading { align-items:flex-start; flex-wrap:wrap; } #bdrip-designs .bd-app h1 { font-size:27px; } #bdrip-designs .bd-atelier h1 { font-size:36px; } #bdrip-designs .bd-counts { gap:12px; } #bdrip-designs .bd-notice { flex-wrap:wrap; } #bdrip-designs .bd-notice .bd-plain { margin-left:26px; } #bdrip-designs .bd-list-layout { gap:24px; } #bdrip-designs .bd-job-row { gap:9px; padding-left:0; padding-right:0; } #bdrip-designs .bd-job-row .bd-pill { font-size:10px; padding:3px 5px; } #bdrip-designs .bd-job-row h3 { font-size:12px; } #bdrip-designs .bd-row-status { max-width:93px; } #bdrip-designs .bd-topbar .bd-meta { display:none; } #bdrip-designs .bd-feature { grid-template-columns:1fr; } #bdrip-designs .bd-feature > .bd-art { display:none; } #bdrip-designs .bd-cards { grid-template-columns:1fr; } #bdrip-designs .bd-movie-card { display:grid; grid-template-columns:90px 1fr; } #bdrip-designs .bd-movie-card .bd-art { height:120px; } #bdrip-designs .bd-art-title { font-size:16px; } #bdrip-designs .bd-art-mark { font-size:7px; left:10px; } #bdrip-designs .bd-movie-card-content { padding:13px; } #bdrip-designs .bd-atelier .bd-topbar { padding:0 17px; } #bdrip-designs .bd-atelier .bd-job-row { grid-template-columns:18px minmax(0,1fr) auto; gap:10px; } #bdrip-designs .bd-atelier .bd-job-row > .bd-thumb { display:none; } #bdrip-designs .bd-review-box { grid-template-columns:1fr; } #bdrip-designs .bd-review-box .bd-label, #bdrip-designs .bd-review-box h2, #bdrip-designs .bd-review-box .bd-action { grid-column:1; } #bdrip-designs .bd-review-item { padding:10px 0; } #bdrip-designs .bd-job-tabs { gap:14px; } }
+  @media (pointer:coarse) { #bdrip-designs .bd-app button { min-height:44px; } #bdrip-designs .bd-app input, #bdrip-designs .bd-app select { font-size:16px; } #bdrip-designs .bd-search { max-width:175px; } }
+  @media (prefers-reduced-motion:reduce) { #bdrip-designs .bd-app button { transition:none; } }
+</style>
+<div id="bdrip-designs">
+  <div class="viz-carousel" aria-label="BDRip Agent design directions">
+    <section class="bd-stage" data-variant="Precision" aria-label="Precision: focused encoding workspace">
+      <div class="bd-app bd-precision" id="bd-precision" aria-label="Precision design">
+        <div class="bd-sidebar">
+          <div class="bd-brand"><span class="bd-logo" aria-hidden="true"></span> BDRip Agent</div>
+          <nav class="bd-nav" aria-label="Workspace navigation preview">
+            <span class="bd-label">Workspace</span>
+            <span class="bd-nav-item current"><i data-lucide="library" aria-hidden="true"></i> Library <span class="bd-count">3</span></span>
+            <span class="bd-nav-item"><i data-lucide="folder-input" aria-hidden="true"></i> Incoming</span>
+            <span class="bd-nav-item"><i data-lucide="list-video" aria-hidden="true"></i> Queue <span class="bd-count">1</span></span>
+            <span class="bd-nav-item"><i data-lucide="sparkles" aria-hidden="true"></i> Agent Live</span>
+          </nav>
+          <nav class="bd-nav" aria-label="Settings navigation preview">
+            <span class="bd-label">Configuration</span>
+            <span class="bd-nav-item"><i data-lucide="file-text" aria-hidden="true"></i> Agent prompts</span>
+            <span class="bd-nav-item"><i data-lucide="settings-2" aria-hidden="true"></i> Settings</span>
+          </nav>
+          <div class="bd-server"><div class="bd-flex"><span class="bd-dot"></span> Encoding server online</div><div class="bd-meta" style="margin-top:6px">Self-hosted · CPU 72%</div></div>
+        </div>
+        <div><div class="bd-topbar"><span class="bd-flex"><i data-lucide="panel-left" aria-hidden="true"></i> Workspace <span aria-hidden="true">/</span> <span class="bd-crumb">Library</span></span><span class="bd-meta">Sample workspace</span></div><div class="bd-page" data-page></div></div>
+      </div>
+    </section>
+    <section class="bd-stage" data-variant="Cinema" aria-label="Cinema: a media-first encoding studio" hidden>
+      <div class="bd-app bd-cinema" id="bd-cinema" aria-label="Cinema design">
+        <div class="bd-rail" aria-label="Studio navigation preview"><span class="bd-logo" aria-hidden="true"></span><span class="selected" aria-label="Library"><i data-lucide="layout-grid" aria-hidden="true"></i></span><i data-lucide="folder-input" aria-hidden="true"></i><i data-lucide="list-video" aria-hidden="true"></i><i data-lucide="sparkles" aria-hidden="true"></i><span class="bd-last"><i data-lucide="settings-2" aria-hidden="true"></i></span></div>
+        <div><div class="bd-topbar"><span class="bd-brand">BDRip <span class="bd-dim" style="font-weight:400">/ Studio</span></span><span class="bd-flex bd-meta"><span class="bd-dot"></span> Server online · CPU 72%</span></div><div class="bd-page" data-page></div></div>
+      </div>
+    </section>
+    <section class="bd-stage" data-variant="Atelier" aria-label="Atelier: a warm minimal film workspace" hidden>
+      <div class="bd-app bd-atelier" id="bd-atelier" aria-label="Atelier design">
+        <div class="bd-topbar"><span class="bd-brand"><span class="bd-logo" aria-hidden="true"></span> BDRip Agent</span><nav class="bd-horizontal" aria-label="Main navigation preview"><span class="current">Library</span><span>Incoming</span><span>Queue</span><span>Agent</span></nav><span class="bd-flex bd-meta"><span class="bd-dot"></span> Server online</span></div>
+        <div class="bd-page" data-page></div>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('bdrip-designs');
+  const jobs = [
+    {id:'wedding',title:'The Wedding Banquet',year:1993,profile:'x265 · 10-bit',status:'Encoding',kind:'active',progress:68,note:'24 min remaining',size:'31.2 GB',target:'8.4 GB',source:'1080p Blu-ray',next:'Review audio & subtitles'},
+    {id:'days',title:'Perfect Days',year:2023,profile:'x265 · 10-bit',status:'Needs input',kind:'waiting',progress:0,note:'Confirm track selection',size:'28.6 GB',target:'7.2 GB',source:'1080p Blu-ray',next:'Review audio & subtitles'},
+    {id:'mood',title:'In the Mood for Love',year:2000,profile:'x264 · 8-bit',status:'Complete',kind:'ready',progress:100,note:'Release files ready',size:'25.8 GB',target:'6.8 GB',source:'1080p Blu-ray',next:'View release files'}
+  ];
+  const icon = (name) => '<i data-lucide="'+name+'" aria-hidden="true"></i>';
+  const pill = (job) => '<span class="bd-pill '+(job.kind === 'waiting'?'waiting':job.kind === 'ready'?'ready':'')+'">'+job.status+'</span>';
+  const progress = (job) => '<div class="bd-progress" role="progressbar" aria-label="'+job.title+' encoding progress" aria-valuenow="'+job.progress+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+job.progress+'%"></span></div>';
+  const art = (job,cls='') => '<div class="bd-art '+job.id+' '+cls+'" aria-hidden="true"></div>';
+  const states = new Map();
+  const appearance = window.openai?.widgetState?.privateContent?.appearance || {};
+  for (const name of ['precision','cinema','atelier']) {
+    const app = document.getElementById('bd-'+name);
+    const state = {name,app,page:app.querySelector('[data-page]'),view:'library',tab:'overview',selected:0,filter:'all',query:'',saved:false,theme:appearance[name]?.theme || 'auto',radius:appearance[name]?.radius || 10};
+    states.set(name,state);
+  }
+  function persist() {
+    if (!window.openai?.setWidgetState) return;
+    const privateContent = {appearance:Object.fromEntries(Array.from(states,([name,s]) => [name,{theme:s.theme,radius:s.radius}]))};
+    window.openai.setWidgetState({modelContent:null,privateContent}).catch(() => {});
+  }
+  function visibleJobs(s) { return jobs.filter(j => (s.filter === 'all' || (s.filter==='input'?j.kind==='waiting':j.kind==='ready')) && (j.title+' '+j.year).toLowerCase().includes(s.query.toLowerCase())); }
+  function toolbar(s) {
+    return '<div class="bd-toolbar"><div class="bd-filters" aria-label="Filter movies">'+[['all','All movies'],['input','Needs input'],['complete','Completed']].map(([value,label])=>'<button type="button" class="bd-filter" data-filter="'+value+'" aria-pressed="'+(s.filter===value)+'">'+label+'</button>').join('')+'</div><label class="bd-search">'+icon('search')+'<input type="search" aria-label="Search movies" placeholder="Find a movie…" data-search></label></div>';
+  }
+  function rows(s) {
+    const list = visibleJobs(s);
+    if (!list.length) return '<div class="bd-empty" role="status">No movies match this view.</div>';
+    return list.map(j => '<button type="button" class="bd-job-row" data-job="'+j.id+'" aria-pressed="'+(jobs[s.selected].id===j.id)+'">'+(s.name==='atelier'?'<span class="bd-number">0'+(jobs.indexOf(j)+1)+'</span>':'')+art(j,'bd-thumb')+'<div><h3>'+j.title+'</h3><div class="bd-meta">'+j.year+' <span aria-hidden="true">·</span> '+j.profile+'</div>'+(j.kind==='active'?progress(j):'')+'</div><div class="bd-row-status">'+pill(j)+'<div class="bd-meta">'+(s.name==='atelier'?(j.kind==='active'?'68% · 24 min left':j.kind==='waiting'?'Track review':'6.8 GB'):j.kind==='active'?'68% · 24 min':j.kind==='waiting'?'Track review':'6.8 GB')+'</div></div></button>').join('');
+  }
+  function inspector(s) {
+    const j=jobs[s.selected];
+    return art(j)+'<h2>'+j.title+'</h2><span class="bd-meta">'+j.year+' · '+j.source+'</span><dl><div><dt>Profile</dt><dd>'+j.profile+'</dd></div><div><dt>Source</dt><dd>'+j.size+'</dd></div><div><dt>Output'+(j.kind==='ready'?'':' estimate')+'</dt><dd>'+j.target+'</dd></div></dl><button type="button" class="bd-action" data-open>Open workspace '+icon('arrow-up-right')+'</button><p class="bd-inspector-note">'+(j.kind==='active'?'Encoding is running. You can review tracks while it continues.':j.kind==='waiting'?'Audio and subtitle analysis is ready for your review.':'Your encode and release files are ready.')+'</p>';
+  }
+  function footer() { return '<div class="bd-footer">'+icon('activity')+'<span>1 encode running</span><span aria-hidden="true">·</span><span>0 queued</span><span aria-hidden="true">·</span><span>CPU 72%</span></div>'; }
+  function library(s) {
+    const newButton='<button type="button" class="bd-action" data-new>'+icon('plus')+' New job</button>';
+    const heading='<div class="bd-between bd-heading"><div><h1>'+(s.name==='atelier'?'A home for your films.':s.name==='cinema'?'Your encoding studio.':'Movie library')+'</h1><p>'+(s.name==='atelier'?'From original source to a release worth keeping.':s.name==='cinema'?'Every frame. Every detail. In one place.':'Your movies, encodes, and next decisions.')+'</p></div>'+newButton+'</div>';
+    if(s.name==='precision') return heading+'<div class="bd-counts"><span><strong>3</strong> movies</span><span><strong>1</strong> encoding</span><span><strong>1</strong> needs input</span><span><strong>1</strong> completed</span></div><div class="bd-notice">'+icon('circle-alert')+'<span style="font-size:12px">Perfect Days is ready for track review.</span><button type="button" class="bd-plain" data-review="days">Review tracks '+icon('arrow-right')+'</button></div><div class="bd-list-layout"><div>'+toolbar(s)+'<div data-results>'+rows(s)+'</div>'+footer()+'</div><div class="bd-inspector" aria-live="polite" data-inspector>'+inspector(s)+'</div></div>';
+    if(s.name==='cinema') {
+      const j=jobs[s.selected];
+      return heading+'<div class="bd-feature" data-feature>'+feature(s)+'</div>'+toolbar(s)+'<div class="bd-cards" data-results>'+cards(s)+'</div>'+footer();
+    }
+    return '<div class="bd-label">Your personal film workshop</div>'+heading+'<div class="bd-notice">'+icon('circle-check')+'<span style="font-size:12px">One film is waiting for your finishing touch.</span><button type="button" class="bd-plain" data-review="days">Review '+icon('arrow-right')+'</button></div><div class="bd-editorial-layout"><div>'+toolbar(s)+'<div data-results>'+rows(s)+'</div>'+footer()+'<button type="button" class="bd-plain" data-open style="margin-top:16px">Open selected film '+icon('arrow-right')+'</button></div><div class="bd-review-box"><div class="bd-label">Up next</div><h2>A few final details.</h2><div class="bd-review-item"><span class="bd-check">'+icon('audio-lines')+'</span><div><h3>Choose your tracks</h3><p>Perfect Days · Audio & subtitles</p></div></div><div class="bd-review-item"><span class="bd-check">'+icon('check-check')+'</span><div><h3>Release ready</h3><p>In the Mood for Love · All files prepared</p></div></div><button type="button" class="bd-action bd-secondary" data-review="days">Review tracks '+icon('arrow-right')+'</button></div></div>';
+  }
+  function feature(s) {
+    const j=jobs[s.selected];
+    return '<div class="bd-feature-content"><div class="bd-between"><span class="bd-label">'+(j.kind==='active'?'In the encoder':j.kind==='waiting'?'Ready for your review':'Finished release')+'</span>'+pill(j)+'</div><h2>'+j.title+'</h2><div class="bd-meta">'+j.year+' · '+j.source+' · '+j.profile+'</div>'+(j.kind==='active'?progress(j)+'<div class="bd-between bd-meta"><span>68% complete · '+j.note+'</span><button type="button" class="bd-plain" data-open style="padding:0;font-size:11px">Open workspace '+icon('arrow-up-right')+'</button></div>':'<button type="button" class="bd-plain" data-open style="margin-top:11px;color:var(--bd-accent)">Open workspace '+icon('arrow-up-right')+'</button>')+'</div><div class="bd-art '+j.id+'" aria-hidden="true"><span>'+j.title+'</span></div>';
+  }
+  function cards(s) {
+    const list=visibleJobs(s);
+    if(!list.length) return '<div class="bd-empty" role="status">No movies match this view.</div>';
+    return list.map(j=>'<button type="button" class="bd-movie-card" data-job="'+j.id+'" aria-pressed="'+(jobs[s.selected].id===j.id)+'"><div class="bd-art '+j.id+'" aria-hidden="true"><span class="bd-art-mark">Film collection</span><span class="bd-art-title">'+j.title+'</span></div><div class="bd-movie-card-content"><h3>'+j.title+'</h3><div class="bd-meta">'+j.year+' · '+j.profile+'</div>'+pill(j)+'</div></button>').join('');
+  }
+  function workspace(s) {
+    const j=jobs[s.selected];
+    let content='';
+    if(s.tab==='tracks') {
+      content='<div class="bd-box"><div class="bd-between"><h2>Audio & subtitles</h2><span class="bd-meta">3 available</span></div><p>Select the tracks to keep in your release.</p><label class="bd-track"><input type="checkbox" checked><span><strong>Original language · DTS-HD MA 5.1</strong><span class="bd-meta">Main audio · Default</span></span></label><label class="bd-track"><input type="checkbox" checked><span><strong>English · PGS subtitles</strong><span class="bd-meta">Full dialogue · Agent reviewed</span></span></label><label class="bd-track"><input type="checkbox"><span><strong>Simplified Chinese · PGS subtitles</strong><span class="bd-meta">Full dialogue · Agent reviewed</span></span></label><button type="button" class="bd-action" data-save>Save track selection '+icon('check')+'</button><p class="bd-live-note" role="status">'+(s.saved?'Selection saved in this preview.':'')+'</p></div>';
+    } else if(s.tab==='release') {
+      content='<div class="bd-box"><h2>'+(j.kind==='ready'?'Your release is ready.':'Prepare your release.')+'</h2><p>'+j.title+' ('+j.year+') · '+j.profile+' · '+j.source+'</p><div class="bd-step done">'+icon('check')+' Movie identity confirmed</div><div class="bd-step '+(j.kind==='ready'?'done':'')+'">'+icon(j.kind==='ready'?'check':'circle')+' Audio & subtitle selection</div><div class="bd-step '+(j.kind==='ready'?'done':'')+'">'+icon(j.kind==='ready'?'check':'circle')+' Screenshot pairs</div><div class="bd-step '+(j.kind==='ready'?'done':'')+'">'+icon(j.kind==='ready'?'check':'circle')+' Release description & files</div></div>';
+    } else {
+      content='<div class="bd-box"><div class="bd-between"><h2>'+(j.kind==='active'?'Encoding in progress':j.kind==='waiting'?'Ready for track review':'Encode complete')+'</h2>'+pill(j)+'</div><p>'+(j.kind==='active'?'The video is encoding. Track review can continue in parallel.':j.kind==='waiting'?'Confirm your audio and subtitle choices to prepare the release.':'Your movie and release files are ready.')+'</p>'+(j.kind==='active'?'<div class="bd-encode-line"><span>Video encode</span><strong class="bd-mono">68%</strong></div>'+progress(j)+'<div class="bd-between bd-meta" style="margin-top:10px"><span>24 min remaining</span><span>x265 · CRF 18</span></div>':'')+'</div><div class="bd-box" style="margin-top:16px"><span class="bd-label">'+(j.kind==='ready'?'Complete':'Next decision')+'</span><h2 style="margin:7px 0">'+(j.kind==='ready'?'Release files prepared':'Choose audio & subtitles')+'</h2><p>'+(j.kind==='ready'?'Your final video, screenshots, and release description are available.':'The agent has prepared track descriptions and comparison evidence.')+'</p><button type="button" class="bd-action" data-tab="'+(j.kind==='ready'?'release':'tracks')+'">'+j.next+' '+icon('arrow-right')+'</button></div>';
+    }
+    return '<button type="button" class="bd-plain" data-back>'+icon('arrow-left')+' Movie library</button><div class="bd-workspace-heading"><div class="bd-label">Movie workspace</div><h1>'+j.title+'</h1><div class="bd-meta">'+j.year+' · '+j.source+' · '+j.profile+'</div></div><nav class="bd-job-tabs" aria-label="Movie workspace sections">'+[['overview','Overview'],['tracks','Tracks'],['release','Release']].map(([value,label])=>'<button type="button" data-tab="'+value+'" aria-pressed="'+(s.tab===value)+'">'+label+'</button>').join('')+'</nav><div class="bd-workspace-grid"><div>'+content+'</div><div class="bd-box"><span class="bd-label">Video pipeline</span><div class="bd-step done">'+icon('check')+' Source analyzed</div><div class="bd-step done">'+icon('check')+' Encode settings confirmed</div><div class="bd-step '+(j.kind==='active'?'active':j.kind==='ready'?'done':'')+'">'+icon(j.kind==='ready'?'check':'circle')+' Video encode</div><div class="bd-step '+(j.kind==='ready'?'done':'')+'">'+icon(j.kind==='ready'?'check':'circle')+' Release prepared</div><div style="border-top:1px solid var(--bd-line);padding-top:15px;margin-top:18px"><span class="bd-label">Independent review</span><div class="bd-step '+(s.saved||j.kind==='ready'?'done':'active')+'">'+icon(s.saved||j.kind==='ready'?'check':'audio-lines')+' '+(s.saved||j.kind==='ready'?'Tracks confirmed':'Track selection needed')+'</div></div></div></div>';
+  }
+  function newJob(s) {
+    return '<button type="button" class="bd-plain" data-back>'+icon('arrow-left')+' Movie library</button><div class="bd-workspace-heading"><div class="bd-label">New movie job</div><h1>A new film, beautifully kept.</h1></div><form class="bd-new-form"><label class="bd-field">Source file<select><option>The Wedding Banquet_t00.mkv · 31.2 GB</option><option>Perfect Days.mkv · 28.6 GB</option></select></label><label class="bd-field">Movie title<input required value="The Wedding Banquet"></label><label class="bd-field">Encoding profile<select><option>x265 · 10-bit · 1080p</option><option>x264 · 8-bit · 1080p</option><option>UHD · HDR</option></select></label><div><button class="bd-action" type="submit">Preview job setup '+icon('arrow-right')+'</button></div><p class="bd-live-note" role="status" data-form-result></p></form>';
+  }
+  function icons() { if (globalThis.lucide) globalThis.lucide.createIcons({attrs:{width:16,height:16}}); }
+  function render(s) {
+    s.page.innerHTML=s.view==='library'?library(s):s.view==='new'?newJob(s):workspace(s);
+    const crumb=s.app.querySelector('.bd-crumb'); if(crumb) crumb.textContent=s.view==='library'?'Library':s.view==='new'?'New job':jobs[s.selected].title;
+    const search=s.page.querySelector('[data-search]'); if(search) search.value=s.query;
+    icons();
+  }
+  for(const s of states.values()) {
+    render(s);
+    s.app.addEventListener('click',event=>{
+      const button=event.target.closest('button'); if(!button) return;
+      if(button.hasAttribute('data-new')) { s.view='new'; render(s); }
+      else if(button.hasAttribute('data-back')) { s.view='library'; render(s); }
+      else if(button.hasAttribute('data-open')) { s.view='workspace'; s.tab='overview'; render(s); }
+      else if(button.hasAttribute('data-review')) { s.selected=jobs.findIndex(j=>j.id===button.dataset.review); s.view='workspace'; s.tab='tracks'; render(s); }
+      else if(button.hasAttribute('data-tab')) { s.tab=button.dataset.tab; render(s); }
+      else if(button.hasAttribute('data-save')) { s.saved=true; s.page.querySelector('.bd-live-note').textContent='Selection saved in this preview.'; }
+      else if(button.hasAttribute('data-filter')) { s.filter=button.dataset.filter; render(s); }
+      else if(button.hasAttribute('data-job')) {
+        s.selected=jobs.findIndex(j=>j.id===button.dataset.job);
+        s.page.querySelectorAll('[data-job]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.job===jobs[s.selected].id)));
+        const target=s.page.querySelector(s.name==='cinema'?'[data-feature]':'[data-inspector]');
+        if(target) target.innerHTML=s.name==='cinema'?feature(s):inspector(s);
+        icons();
+      }
+    });
+    s.app.addEventListener('input',event=>{
+      if(!event.target.matches('[data-search]')) return;
+      s.query=event.target.value;
+      s.page.querySelector('[data-results]').innerHTML=s.name==='cinema'?cards(s):rows(s);
+      icons();
+    });
+    s.app.addEventListener('submit',event=>{
+      event.preventDefault();
+      const result=s.page.querySelector('[data-form-result]');
+      if(result) result.textContent='Setup preview ready. No encoding job was created.';
+    });
+    const applyAppearance=()=>{
+      s.app.style.colorScheme=s.theme==='auto'?'light dark':s.theme;
+      s.app.style.setProperty('--bd-radius',s.radius+'px');
+    };
+    applyAppearance();
+    if(globalThis.Tweak) {
+      const tweak=new Tweak({container:s.app,onChange:()=>{applyAppearance();persist();}});
+      tweak.addSelect(s,'theme',{label:'Appearance',options:[{label:'System',value:'auto'},{label:'Light',value:'light'},{label:'Dark',value:'dark'}]});
+      tweak.addSlider(s,'radius',{label:'Corner radius',min:4,max:18,unit:'px',reference:'--bd-radius'});
+    }
+  }
+})();
+</script>

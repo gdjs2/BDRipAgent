@@ -1,4 +1,5 @@
 import type { Job, Task } from "./types";
+import { t } from "./i18n.ts";
 
 export function latestAttempts(tasks: Task[]): Task[] {
   const byType = new Map<string, Task>();
@@ -33,7 +34,11 @@ export function automaticLogTask(job: Job, tab: string): Task | undefined {
   const sorted = [...job.tasks].sort((a, b) =>
     b.created_at.localeCompare(a.created_at),
   );
-  const relevant = sorted.filter((task) => types[tab]?.includes(task.type));
+  const relevantTypes =
+    tab === "video"
+      ? [...types.crf, ...types.encode]
+      : types[tab === "review" ? "screenshots" : tab];
+  const relevant = sorted.filter((task) => relevantTypes?.includes(task.type));
   return (
     relevant[0] ?? sorted.find((task) => task.status === "RUNNING") ?? sorted[0]
   );
@@ -97,49 +102,53 @@ export function jobStatus(job: Job, queuePaused = false): JobStatus {
     latest.some((t) => t.type === type && t.status === "SUCCEEDED");
   if (job.state.startsWith("WAITING")) {
     return {
-      label: job.state.toLowerCase().replaceAll("_", " "),
+      label: t(job.state.toLowerCase().replaceAll("_", " ")),
       tone: "needs-input",
       detail:
         job.state === "WAITING_FOR_ENCODE_SELECTION" &&
         completed("crf_analysis")
-          ? "CRF analysis complete · Choose encode settings to continue"
+          ? t("CRF analysis complete · Choose encode settings to continue")
           : undefined,
     };
   }
-  if (job.state === "COMPLETE") return { label: "Complete", tone: "succeeded" };
+  if (job.state === "COMPLETE")
+    return { label: t("Complete"), tone: "succeeded" };
   const stage = stageTasks[job.state];
   if (!stage)
     return {
-      label: job.state.toLowerCase().replaceAll("_", " "),
+      label: t(job.state.toLowerCase().replaceAll("_", " ")),
       tone: "neutral",
     };
-  const [type, name] = stage;
+  const [type, nameKey] = stage;
+  const name = t(nameKey);
   // Track review runs independently; it must not hide a queued pipeline task.
   const task = latest.find((t) => t.type === type);
   if (!task)
     return {
-      label: `${name} pending`,
+      label: t("{stage} pending", { stage: name }),
       tone: "neutral",
-      detail: "Waiting for task status",
+      detail: t("Waiting for task status"),
     };
   if (task.status === "QUEUED") {
     if (task.held)
       return {
-        label: `${name} on hold`,
+        label: t("{stage} on hold", { stage: name }),
         tone: "needs-input",
-        detail: "Release this task in the queue to continue",
+        detail: t("Release this task in the queue to continue"),
       };
     if (queuePaused)
       return {
-        label: `${name} queued`,
+        label: t("{stage} queued", { stage: name }),
         tone: "needs-input",
-        detail: "Queue paused · Resume the queue to start waiting tasks",
+        detail: t("Queue paused · Resume the queue to start waiting tasks"),
       };
     if (type === "generate_release")
       return {
-        label: `${name} queued`,
+        label: t("{stage} queued", { stage: name }),
         tone: "queued",
-        detail: "Waiting for a release-generation slot · One release at a time",
+        detail: t(
+          "Waiting for a release-generation slot · One release at a time",
+        ),
       };
     const pool =
       type === "encode"
@@ -148,45 +157,50 @@ export function jobStatus(job: Job, queuePaused = false): JobStatus {
           ? "a CRF analysis"
           : "an other-task";
     return {
-      label: `${name} queued`,
+      label: t("{stage} queued", { stage: name }),
       tone: "queued",
-      detail: `${type === "encode" && completed("crf_analysis") ? "CRF analysis complete · " : ""}Waiting for ${pool} slot`,
+      detail: `${type === "encode" && completed("crf_analysis") ? t("CRF analysis complete · ") : ""}${t("Waiting for {pool} slot", { pool: t(pool) })}`,
     };
   }
   if (task.status === "RUNNING") {
     if (task.cancel_requested)
       return {
-        label: `${name} stopping`,
+        label: t("{stage} stopping", { stage: name }),
         tone: "running",
-        detail: "Cancellation requested",
+        detail: t("Cancellation requested"),
       };
     if (task.paused_at && task.pause_requested && task.resume_requested_at)
       return {
-        label: `${name} waiting for slot`,
+        label: t("{stage} waiting for slot", { stage: name }),
         tone: "queued",
-        detail: "Waiting for an encoding slot",
+        detail: t("Waiting for an encoding slot"),
       };
     if (task.paused_at)
       return {
-        label: `${name} ${task.pause_requested ? "paused" : "resuming"}`,
+        label: t(task.pause_requested ? "{stage} paused" : "{stage} resuming", {
+          stage: name,
+        }),
         tone: task.pause_requested ? "needs-input" : "running",
       };
     if (task.pause_requested)
-      return { label: `${name} pausing`, tone: "running" };
+      return { label: t("{stage} pausing", { stage: name }), tone: "running" };
     if (type === "crf_analysis" && task.progress_detail?.state === "complete") {
-      return { label: "Saving CRF results", tone: "running" };
+      return { label: t("Saving CRF results"), tone: "running" };
     }
-    return { label: `${name} running`, tone: "running" };
+    return { label: t("{stage} running", { stage: name }), tone: "running" };
   }
   if (task.status === "SUCCEEDED")
     return {
-      label: `${name} complete`,
+      label: t("{stage} complete", { stage: name }),
       tone: "succeeded",
-      detail: "Preparing the next stage",
+      detail: t("Preparing the next stage"),
     };
   return {
-    label: `${name} ${task.status.toLowerCase()}`,
+    label: t("{stage} {status}", {
+      stage: name,
+      status: t(task.status.toLowerCase()),
+    }),
     tone: "needs-input",
-    detail: "Review this task to continue",
+    detail: t("Review this task to continue"),
   };
 }

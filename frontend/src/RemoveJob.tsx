@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -31,14 +32,14 @@ export function RemoveJob({ job }: { job: Job }) {
   return (
     <>
       <button
-        className="secondary"
-        aria-label={`Remove ${job.title}`}
+        className="secondary remove-job"
+        aria-label={tr("Remove {value1}", { value1: job.title })}
         onClick={() => {
           remove.reset();
           setOpen(true);
         }}
       >
-        Remove
+        {tr("Remove")}
       </button>
       <dialog
         ref={dialog}
@@ -49,25 +50,29 @@ export function RemoveJob({ job }: { job: Job }) {
           else setOpen(false);
         }}
       >
-        <h2 id={titleId}>Remove {job.title}?</h2>
+        <h2 id={titleId}>
+          {tr("Remove ")}
+          {job.title}?
+        </h2>
         <p>
           {job.analysis_profile} · {job.year}
         </p>
         <p>
-          This removes the job and deletes its generated videos, release files,
-          tracks, screenshots and logs. The source video is kept. Shared files
-          remain until the last job using that source is removed. Cleanup runs
-          in the background.
+          {tr(
+            "This removes the job and deletes its generated videos, release files, tracks, screenshots and logs. The source video is kept. Shared files remain until the last job using that source is removed. Cleanup runs in the background.",
+          )}
         </p>
         {running && (
           <p>
-            Cancel the running task and wait for it to stop before removing this
-            job. <Link to={`/jobs/${job.id}`}>Open job →</Link>
+            {tr(
+              "Cancel the running task and wait for it to stop before removing this job. ",
+            )}
+            <Link to={`/jobs/${job.id}`}>{tr("Open job →")}</Link>
           </p>
         )}
         {remove.error && (
           <p className="error" role="alert">
-            {remove.error.message}
+            {tr(remove.error.message)}
           </p>
         )}
         <div className="dialog-actions">
@@ -77,13 +82,13 @@ export function RemoveJob({ job }: { job: Job }) {
             disabled={remove.isPending}
             onClick={() => setOpen(false)}
           >
-            Keep job
+            {tr("Keep job")}
           </button>
           <button
             disabled={running || remove.isPending}
             onClick={() => remove.mutate()}
           >
-            {remove.isPending ? "Removing…" : "Remove job"}
+            {remove.isPending ? tr("Removing…") : tr("Remove job")}
           </button>
         </div>
       </dialog>

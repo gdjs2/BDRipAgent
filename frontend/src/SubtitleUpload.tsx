@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, uploadSubtitle } from "./api";
@@ -63,28 +64,30 @@ export function SubtitleUpload({
   const fileError =
     file &&
     (!/\.(srt|ass|ssa|sup)$/i.test(file.name)
-      ? "Choose an SRT, ASS, SSA, or PGS .sup file."
+      ? tr("Choose an SRT, ASS, SSA, or PGS .sup file.")
       : file.size > limit * 1024 * 1024
-        ? `This file exceeds the ${limit} MB limit.`
+        ? tr("This file exceeds the {limit} MB limit.", { limit })
         : !file.size
-          ? "This file is empty."
+          ? tr("This file is empty.")
           : "");
   const busy = disabled || upload.isPending;
   return (
     <details className="subtitle-upload">
       <summary>
-        Add subtitles from a file{" "}
-        <span className="muted">SRT · ASS · SSA · PGS</span>
+        {tr("Add subtitles from a file")}{" "}
+        <span className="muted">{tr("SRT · ASS · SSA · PGS")}</span>
         {imports.some((item) =>
           ["FAILED", "CANCELLED"].includes(item.status),
-        ) && <span className="badge needs-input">Upload needs attention</span>}
+        ) && (
+          <span className="badge needs-input">
+            {tr("Upload needs attention")}
+          </span>
+        )}
       </summary>
       <p className="muted">
-        Uploads are shared across encodes of this source and retained for future
-        remuxes. SRT/ASS/SSA files are reviewed for language, SDH and text
-        issues, aligned to source subtitles, converted to PGS and cropped before
-        they become selectable. PGS uploads retain their supplied timing and
-        layout.
+        {tr(
+          "Uploads are shared across encodes of this source and retained for future remuxes. SRT/ASS/SSA files are reviewed for language, SDH and text issues, aligned to source subtitles, converted to PGS and cropped before they become selectable. PGS uploads retain their supplied timing and layout.",
+        )}
       </p>
       <form
         onSubmit={(event) => {
@@ -97,7 +100,7 @@ export function SubtitleUpload({
       >
         <div className="subtitle-upload-fields">
           <label>
-            Subtitle file
+            {tr("Subtitle file")}
             <input
               ref={input}
               type="file"
@@ -109,15 +112,15 @@ export function SubtitleUpload({
               }}
             />
             <small>
-              Text: UTF-8 or UTF-16, up to 16 MB. PGS: up to 128 MB.
+              {tr("Text: UTF-8 or UTF-16, up to 16 MB. PGS: up to 128 MB.")}
             </small>
           </label>
           <label>
-            Subtitle language code
+            {tr("Subtitle language code")}
             <input
               value={code}
               disabled={busy}
-              placeholder="e.g. en, ja, zh-Hant"
+              placeholder={tr("e.g. en, ja, zh-Hant")}
               maxLength={64}
               spellCheck={false}
               onChange={(event) => {
@@ -130,22 +133,24 @@ export function SubtitleUpload({
                 ? `${language.language_name} (${language.code})`
                 : languageError ||
                   (code.trim()
-                    ? "Verifying language…"
-                    : "Language name appears after verification.")}
+                    ? tr("Verifying language…")
+                    : tr("Language name appears after verification."))}
             </small>
           </label>
           <label>
-            SDH / hearing impaired
+            {tr("SDH / hearing impaired")}
             <select
               value={sdh}
               disabled={busy}
               onChange={(event) => setSdh(event.target.value)}
             >
               <option value="">
-                {textUpload ? "Agent will determine SDH" : "Choose…"}
+                {textUpload ? tr("Agent will determine SDH") : tr("Choose…")}
               </option>
-              <option value="false">No — dialogue subtitles</option>
-              <option value="true">Yes — includes accessibility cues</option>
+              <option value="false">{tr("No — dialogue subtitles")}</option>
+              <option value="true">
+                {tr("Yes — includes accessibility cues")}
+              </option>
             </select>
           </label>
         </div>
@@ -156,11 +161,12 @@ export function SubtitleUpload({
               busy || !file || !!fileError || !language || (!sdh && !textUpload)
             }
           >
-            {upload.isPending ? "Uploading…" : "Upload subtitle"}
+            {upload.isPending ? tr("Uploading…") : tr("Upload subtitle")}
           </button>
           <small className="muted">
-            Text subtitles appear as selectable PGS tracks after review
-            succeeds.
+            {tr(
+              "Text subtitles appear as selectable PGS tracks after review succeeds.",
+            )}
           </small>
         </div>
         {upload.isPending && (
@@ -168,35 +174,39 @@ export function SubtitleUpload({
             <progress
               max={100}
               value={progress !== null && progress < 100 ? progress : undefined}
-              aria-label="Subtitle upload progress"
+              aria-label={tr("Subtitle upload progress")}
             />
             <small>
               {progress === 100
-                ? "Validating subtitle file…"
+                ? tr("Validating subtitle file…")
                 : progress === null
-                  ? "Uploading file…"
-                  : `Uploading file · ${Math.round(progress)}%`}
+                  ? tr("Uploading file…")
+                  : tr("Uploading file · {value1}%", {
+                      value1: Math.round(progress),
+                    })}
             </small>
           </div>
         )}
         {(fileError || upload.error) && (
           <p className="error" role="alert">
-            {fileError || upload.error?.message}
+            {fileError || (upload.error && tr(upload.error.message))}
           </p>
         )}
         {upload.isSuccess && (
           <p role="status">
             {upload.data.duplicate
-              ? "This subtitle is already available below."
+              ? tr("This subtitle is already available below.")
               : upload.data.queued
-                ? "Upload queued for review, alignment and PGS conversion."
-                : "Subtitle added. Select it below to include it in the video."}
+                ? tr("Upload queued for review, alignment and PGS conversion.")
+                : tr(
+                    "Subtitle added. Select it below to include it in the video.",
+                  )}
           </p>
         )}
       </form>
       {imports.length > 0 && (
         <div className="subtitle-imports">
-          <h4>Uploaded subtitle reviews</h4>
+          <h4>{tr("Uploaded subtitle reviews")}</h4>
           {imports.map((item) => (
             <div
               key={item.id}
@@ -211,13 +221,13 @@ export function SubtitleUpload({
               <p>
                 {item.error ||
                   item.detail?.phase ||
-                  "Waiting for subtitle review"}
+                  tr("Waiting for subtitle review")}
               </p>
               <a
                 href={`/api/jobs/${jobId}/subtitles/uploads/${item.id}/download`}
                 download
               >
-                Download uploaded file
+                {tr("Download uploaded file")}
               </a>
               {["FAILED", "CANCELLED"].includes(item.status) && (
                 <button
@@ -225,7 +235,7 @@ export function SubtitleUpload({
                   disabled={disabled || retry.isPending}
                   onClick={() => retry.mutate(item.task_id)}
                 >
-                  Retry review
+                  {tr("Retry review")}
                 </button>
               )}
               <SubtitleReviewGuidance
@@ -236,7 +246,7 @@ export function SubtitleUpload({
               />
             </div>
           ))}
-          {retry.error && <p className="error">{retry.error.message}</p>}
+          {retry.error && <p className="error">{tr(retry.error.message)}</p>}
         </div>
       )}
     </details>

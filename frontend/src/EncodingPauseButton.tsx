@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { encodingPauseState, type EncodingPauseTask } from "./encoding-pause";
@@ -19,7 +20,7 @@ export function EncodingPauseButton({ task }: { task: EncodingPauseTask }) {
     <div className="encoding-pause-control">
       {pause.status === "Waiting for encoding slot" && (
         <span className="muted" role="status">
-          Waiting for encoding slot
+          {tr("Waiting for encoding slot")}
         </span>
       )}
       <button
@@ -29,13 +30,13 @@ export function EncodingPauseButton({ task }: { task: EncodingPauseTask }) {
       >
         {change.isPending
           ? pause.action === "pause"
-            ? "Pausing…"
-            : "Resuming…"
-          : pause.label}
+            ? tr("Pausing…")
+            : tr("Resuming…")
+          : tr(pause.label)}
       </button>
       {change.error && (
         <p className="error" role="alert">
-          {change.error.message}
+          {tr(change.error.message)}
         </p>
       )}
     </div>
