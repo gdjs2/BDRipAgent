@@ -57,16 +57,35 @@ class ScreenshotPreview:
         self.images = OrderedDict()
         self.image_size = 0
         self.inflight = {}
+        self.workers = set()
+
+    async def close(self):
+        await asyncio.gather(*self.workers, return_exceptions=True)
 
     async def work(self, function, *args):
         if self.pending >= 6:
             raise HTTPException(429, "Frame preview is busy; try again shortly")
         self.pending += 1
         try:
-            async with self.slots:
-                return await asyncio.to_thread(function, *args)
-        finally:
+            await self.slots.acquire()
+        except BaseException:
             self.pending -= 1
+            raise
+        # Cancelling to_thread's awaiter does not stop its decoder thread. Keep
+        # admission owned by the work until it actually finishes, even after the
+        # HTTP request disconnects. Queued requests remain cancellable above.
+        task = asyncio.create_task(asyncio.to_thread(function, *args))
+        self.workers.add(task)
+
+        def finished(done):
+            self.workers.discard(done)
+            self.slots.release()
+            self.pending -= 1
+            if not done.cancelled():
+                done.exception()  # Retrieve failures from disconnected requests.
+
+        task.add_done_callback(finished)
+        return await asyncio.shield(task)
 
     async def window(self, source, at):
         bucket = int(max(0, at) // SEGMENT_SECONDS)

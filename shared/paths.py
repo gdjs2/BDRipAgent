@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 from uuid import UUID, uuid4
 
+MAX_RELEASE_NAME_BYTES = 226  # Reserve timestamp/collision precision and ' [ART] ' within NAME_MAX.
+
 
 def contained(root: Path, relative: str | Path, *, exists: bool = False) -> Path:
     part = Path(relative)

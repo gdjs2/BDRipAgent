@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from shared.paths import artifact_root, contained, write_json
+from shared.paths import MAX_RELEASE_NAME_BYTES, artifact_root, contained, write_json
 
 KINDS = {
     "RELEASE_MEDIA",
@@ -24,9 +24,9 @@ def validate_name(name):
     if Path(name).name != name or not name.endswith("-WiKi"):
         raise ValueError("Release export name must be a WiKi release basename")
     # Leave room for the UTC timestamp and ' [ART] ', including collision precision.
-    if len(name.encode()) > 226:
+    if len(name.encode()) > MAX_RELEASE_NAME_BYTES:
         raise ValueError(
-            "Release name is too long for an ART folder; use a shorter movie title (226 bytes max)"
+            f"Release name is too long for an ART folder; use a shorter movie title ({MAX_RELEASE_NAME_BYTES} bytes max)"
         )
 
 
