@@ -40,6 +40,16 @@
   --info-border: #b1d8e2;
   --overlay: #11152299;
   --shadow-color: #20294a0c;
+  /* CPU panel colors are independent of the app-wide status palette. */
+  --cpu-low: #2e9d63;
+  --cpu-medium: #e3ad32;
+  --cpu-high: #dc5862;
+  --cpu-load-text: #27794f;
+  --cpu-card: #f4f6f9;
+  --cpu-border: #e1e6ed;
+  --cpu-track: #edf0f5;
+  --cpu-unlit: #edf0f5;
+  --cpu-unlit-opacity: 1;
   --attention-text: var(--warning);
   --attention-background: var(--warning-soft);
   --attention-border: var(--warning-border);
@@ -83,6 +93,15 @@
   --info-border: #3c5b6b;
   --overlay: #05060bc4;
   --shadow-color: #0000002b;
+  --cpu-low: var(--success);
+  --cpu-medium: var(--warning);
+  --cpu-high: var(--danger);
+  --cpu-load-text: var(--success);
+  --cpu-card: var(--surface-muted);
+  --cpu-border: var(--border);
+  --cpu-track: var(--surface-hover);
+  --cpu-unlit: var(--border);
+  --cpu-unlit-opacity: 0.48;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -115,6 +134,15 @@
     --info-border: #3c5b6b;
     --overlay: #05060bc4;
     --shadow-color: #0000002b;
+    --cpu-low: var(--success);
+    --cpu-medium: var(--warning);
+    --cpu-high: var(--danger);
+    --cpu-load-text: var(--success);
+    --cpu-card: var(--surface-muted);
+    --cpu-border: var(--border);
+    --cpu-track: var(--surface-hover);
+    --cpu-unlit: var(--border);
+    --cpu-unlit-opacity: 0.48;
   }
 }
 
@@ -890,13 +918,47 @@ dialog {
   background: transparent;
 }
 .cpu-load-low {
-  color: var(--success);
+  color: var(--cpu-low);
 }
 .cpu-load-medium {
-  color: var(--warning);
+  color: var(--cpu-medium);
 }
 .cpu-load-high {
+  color: var(--cpu-high);
+}
+.cpu-live-dot.is-live,
+.cpu-core i {
+  background: var(--cpu-low);
+}
+.cpu-load-average dd,
+.cpu-history-reading .cpu-load-low {
+  color: var(--cpu-load-text);
+}
+/* Keep small readings darker than their corresponding chart fills. */
+.cpu-history-reading .cpu-load-medium {
+  color: var(--warning);
+}
+.cpu-history-reading .cpu-load-high {
   color: var(--danger);
+}
+.cpu-load-average dl > div,
+.cpu-core {
+  background: var(--cpu-card);
+}
+.cpu-overview,
+.cpu-load-average dl > div,
+.cpu-history,
+.cpu-history-legend {
+  border-color: var(--cpu-border);
+}
+.cpu-live-dot:not(.is-live),
+.cpu-total-track,
+.cpu-core > div {
+  background: var(--cpu-track);
+}
+.cpu-history-unlit {
+  fill: var(--cpu-unlit);
+  opacity: var(--cpu-unlit-opacity);
 }
 .preferences-controls {
   display: flex;
