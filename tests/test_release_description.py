@@ -78,13 +78,19 @@ def test_failed_default_description_keeps_release_fallback_and_warns(environment
 
 @pytest.mark.parametrize("from_draft", [False, True])
 @pytest.mark.parametrize("saved_poster", [None, "", "https://image.tmdb.org/t/p/original/chosen.jpg"])
-def test_default_description_preserves_explicit_poster_and_extracts_legacy_cover(
-    environment, monkeypatch, from_draft, saved_poster
+@pytest.mark.parametrize(
+    "cover",
+    [
+        "https://img9.doubanio.com/view/photo/l_ratio_poster/public/p111.jpg",
+        "https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg",
+    ],
+)
+def test_default_description_never_selects_ptgen_cover(
+    environment, monkeypatch, from_draft, saved_poster, cover
 ):
     from worker.pipeline.release import default_description
 
-    cover = "https://img9.doubanio.com/view/photo/l_ratio_poster/public/p111.jpg"
-    generated = {"description": f"[img]{cover}[/img]\n\n{DESCRIPTION}"}
+    generated = {"description": f"[img]{cover}[/img]\n\n{DESCRIPTION}", "poster_url": cover}
     environment.ptgen_api_token = SecretStr("test-token")
 
     async def generate(body):
@@ -102,7 +108,7 @@ def test_default_description_preserves_explicit_poster_and_extracts_legacy_cover
     saved = {"movie_description": "", **({"poster_url": saved_poster} if saved_poster is not None else {})}
     result, filled, warning = default_description(ctx, saved)
     assert filled and warning is None and result["movie_description"] == DESCRIPTION
-    assert result["poster_url"] == (cover if saved_poster is None else saved_poster)
+    assert result.get("poster_url", "") == (saved_poster or "")
 
 
 def provider(monkeypatch, environment, handler):
@@ -262,7 +268,7 @@ def test_generated_description_uses_existing_shared_save(client, new_job, enviro
         "https://image.tmdb.org/t/p/original/a.jpg",
     ],
 )
-def test_generated_cover_is_returned_separately_from_ptgen_body(client, environment, monkeypatch, cover):
+def test_generated_cover_is_removed_without_changing_selected_poster(client, environment, monkeypatch, cover):
     provider(
         monkeypatch,
         environment,
@@ -272,7 +278,7 @@ def test_generated_cover_is_returned_separately_from_ptgen_body(client, environm
     )
     result = client.post("/api/release/description", json={"url": "tt27811632"})
     assert result.status_code == 200
-    assert result.json()["description"] == DESCRIPTION and result.json()["poster_url"] == cover
+    assert result.json()["description"] == DESCRIPTION and result.json()["poster_url"] == ""
 
 
 def test_status_exposes_only_configuration_flags_and_routes_require_auth(client, environment, monkeypatch):

@@ -69,6 +69,11 @@ export function amazonPoster(value: string): string {
   }
 }
 
+/** A selected cover overrides IMDb; metadata-description images never do. */
+export function effectivePoster(selected: string, imdbDefault: string): string {
+  return checkedPoster(selected) || amazonPoster(imdbDefault);
+}
+
 export function selectPoster(description: string, url: string): string {
   if (!/^https:\/\/[^\s\[\]]+$/.test(url))
     throw new Error("Invalid poster URL");

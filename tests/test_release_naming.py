@@ -246,6 +246,23 @@ def test_manual_naming_explains_missing_configuration_and_rejects_invalid_text(c
         assert client.post(f"/api/jobs/{ident}/release/naming", json={"description": text}).status_code == 422
 
 
+@pytest.mark.parametrize(
+    "cover",
+    [
+        "https://img9.doubanio.com/view/photo/l_ratio_poster/public/p111.jpg",
+        "https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg",
+    ],
+)
+def test_background_draft_never_changes_poster_selection(cover):
+    from backend.app.release_naming import apply_draft
+
+    draft = {"description": f"[img]{cover}[/img]\n\n{DESCRIPTION}", "poster_url": cover}
+    for saved in ({}, {"poster_url": ""}, {"poster_url": cover}):
+        details = apply_draft({"release_naming": draft, "release_details": saved})["release_details"]
+        assert details["movie_description"] == DESCRIPTION
+        assert details.get("poster_url", "") == saved.get("poster_url", "")
+
+
 @pytest.mark.parametrize("imdb_fails", [False, True])
 def test_automatic_metadata_resolves_douban_by_verified_imdb_id(environment, monkeypatch, imdb_fails):
     import asyncio

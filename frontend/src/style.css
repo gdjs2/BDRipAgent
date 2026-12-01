@@ -1363,10 +1363,16 @@ header {
 .poster-current {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin: 0;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
   font-size: 0.85rem;
+}
+.poster-current button {
+  flex-basis: 100%;
 }
 .poster-current img,
 .poster-current .poster-unavailable {

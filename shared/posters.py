@@ -53,14 +53,14 @@ def release_poster(value):
 
 
 def separate_poster(details):
-    """Read old drafts without losing the leading poster or inline body images."""
+    """Separate old covers, retaining only legacy explicit IMDb selections."""
     result = dict(details)
     description = result.get("movie_description", "")
     if not isinstance(description, str):
         return result
     legacy = release_poster(poster_url(description))
     if legacy:
-        if "poster_url" not in result:
+        if "poster_url" not in result and amazon_poster(legacy):
             result["poster_url"] = legacy
         result["movie_description"] = without_poster(description)
     return result

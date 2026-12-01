@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -163,6 +164,8 @@ def main():
         assert (package / movie.name).stat().st_ino == original.st_ino
         assert (movie.stat().st_size, movie.stat().st_mtime_ns) == (original.st_size, original.st_mtime_ns)
         post = (root / "output" / (movie.stem + ".bbcode.txt")).read_text()
+        default_poster = "https://m.media-amazon.com/images/M/MV5Bdefault@._V1_.jpg"
+        assert re.search(r"\[img\]([^\[]+)\[/img\]", post)[1] == default_poster
         assert "测试电影" in post and "双语中字" in post and "SMOKE TEST" in post
         assert post.count("[URL=") == 4 and "not-selected" not in post
         assert post.index("000000003.0.src") < post.index("000000003.1.encode")
@@ -192,11 +195,23 @@ def main():
         offline_post = (root / "output" / (movie.stem + ".bbcode.txt")).read_text()
         assert ".Comparisons" in offline_post and "[URL=" not in offline_post
         assert "images.example" not in offline_post
-        assert "https://m.media-amazon.com/images/M/MV5Bdefault@._V1_.jpg" in offline_post
-        assert "doubanio.com" not in offline_post
+        assert re.search(r"\[img\]([^\[]+)\[/img\]", offline_post)[1] == offline["poster_url"]
+        assert default_poster not in offline_post
         assert offline_result["uploaded_images"] == 0 and offline_result["screenshots"] == []
         assert offline_result["upload_screenshots"] is False
         assert verify_torrent(torrent_path, package)
+        reset = {**offline, "poster_url": ""}
+        run(reset, "")
+        reset_post = (root / "output" / (movie.stem + ".bbcode.txt")).read_text()
+        assert re.search(r"\[img\]([^\[]+)\[/img\]", reset_post)[1] == default_poster
+        assert offline["poster_url"] not in reset_post
+        # The job's canonical IMDb cover snapshot must also override an older
+        # renderer-cache cover so the system and exported header remain equal.
+        canonical_cover = "https://m.media-amazon.com/images/M/MV5Bcanonical@._V1_.jpg"
+        run({**offline, "poster_url": canonical_cover}, "")
+        canonical_post = (root / "output" / (movie.stem + ".bbcode.txt")).read_text()
+        assert re.search(r"\[img\]([^\[]+)\[/img\]", canonical_post)[1] == canonical_cover
+        assert default_poster not in canonical_post
         normal_movie = root / "Movie.2026.x264-WiKi.mkv"
         normal_movie.hardlink_to(movie)
         normal_request = {

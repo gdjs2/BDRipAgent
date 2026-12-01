@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from shared.config import get_settings
 from shared.naming import release_name
 from shared.original_languages import canonical_languages
+from shared.posters import amazon_poster
 
 _cache = OrderedDict()
 _cache_lock = threading.Lock()
@@ -174,6 +175,7 @@ def normalize_movie(imdb_id, raw):
         "title_options": options,
         "original_title": raw.get("title"),
         "original_languages": canonical_languages(raw.get("original_languages")),
+        "poster_url": amazon_poster(raw.get("poster_url")),
         "provider": f"imdbinfo {version('imdbinfo')}",
         "fetched_at": datetime.now(UTC).isoformat(),
     }

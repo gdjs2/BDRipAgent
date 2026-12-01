@@ -10,7 +10,7 @@ from backend.app.release_description import GenerateDescription
 from backend.app.schemas import StrictModel
 from shared.config import get_settings
 from shared.models import Task
-from shared.posters import separate_poster
+from shared.posters import separate_poster, without_poster
 from shared.release_naming import check_identity
 from shared.state import Stage
 
@@ -47,11 +47,7 @@ def request_naming(db, job, *, generated=None, retry=False):
             "request_id": str(uuid4()),
             **({"description": description} if description else {}),
             **(
-                {
-                    k: generated[k]
-                    for k in ("provider", "source_url", "poster_url", "naming_warnings")
-                    if k in generated
-                }
+                {k: generated[k] for k in ("provider", "source_url", "naming_warnings") if k in generated}
                 if generated
                 else {}
             ),
@@ -65,9 +61,7 @@ def apply_draft(analysis):
     draft = analysis.get("release_naming", {})
     details = dict(analysis.get("release_details") or {})
     if not details.get("movie_description", "").strip() and draft.get("description"):
-        details["movie_description"] = draft["description"]
-    if "poster_url" not in details and draft.get("poster_url"):
-        details["poster_url"] = draft["poster_url"]
+        details["movie_description"] = without_poster(draft["description"])
     details = separate_poster(details)
     result = draft.get("result", {})
     if (

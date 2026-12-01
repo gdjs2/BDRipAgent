@@ -203,6 +203,7 @@ def test_changed_details_clear_stale_release_results(client, ready_release):
 
 
 @pytest.mark.parametrize("automatic_description", [False, True])
+@pytest.mark.parametrize("known_default", [False, True])
 @pytest.mark.parametrize(
     "selected_poster",
     [
@@ -212,7 +213,7 @@ def test_changed_details_clear_stale_release_results(client, ready_release):
     ],
 )
 def test_worker_uses_only_selected_pairs_and_registers_outputs(
-    client, ready_release, environment, monkeypatch, automatic_description, selected_poster
+    client, ready_release, environment, monkeypatch, automatic_description, selected_poster, known_default
 ):
     from worker.runtime import TaskContext
     from worker.tasks import execute
@@ -236,6 +237,13 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
             return {"description": text, "poster_url": selected_poster}
 
         monkeypatch.setattr(release_description, "generate", generate_description)
+    default_cover = "https://m.media-amazon.com/images/M/MV5Bdefault@._V1_.jpg"
+    if known_default:
+        with session() as db:
+            job = db.get(MovieJob, ready_release)
+            job.imdb_id = "tt27811632"
+            job.imdb_metadata = {"imdb_id": "tt27811632", "poster_url": default_cover}
+            db.commit()
     details = {
         **DETAILS,
         "movie_description": "" if automatic_description else description,
@@ -256,7 +264,8 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
         requests.append(request)
         assert request["details"]["source"] == DETAILS["source"]
         assert request["details"]["movie_description"] == text
-        assert request["poster_url"] == ("" if automatic_description else selected_poster)
+        selected = "" if automatic_description else selected_poster
+        assert request["poster_url"] == (selected or (default_cover if known_default else ""))
         assert request["details"]["source"] != Path(ctx.job.source_path).name
         assert "source" not in request  # One authoritative user-entered source.
         assert [p["candidate_id"] for p in request["pairs"]] == [1]

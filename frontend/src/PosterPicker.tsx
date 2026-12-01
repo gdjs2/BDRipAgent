@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { movieIdentifiers, movieUrl } from "./movie-identifiers";
-import { checkedPoster, descriptionPoster, posterKey } from "./posters";
+import { checkedPoster, effectivePoster, posterKey } from "./posters";
+import { useImdbDefaultPoster } from "./useImdbDefaultPoster";
 
 type Provider = "imdb" | "douban";
 type MovieIds = {
@@ -286,6 +287,7 @@ function ProviderPosters({
 export function PosterPicker({
   jobId,
   imdbId,
+  defaultPosterUrl,
   sourceUrl,
   description,
   posterUrl,
@@ -294,6 +296,7 @@ export function PosterPicker({
 }: {
   jobId: string;
   imdbId?: string | null;
+  defaultPosterUrl?: string;
   sourceUrl?: string;
   description: string;
   posterUrl: string;
@@ -312,8 +315,9 @@ export function PosterPicker({
   };
   const fallback =
     sourceUrl || (imdbId ? `https://www.imdb.com/title/${imdbId}/` : "");
-  const current =
-    checkedPoster(posterUrl) || checkedPoster(descriptionPoster(description));
+  const selected = checkedPoster(posterUrl);
+  const imdbDefault = useImdbDefaultPoster(jobId, defaultPosterUrl);
+  const current = effectivePoster(selected, imdbDefault);
   return (
     <section
       className="poster-picker"
@@ -324,7 +328,7 @@ export function PosterPicker({
           <h3>{tr("Movie posters")}</h3>
           <p>
             {tr(
-              "Choose a cover from IMDb or Douban. Poster selection is saved separately from the PT-Gen description.",
+              "IMDb supplies the default poster for the system and the BBCode header. Choose another IMDb or Douban poster to override it, then save your release details.",
             )}
           </p>
         </div>
@@ -338,7 +342,17 @@ export function PosterPicker({
             >
               <PosterImage url={current} label={tr("Current movie poster")} />
             </a>
-            <span>{tr("Current poster")}</span>
+            <span>{selected ? tr("Current poster") : tr("IMDb default")}</span>
+            {selected && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={disabled}
+                onClick={() => onApply("")}
+              >
+                {tr("Use IMDb default")}
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -68,9 +68,11 @@ def test_lookup_cannot_fetch_arbitrary_urls_or_commands(value, imdb_provider):
 
 
 def test_metadata_preview_uses_upstream_title_order_and_release_naming(client, imdb_provider):
+    imdb_provider[0]["poster_url"] = "https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg"
     response = client.get("/api/metadata/imdb", params={"imdb_id": "tt0133093"})
     assert response.status_code == 200, response.text
     movie = response.json()
+    assert movie["poster_url"] == imdb_provider[0]["poster_url"]
     assert (movie["title"], movie["year"]) == ("The Matrix", 1999)
     assert [option["title"] for option in movie["title_options"]] == ["The Matrix", "Matrix"]
     assert movie["title_options"][0]["filenames"] == {
@@ -284,6 +286,7 @@ def test_provider_writes_only_required_movie_fields_to_json(monkeypatch, capsys)
             title_akas=["Desafiantes"],
             year=2024,
             languages=["en", "ro"],
+            cover_url="https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg",
         )
 
     provider, _ = provider_stub(monkeypatch, get_movie)
@@ -296,6 +299,7 @@ def test_provider_writes_only_required_movie_fields_to_json(monkeypatch, capsys)
         "title_akas": ["Desafiantes"],
         "year": 2024,
         "original_languages": ["en", "ro"],
+        "poster_url": "https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg",
     }
     assert "upstream diagnostic" in output.err
     assert calls == [("tt16426418", "en")]

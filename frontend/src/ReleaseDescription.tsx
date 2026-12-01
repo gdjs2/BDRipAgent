@@ -42,7 +42,7 @@ export function ReleaseDescription({
   backgroundAttempted: boolean;
   backgroundPending: boolean;
   description: string;
-  onApply: (text: string, poster?: string) => void;
+  onApply: (text: string) => void;
   disabled: boolean;
   onPendingChange: (pending: boolean) => void;
   onPreview: (text: string | null) => void;
@@ -89,7 +89,7 @@ export function ReleaseDescription({
       query.invalidateQueries({ queryKey: ["movie-ids", jobId] });
       // Text entered while the provider was responding always stays intact.
       if (!request.original && !current.current && !disabled) {
-        onApply(result.description, result.poster_url);
+        onApply(result.description);
         onPreview(null);
         setApplied(true);
       } else {
@@ -278,7 +278,7 @@ export function ReleaseDescription({
               type="button"
               disabled={disabled}
               onClick={() => {
-                onApply(candidate.description, candidate.poster_url);
+                onApply(candidate.description);
                 setCandidate(null);
                 onPreview(null);
                 setApplied(true);

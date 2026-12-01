@@ -5,7 +5,7 @@ from backend.app import release_posters
 from backend.app.movie_metadata import IMDbLookupError
 from shared.db import session
 from shared.models import MovieJob
-from shared.posters import amazon_poster, checked_image, poster_url, without_poster
+from shared.posters import amazon_poster, checked_image, poster_url, separate_poster, without_poster
 
 DEFAULT = "https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg"
 ALTERNATIVE = "https://m.media-amazon.com/images/M/MV5B222@._V1_.jpg"
@@ -31,6 +31,17 @@ def test_poster_processing_preserves_body_and_inline_images():
     ]:
         with pytest.raises(ValueError):
             checked_image(value)
+
+
+@pytest.mark.parametrize("cover", [DEFAULT, DOUBAN, "https://image.tmdb.org/t/p/original/a.jpg"])
+def test_legacy_poster_preserves_only_imdb_overrides_and_keeps_explicit_selections(cover):
+    description = f"[img]{cover}[/img]\n\nBody [img]{DOUBAN}[/img]"
+    legacy = separate_poster({"movie_description": description})
+    assert legacy["movie_description"] == f"Body [img]{DOUBAN}[/img]"
+    assert legacy.get("poster_url", "") == (cover if cover == DEFAULT else "")
+    for selected in ("", DOUBAN):
+        explicit = separate_poster({"movie_description": description, "poster_url": selected})
+        assert explicit["poster_url"] == selected
 
 
 def setup_movie(new_job):
@@ -138,11 +149,102 @@ def test_imdb_gallery_includes_only_posters_and_retains_default_on_errors(capsys
     provider = SimpleNamespace(get_media_gallery=lambda *a, **k: gallery)
     posters(provider, movie)
     result = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert result["default_poster_url"] == DEFAULT
     assert [p["url"] for p in result["posters"]] == [DEFAULT, ALTERNATIVE]
     gallery.imdb_id = "1234567"
     posters(provider, movie)
     result = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert [p["url"] for p in result["posters"]] == [DEFAULT] and result["warnings"]
+
+
+def test_default_cover_reuses_job_metadata_without_gallery_or_ptgen(client, new_job, monkeypatch):
+    ident = setup_movie(new_job)
+    with session() as db:
+        db.get(MovieJob, ident).imdb_metadata = {"imdb_id": "tt27811632", "poster_url": DEFAULT}
+        db.commit()
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Stored IMDb cover should not trigger metadata or gallery lookup")
+
+    monkeypatch.setattr(release_posters, "lookup_imdb", unexpected)
+    monkeypatch.setattr(release_posters, "fetch_movie", unexpected)
+    before = client.get(f"/api/jobs/{ident}").json()
+    response = client.get(f"/api/jobs/{ident}/release/default-poster")
+    assert response.status_code == 200 and response.json() == {"imdb_id": "tt27811632", "poster_url": DEFAULT}
+    assert client.get(f"/api/jobs/{ident}").json() == before
+
+
+def test_default_cover_uses_cached_imdb_lookup_for_legacy_jobs(client, new_job, monkeypatch):
+    from backend.app import movie_metadata
+
+    ident = setup_movie(new_job)
+    movie_metadata.clear_metadata_cache()
+    calls = []
+
+    def fetch(imdb_id):
+        calls.append(imdb_id)
+        return {"imdb_id": imdb_id, "title": "Movie", "year": 2026, "poster_url": DEFAULT}
+
+    monkeypatch.setattr(movie_metadata, "fetch_movie", fetch)
+    for _ in range(2):
+        result = client.get(f"/api/jobs/{ident}/release/default-poster")
+        assert result.status_code == 200 and result.json()["poster_url"] == DEFAULT
+    assert calls == ["tt27811632"]
+    movie_metadata.clear_metadata_cache()
+    client.headers.clear()
+    assert client.get(f"/api/jobs/{ident}/release/default-poster").status_code == 401
+
+
+@pytest.mark.parametrize("valid", [False, True])
+def test_completed_job_default_reuses_only_same_movie_renderer_cache(
+    client, new_job, environment, monkeypatch, valid
+):
+    import json
+
+    ident = setup_movie(new_job)
+    cache = environment.workspace_root / ident / "release-cache" / "movie-metadata.json"
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(
+        json.dumps(
+            {
+                "imdb_id": "tt27811632" if valid else "tt9999999",
+                "metadata": {"imdb_url": "https://www.imdb.com/title/tt27811632/", "poster_url": DEFAULT},
+            }
+        )
+    )
+    calls = []
+
+    def lookup(imdb_id):
+        calls.append(imdb_id)
+        return {"poster_url": ALTERNATIVE}
+
+    monkeypatch.setattr(release_posters, "lookup_imdb", lookup)
+    result = client.get(f"/api/jobs/{ident}/release/default-poster")
+    assert result.status_code == 200 and result.json()["poster_url"] == (DEFAULT if valid else ALTERNATIVE)
+    assert calls == ([] if valid else ["tt27811632"])
+
+
+def test_manual_job_without_imdb_has_no_automatic_cover(client, new_job, monkeypatch):
+    monkeypatch.setattr(release_posters, "lookup_imdb", lambda *a: pytest.fail("Manual job fetched IMDb"))
+    result = client.get(f"/api/jobs/{new_job['id']}/release/default-poster")
+    assert result.status_code == 200 and result.json() == {"imdb_id": None, "poster_url": ""}
+
+
+@pytest.mark.parametrize("imdb_url", [None, 123])
+def test_default_cover_ignores_malformed_renderer_cache_url(
+    client, new_job, environment, monkeypatch, imdb_url
+):
+    import json
+
+    ident = setup_movie(new_job)
+    cache = environment.workspace_root / ident / "release-cache" / "movie-metadata.json"
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(
+        json.dumps({"imdb_id": "tt27811632", "metadata": {"imdb_url": imdb_url, "poster_url": ALTERNATIVE}})
+    )
+    monkeypatch.setattr(release_posters, "lookup_imdb", lambda *args: {"poster_url": DEFAULT})
+    result = client.get(f"/api/jobs/{ident}/release/default-poster")
+    assert result.status_code == 200 and result.json()["poster_url"] == DEFAULT
 
 
 def test_poster_gallery_is_read_only_bound_to_current_movie_and_deduplicated(client, new_job, monkeypatch):
@@ -153,6 +255,7 @@ def test_poster_gallery_is_read_only_bound_to_current_movie_and_deduplicated(cli
         assert imdb_id == "tt27811632" and posters
         return {
             "imdb_id": imdb_id,
+            "default_poster_url": DEFAULT,
             "posters": [
                 {"url": DEFAULT, "thumbnail_url": DEFAULT, "label": "IMDb default"},
                 {"url": DEFAULT.replace("._V1_", "._V1_SX300_"), "thumbnail_url": DEFAULT},
@@ -171,6 +274,7 @@ def test_poster_gallery_is_read_only_bound_to_current_movie_and_deduplicated(cli
     assert len(response.json()["posters"]) == 2 and not response.json()["has_more"]
     assert response.json()["source_url"] == "https://www.imdb.com/title/tt27811632/"
     assert response.json()["provider"] == "imdb"
+    assert response.json()["default_poster_url"] == DEFAULT
     assert response.json()["posters"][0]["url"] == DEFAULT
     assert client.get(f"/api/jobs/{ident}").json() == before
     body = {

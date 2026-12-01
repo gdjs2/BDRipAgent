@@ -13,10 +13,12 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
-from backend.app.movie_metadata import IMDbLookupError, fetch_movie
+from backend.app.movie_metadata import IMDbLookupError, fetch_movie, lookup_imdb
 from backend.app.release_description import GenerateDescription, request_ptgen, resource
 from backend.app.release_movie_ids import provider_ids, resolve_movie_ids, saved_movie_ids
+from shared.config import get_settings
 from shared.db import session
+from shared.paths import contained
 from shared.posters import amazon_poster, checked_image, image_variants, poster_key, release_poster
 
 router = APIRouter()
@@ -87,6 +89,53 @@ def movie_context(job_id):
     with session() as db:
         job = get_job(db, str(job_id))
         return job.imdb_id, analysis_with_release_defaults(db, job)
+
+
+def cached_default_poster(job_id, imdb_id):
+    """Use the renderer's verified movie cache for jobs created before covers were stored."""
+    try:
+        path = contained(
+            get_settings().workspace_root, f"{job_id}/release-cache/movie-metadata.json", exists=True
+        )
+        if path.stat().st_size > 2 * 1024 * 1024:
+            return ""
+        record = json.loads(path.read_text())
+        if not isinstance(record, dict) or record.get("imdb_id") != imdb_id:
+            return ""
+        metadata = record.get("metadata")
+        if not isinstance(metadata, dict):
+            return ""
+        imdb_url = metadata.get("imdb_url")
+        if not isinstance(imdb_url, str):
+            return ""
+        provider, ident, _ = resource(imdb_url)
+        if provider == "imdb" and ident == imdb_id:
+            return amazon_poster(metadata.get("poster_url"))
+    except (OSError, ValueError, TypeError):
+        pass
+    return ""
+
+
+@router.get("/jobs/{job_id}/release/default-poster")
+async def default_poster(job_id: UUID):
+    from backend.app.services import get_job
+
+    with session() as db:
+        job = get_job(db, str(job_id))
+        imdb_id = job.imdb_id
+        metadata = job.imdb_metadata or {}
+        cover = amazon_poster(metadata.get("poster_url")) if metadata.get("imdb_id") == imdb_id else ""
+    if not cover and imdb_id:
+        cover = cached_default_poster(job_id, imdb_id)
+    if cover or not imdb_id:
+        return {"imdb_id": imdb_id, "poster_url": cover}
+    try:
+        metadata = await run_in_threadpool(lookup_imdb, imdb_id)
+    except IMDbLookupError as error:
+        raise HTTPException(
+            error.status_code, "IMDb's default poster is unavailable. Your selected poster is unchanged."
+        ) from None
+    return {"imdb_id": imdb_id, "poster_url": amazon_poster(metadata.get("poster_url"))}
 
 
 @router.get("/jobs/{job_id}/release/movie-ids")
@@ -203,6 +252,7 @@ async def find(job_id: UUID, body: FindPosters):
         "posters": list(unique.values())[body.page * 30 : (body.page + 1) * 30],
         "source_url": f"https://www.imdb.com/title/{imdb_id}/",
         "provider": "imdb",
+        "default_poster_url": amazon_poster(gallery.get("default_poster_url")),
         "page": body.page,
         "has_more": len(unique) > (body.page + 1) * 30,
         "warnings": gallery.get("warnings", []),

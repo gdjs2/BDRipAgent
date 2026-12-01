@@ -55,7 +55,12 @@ def all_posters(imdbinfo, imdb_id):
 
 
 def posters(imdbinfo, movie):
-    payload = {"imdb_id": movie.imdbId, "posters": [], "warnings": []}
+    payload = {
+        "imdb_id": movie.imdbId,
+        "default_poster_url": movie.cover_url or "",
+        "posters": [],
+        "warnings": [],
+    }
     if movie.cover_url:
         payload["posters"].append(
             {"url": movie.cover_url, "thumbnail_url": movie.cover_url, "label": "IMDb default"}
@@ -127,6 +132,7 @@ def main():
                     "title_akas": movie.title_akas,
                     "year": movie.year,
                     "original_languages": movie.languages,
+                    "poster_url": movie.cover_url or "",
                 }
             )
         )

@@ -16,7 +16,7 @@ from shared.encoding import is_smoke_test
 from shared.hdr import describe_hdr
 from shared.models import Task
 from shared.paths import artifact_root, contained, job_dir, write_json
-from shared.posters import release_poster, separate_poster
+from shared.posters import amazon_poster, release_poster, separate_poster, without_poster
 from shared.release import selected_pairs
 from worker.adapters.release_progress import ReleaseProgressReader
 from worker.pipeline.artifact_archives import ARCHIVE_KIND
@@ -25,14 +25,8 @@ from worker.progress import plan
 
 
 def description_details(details, generated):
-    """Fill only the body; a saved poster choice, including default, wins."""
-    candidate = separate_poster(
-        {
-            "movie_description": generated["description"],
-            **({"poster_url": generated["poster_url"]} if "poster_url" in generated else {}),
-        }
-    )
-    return {**candidate, **details, "movie_description": candidate["movie_description"]}
+    """PT-Gen fills only the body; posters require an explicit saved selection."""
+    return {**details, "movie_description": without_poster(generated["description"])}
 
 
 def default_description(ctx, details):
@@ -112,11 +106,15 @@ def generate(ctx):
     quality = ctx.job.analysis.get("video_quality")
     if quality and quality.get("encoded_path") != ctx.job.analysis.get("encoded_path"):
         quality = None
+    metadata = getattr(ctx.job, "imdb_metadata", None) or {}
+    default_poster = (
+        amazon_poster(metadata.get("poster_url")) if metadata.get("imdb_id") == ctx.job.imdb_id else ""
+    )
     write_json(
         request,
         {
             "details": details,
-            "poster_url": release_poster(details.get("poster_url", "")),
+            "poster_url": release_poster(details.get("poster_url", "")) or default_poster,
             "title": ctx.job.title,
             "release_name": ctx.job.release_name,
             "year": ctx.job.year,

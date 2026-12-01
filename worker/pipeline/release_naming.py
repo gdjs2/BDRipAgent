@@ -18,13 +18,14 @@ from worker.runtime import Interrupted
 
 def name_release(ctx):
     draft = dict(ctx.job.analysis["release_naming"])
+    draft.pop("poster_url", None)
     request_id = draft["request_id"]
     if not draft.get("description"):
         ctx.progress(None, phase="Fetching PT-Gen movie information")
         generated = asyncio.run(generate(GenerateDescription(url=ctx.job.imdb_id)))
         check_identity(generated["description"], ctx.job.imdb_id)
         ctx.check()
-        draft.update(generated)
+        draft.update({key: value for key, value in generated.items() if key != "poster_url"})
         # A naming failure/restart reuses this extraction instead of fetching PT-Gen again.
         with session() as db:
             job = get_job(db, ctx.job.id, lock=True)

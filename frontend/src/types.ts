@@ -235,6 +235,7 @@ export type Point = {
 };
 export type RateControl = "crf" | "bitrate";
 export type IMDbMovie = {
+  poster_url?: string;
   imdb_id: string;
   title: string;
   year: number;

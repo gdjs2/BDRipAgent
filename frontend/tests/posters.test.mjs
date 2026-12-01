@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {amazonPoster, checkedPoster, descriptionPoster, posterKey, selectPoster, withoutPoster} from '../src/posters.ts';
+import {amazonPoster, checkedPoster, descriptionPoster, effectivePoster, posterKey, selectPoster, withoutPoster} from '../src/posters.ts';
 
 const original='https://img9.doubanio.com/view/photo/m/public/p111.jpg';
 const chosen='https://img3.doubanio.com/view/photo/l/public/p222.jpg';
@@ -29,4 +29,16 @@ test('PT-Gen description removes only a legacy leading cover',()=>{
   assert.equal(withoutPoster(` [center][img]${original}[/img][/center]\n\n${prose}`),prose);
   assert.equal(withoutPoster(prose),prose);
   assert.equal(withoutPoster(''), '');
+});
+
+test('effective cover uses only an explicit selection or the IMDb default',()=>{
+  const imdbDefault='https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg';
+  const alternateImdb='https://m.media-amazon.com/images/M/MV5B222@._V1_.jpg';
+  assert.equal(effectivePoster('',imdbDefault),imdbDefault);
+  assert.equal(effectivePoster(chosen,imdbDefault),chosen,'An explicit Douban choice overrides IMDb');
+  assert.equal(effectivePoster(alternateImdb,imdbDefault),alternateImdb);
+  assert.equal(effectivePoster('https://example.com/untrusted.jpg',imdbDefault),imdbDefault);
+  assert.equal(effectivePoster('',original),'','Douban is never an automatic default');
+  assert.equal(effectivePoster('','https://image.tmdb.org/t/p/original/cover.jpg'),'','TMDB is never an automatic default');
+  assert.equal(effectivePoster('',''),'');
 });

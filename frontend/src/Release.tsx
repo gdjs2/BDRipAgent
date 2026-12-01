@@ -14,7 +14,7 @@ import { ArtifactArchive } from "./ArtifactArchive";
 import { ReleaseDescription } from "./ReleaseDescription";
 import { ReleaseNaming } from "./ReleaseNaming";
 import { PosterPicker } from "./PosterPicker";
-import { checkedPoster, descriptionPoster, withoutPoster } from "./posters";
+import { amazonPoster, descriptionPoster, withoutPoster } from "./posters";
 
 function releaseDraft(job: Job): Partial<ReleaseDetails> {
   const details: Partial<ReleaseDetails> = job.analysis.release_details ?? {};
@@ -26,7 +26,6 @@ function releaseDraft(job: Job): Partial<ReleaseDetails> {
     !job.analysis.shared_release_details?.snapshot_differs
       ? {
           movie_description: result.details?.movie_description ?? "",
-          poster_url: details.poster_url ?? result.details?.poster_url,
         }
       : {}),
   };
@@ -35,7 +34,7 @@ function releaseDraft(job: Job): Partial<ReleaseDetails> {
     movie_description: withoutPoster(draft.movie_description ?? ""),
     poster_url:
       draft.poster_url ??
-      checkedPoster(descriptionPoster(draft.movie_description ?? "")),
+      amazonPoster(descriptionPoster(draft.movie_description ?? "")),
   };
 }
 
@@ -64,7 +63,6 @@ export function Release({
   const edited = useRef(false);
   const nameEdited = useRef(false);
   const descriptionEdited = useRef(false);
-  const posterEdited = useRef(false);
   const [descriptionCandidate, setDescriptionCandidate] = useState<
     string | null
   >(null);
@@ -89,15 +87,6 @@ export function Release({
       !current.movie_description.trim() &&
       naming?.description
         ? { movie_description: withoutPoster(naming.description) }
-        : {}),
-      ...(!posterEdited.current &&
-      !current.poster_url &&
-      (naming?.poster_url || naming?.description)
-        ? {
-            poster_url: checkedPoster(
-              naming.poster_url || descriptionPoster(naming.description ?? ""),
-            ),
-          }
         : {}),
     }));
   }, [naming]);
@@ -168,21 +157,17 @@ export function Release({
     edited.current = true;
     if (field === "chinese_name") nameEdited.current = true;
     if (field === "movie_description") descriptionEdited.current = true;
-    if (field === "poster_url") posterEdited.current = true;
     setDetails({ ...details, [field]: value });
     setSaved(false);
     submit.reset();
     if (field === "source") convert.reset();
   }
-  function applyDescription(text: string, poster?: string) {
+  function applyDescription(text: string) {
     edited.current = true;
     descriptionEdited.current = true;
     setDetails((current) => ({
       ...current,
       movie_description: withoutPoster(text),
-      ...(!posterEdited.current && !current.poster_url && poster
-        ? { poster_url: poster }
-        : {}),
     }));
     setDescriptionCandidate(null);
     setSaved(false);
@@ -716,6 +701,7 @@ export function Release({
       <PosterPicker
         jobId={job.id}
         imdbId={job.imdb_id}
+        defaultPosterUrl={job.imdb_metadata?.poster_url}
         sourceUrl={generatedSource || naming?.source_url}
         description={details.movie_description}
         posterUrl={details.poster_url ?? ""}

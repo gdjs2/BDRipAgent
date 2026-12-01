@@ -1815,4 +1815,8 @@ export const zhCN = {
     "请在 PT-Gen 简介卡片中检查生成的内容，确认后应用以替换当前文本。",
   "The poster provider returned an invalid gallery.":
     "海报平台返回了无效的海报库。",
+  "IMDb default": "IMDb 默认海报",
+  "Use IMDb default": "使用 IMDb 默认海报",
+  "IMDb supplies the default poster for the system and the BBCode header. Choose another IMDb or Douban poster to override it, then save your release details.":
+    "系统与 BBCode 顶部默认使用 IMDb 海报。可选择其他 IMDb 或豆瓣海报进行替换，然后保存发布信息。",
 } as const;

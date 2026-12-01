@@ -1,6 +1,12 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Icon } from "./Icon";
-import { checkedPoster, descriptionPoster } from "./posters";
+import {
+  amazonPoster,
+  checkedPoster,
+  descriptionPoster,
+  effectivePoster,
+} from "./posters";
+import { useImdbDefaultPoster } from "./useImdbDefaultPoster";
 import type { Job } from "./types";
 
 /** Use an already-selected cover; browsing the library never starts metadata tasks. */
@@ -12,9 +18,16 @@ export function FilmArtwork({
   large?: boolean;
 }) {
   const details = job.analysis.release_details;
-  const poster =
-    checkedPoster(details?.poster_url ?? "") ||
-    checkedPoster(descriptionPoster(details?.movie_description ?? ""));
+  const selected =
+    details?.poster_url !== undefined
+      ? checkedPoster(details.poster_url)
+      : amazonPoster(descriptionPoster(details?.movie_description ?? ""));
+  const imdbDefault = useImdbDefaultPoster(
+    job.id,
+    job.imdb_metadata?.poster_url,
+    !selected,
+  );
+  const poster = effectivePoster(selected, imdbDefault);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [poster]);
   const hue = Array.from(job.title).reduce(

@@ -53,8 +53,12 @@ The PT-Gen description card contains editable description text. Poster selection
 is stored separately as `poster_url`; the dedicated poster panel has independent
 IMDb and Douban galleries with pagination. Preview and full-size image links use
 the authenticated image proxy, which sends the provider referer and retries
-missing Douban size variants. Existing leading poster images are separated from
-legacy descriptions without changing inline images.
+missing Douban size variants. IMDb supplies the default cover in the application
+and at the top of generated BBCode. Only an explicit saved poster selection
+overrides it; generating a PT-Gen description never changes the cover. Use
+**Use IMDb default** to clear a custom selection. Legacy leading covers are removed
+from description text without changing inline images; only legacy IMDb selections
+are retained automatically.
 
 Release generation continues to use the saved description, with its existing
 IMDb fallback if PT-Gen is unavailable. Release generation also fetches a
