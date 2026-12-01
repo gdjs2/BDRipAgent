@@ -18,6 +18,7 @@ DETAILS = {
     "chinese_name": "电影中文名",
     "extra_description": "双语 · 内封字幕",
     "movie_description": "",
+    "poster_url": "",
     "tracker": "https://tracker.example/announce?passkey=private-key",
 }
 
@@ -232,10 +233,14 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
 
         async def generate_description(body):
             assert body.url == "tt27811632"
-            return {"description": description}
+            return {"description": text, "poster_url": selected_poster}
 
         monkeypatch.setattr(release_description, "generate", generate_description)
-    details = {**DETAILS, "movie_description": "" if automatic_description else description}
+    details = {
+        **DETAILS,
+        "movie_description": "" if automatic_description else description,
+        "poster_url": "" if automatic_description else selected_poster,
+    }
     job = client.post(f"/api/jobs/{ready_release}/release", json=details).json()
     task_id = next(t["id"] for t in job["tasks"] if t["type"] == "generate_release")
     from tests.test_source_sharing import peer
@@ -251,7 +256,7 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
         requests.append(request)
         assert request["details"]["source"] == DETAILS["source"]
         assert request["details"]["movie_description"] == text
-        assert request["poster_url"] == (selected_poster if "media-amazon.com/" in selected_poster else "")
+        assert request["poster_url"] == ("" if automatic_description else selected_poster)
         assert request["details"]["source"] != Path(ctx.job.source_path).name
         assert "source" not in request  # One authoritative user-entered source.
         assert [p["candidate_id"] for p in request["pairs"]] == [1]
@@ -291,7 +296,8 @@ def test_worker_uses_only_selected_pairs_and_registers_outputs(
     assert any(a["artifact_type"] == "RELEASE_BBCODE" for a in job["artifacts"])
     assert len(requests) == 1
     result = job["analysis"]["release_result"]
-    assert result["details"]["movie_description"] == description
+    assert result["details"]["movie_description"] == text
+    assert result["details"]["poster_url"] == ("" if automatic_description else selected_poster)
     assert result["package_storage"] == "artifacts"
     assert Path(result["package_path"]).name == job["release_name"]
     assert " [ART] " in result["bundle_path"]

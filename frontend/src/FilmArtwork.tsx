@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Icon } from "./Icon";
-import { amazonPoster, descriptionPoster } from "./posters";
+import { checkedPoster, descriptionPoster } from "./posters";
 import type { Job } from "./types";
 
 /** Use an already-selected cover; browsing the library never starts metadata tasks. */
@@ -11,8 +11,10 @@ export function FilmArtwork({
   job: Job;
   large?: boolean;
 }) {
-  const description = job.analysis.release_details?.movie_description ?? "";
-  const poster = amazonPoster(descriptionPoster(description));
+  const details = job.analysis.release_details;
+  const poster =
+    checkedPoster(details?.poster_url ?? "") ||
+    checkedPoster(descriptionPoster(details?.movie_description ?? ""));
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [poster]);
   const hue = Array.from(job.title).reduce(

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {amazonPoster, descriptionPoster, posterKey, selectPoster} from '../src/posters.ts';
+import {amazonPoster, checkedPoster, descriptionPoster, posterKey, selectPoster, withoutPoster} from '../src/posters.ts';
 
 const original='https://img9.doubanio.com/view/photo/m/public/p111.jpg';
 const chosen='https://img3.doubanio.com/view/photo/l/public/p222.jpg';
@@ -14,10 +14,19 @@ test('poster selection preserves edited text and inline images exactly',()=>{
   assert.equal(posterKey(original),posterKey(original.replace('img9','img3').replace('/m/','/l/')));
 });
 
-test('release posters use Amazon covers and deduplicate resized versions',()=>{
+test('release posters validate hosted covers and deduplicate resized versions',()=>{
   const cover='https://m.media-amazon.com/images/M/MV5B111@._V1_.jpg';
   assert.equal(amazonPoster(cover),cover);
   assert.equal(amazonPoster(original),'');
   assert.equal(amazonPoster('https://m.media-amazon.com.evil/poster.jpg'),'');
   assert.equal(posterKey(cover),posterKey(cover.replace('._V1_','._V1_SX300_')));
+  for (const value of [cover, original, 'https://image.tmdb.org/t/p/original/cover.jpg']) assert.equal(checkedPoster(value), value);
+  for (const value of ['https://img9.doubanio.com.evil/cover.jpg', 'http://img9.doubanio.com/cover.jpg', 'https://img9.doubanio.com:8443/cover.jpg', 'https://user:pass@img9.doubanio.com/cover.jpg', 'https://img9.doubanio.com/cover.jpg#fragment']) assert.equal(checkedPoster(value), '');
+});
+
+test('PT-Gen description removes only a legacy leading cover',()=>{
+  const prose='◎简介\n\nEdited text\n[img]https://image.tmdb.org/t/p/original/still.jpg[/img]';
+  assert.equal(withoutPoster(` [center][img]${original}[/img][/center]\n\n${prose}`),prose);
+  assert.equal(withoutPoster(prose),prose);
+  assert.equal(withoutPoster(''), '');
 });

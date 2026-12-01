@@ -1759,4 +1759,60 @@ export const zhCN = {
     "暂停队列会阻止新任务启动。可使用“暂停编码”暂停运行中的编码并保留进度。工作进程确认暂停后，编码名额将被释放，但仍保留工作进程。即使所有工作进程均被占用，CRF 也可以使用该名额。降低编码并发限制会暂停最近启动的编码。恢复操作会等待可用名额；提高限制后，最早等待的任务会自动获准运行。手动暂停的编码会保持暂停，直到你请求恢复。降低限制时，运行中的 CRF 分析和其他任务会正常完成。",
   "CRF analysis always starts before encoding, including encodes waiting to resume. Within each task type, ready tasks follow this order when a slot is free. A full encoding pool does not block other tasks. Held tasks keep their place and are skipped until resumed.":
     "CRF 分析始终先于编码启动，包括等待恢复的编码。同类任务在有可用名额时按此顺序启动。编码队列已满不会阻塞其他任务。挂起的任务保留其位置，在恢复前会被跳过。",
+  "Browse larger previews, brighten dark scenes, or inspect a frame at full resolution.":
+    "浏览更大的预览、提亮暗场画面，或查看原始分辨率画面。",
+  "Preview size": "预览大小",
+  "Candidate preview size": "候选帧预览大小",
+  "Large previews": "大图预览",
+  "Compact previews": "紧凑预览",
+  "Preview brightness": "预览亮度",
+  "Reset brightness": "重置亮度",
+  "Brightness affects previews only. Saved screenshots keep their original appearance.":
+    "亮度调整仅影响预览，保存的截图保持原始画面。",
+  "Candidate preview grid": "候选帧预览网格",
+  "Inspect candidate {value1} at full resolution":
+    "以原始分辨率查看候选帧 {value1}",
+  "Inspect frame": "查看画面",
+  "Final screenshot choices": "最终截图选择",
+  "{provider} posters": "{provider} 海报",
+  "Original covers hosted by Amazon": "Amazon 托管的原始海报",
+  "Douban movie poster gallery": "豆瓣电影海报库",
+  "Try again": "重试",
+  "Finding {provider} posters…": "正在查找 {provider} 海报…",
+  "Add a movie information URL to find posters.":
+    "添加影片信息链接以查找海报。",
+  "Open {provider} gallery ↗": "打开 {provider} 海报库 ↗",
+  "No posters were found on {provider}.": "未在 {provider} 找到海报。",
+  "Select {provider} poster {number}: {label}":
+    "选择 {provider} 海报 {number}：{label}",
+  "Open {provider} poster {number} at full size":
+    "以原始尺寸打开 {provider} 海报 {number}",
+  "Load more {provider} posters": "加载更多 {provider} 海报",
+  "Movie posters": "影片海报",
+  "Choose a cover from IMDb or Douban. Poster selection is saved separately from the PT-Gen description.":
+    "从 IMDb 或豆瓣选择海报。海报与 PT-Gen 简介分开保存。",
+  "View current poster at full size": "以原始尺寸查看当前海报",
+  "Movie information & PT-Gen": "影片信息与 PT-Gen",
+  "PT-Gen description": "PT-Gen 简介",
+  "Generated preview — apply or discard it in Movie information.":
+    "已生成预览，可在影片信息中应用或舍弃。",
+  "Generated PT-Gen description": "生成的 PT-Gen 简介",
+  "PT-Gen description (BBCode, optional)": "PT-Gen 简介（BBCode，可选）",
+  "Movie information": "影片信息",
+  "Movie platform IDs": "影片平台 ID",
+  Douban: "豆瓣",
+  "Looking up…": "正在查找…",
+  "Not found": "未找到",
+  "Some movie IDs could not be resolved. Generate a description from a platform link to add its ID.":
+    "部分影片 ID 暂时无法解析。可使用对应平台的链接生成简介，以添加该平台 ID。",
+  "Generate PT-Gen BBCode from Douban, IMDb or TMDB. The description appears in the PT-Gen description card and stays editable; choose your poster separately.":
+    "使用豆瓣、IMDb 或 TMDB 生成 PT-Gen BBCode。简介将在 PT-Gen 简介卡片中显示并可编辑；海报可单独选择。",
+  "Generating PT-Gen description…": "正在生成 PT-Gen 简介…",
+  "Generate PT-Gen Description": "生成 PT-Gen 简介",
+  "PT-Gen description updated. Review it and save your release details.":
+    "PT-Gen 简介已更新。请检查并保存发布信息。",
+  "Review the generated text in the PT-Gen description card, then apply it to replace your current text.":
+    "请在 PT-Gen 简介卡片中检查生成的内容，确认后应用以替换当前文本。",
+  "The poster provider returned an invalid gallery.":
+    "海报平台返回了无效的海报库。",
 } as const;

@@ -16,7 +16,7 @@ from shared.encoding import is_smoke_test
 from shared.hdr import describe_hdr
 from shared.models import Task
 from shared.paths import artifact_root, contained, job_dir, write_json
-from shared.posters import amazon_poster, poster_url, without_poster
+from shared.posters import release_poster, separate_poster
 from shared.release import selected_pairs
 from worker.adapters.release_progress import ReleaseProgressReader
 from worker.pipeline.artifact_archives import ARCHIVE_KIND
@@ -24,11 +24,22 @@ from worker.pipeline.release_exports import publish, release_paths, validate_nam
 from worker.progress import plan
 
 
+def description_details(details, generated):
+    """Fill only the body; a saved poster choice, including default, wins."""
+    candidate = separate_poster(
+        {
+            "movie_description": generated["description"],
+            **({"poster_url": generated["poster_url"]} if "poster_url" in generated else {}),
+        }
+    )
+    return {**candidate, **details, "movie_description": candidate["movie_description"]}
+
+
 def default_description(ctx, details):
     """Keep user text authoritative; resolve a missing description without DB locks."""
     draft = getattr(ctx.job, "analysis", {}).get("release_naming", {})
     if not details.get("movie_description", "").strip() and draft.get("description"):
-        return {**details, "movie_description": draft["description"]}, True, None
+        return description_details(details, draft), True, None
     if (
         details.get("movie_description", "").strip()
         or not ctx.job.imdb_id
@@ -51,7 +62,7 @@ def default_description(ctx, details):
             ),
         )
     ctx.check()
-    return {**details, "movie_description": generated["description"]}, True, None
+    return description_details(details, generated), True, None
 
 
 def generate(ctx):
@@ -59,7 +70,7 @@ def generate(ctx):
     # Validate again for saved jobs created before the source field was required.
     # A retry must fail before file generation or uploads if this field is absent.
     source = ReleaseSource(source=details.get("source", "")).source
-    details = {**details, "source": source}
+    details = separate_poster({**details, "source": source})
     validate_name(ctx.job.release_name)
     ctx.source()
     details, auto_description, description_warning = default_description(ctx, details)
@@ -104,8 +115,8 @@ def generate(ctx):
     write_json(
         request,
         {
-            "details": {**details, "movie_description": without_poster(details.get("movie_description", ""))},
-            "poster_url": amazon_poster(poster_url(details.get("movie_description", ""))),
+            "details": details,
+            "poster_url": release_poster(details.get("poster_url", "")),
             "title": ctx.job.title,
             "release_name": ctx.job.release_name,
             "year": ctx.job.year,

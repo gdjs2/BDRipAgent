@@ -356,6 +356,7 @@ export type Job = {
     release_naming?: {
       request_id: string;
       description?: string;
+      poster_url?: string;
       provider?: string;
       source_url?: string;
       result?: {
@@ -423,6 +424,7 @@ export type Job = {
   };
 };
 export type ReleaseDetails = {
+  poster_url?: string;
   upload_screenshots: boolean;
   source: string;
   chinese_name: string;

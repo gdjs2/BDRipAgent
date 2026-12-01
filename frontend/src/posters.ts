@@ -18,6 +18,33 @@ export function descriptionPoster(description: string): string {
   }
 }
 
+/** Keep PT-Gen prose separate from the cover stored in release details. */
+export function withoutPoster(description: string): string {
+  const match = description.match(leadingPoster);
+  return match ? description.slice(match[0].length).trimStart() : description;
+}
+
+/** Mirrors the image proxy's allowlist so covers never load arbitrary URLs. */
+export function checkedPoster(value: string): string {
+  try {
+    const url = new URL(value);
+    return value.length <= 2000 &&
+      url.protocol === "https:" &&
+      /^(?:img\d+\.doubanio\.com|image\.tmdb\.org|(?:m|ia)\.media-amazon\.com)$/.test(
+        url.hostname,
+      ) &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      !url.hash &&
+      !/[\s\[\]\x00-\x1f]/.test(value)
+      ? value
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 export function posterKey(url: string): string {
   try {
     const parsed = new URL(url);
@@ -33,13 +60,8 @@ export function posterKey(url: string): string {
 export function amazonPoster(value: string): string {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" &&
-      /^(m|ia)\.media-amazon\.com$/.test(url.hostname) &&
-      !url.username &&
-      !url.password &&
-      !url.port &&
-      !url.hash &&
-      !/[\s\[\]\x00-\x1f]/.test(value)
+    return checkedPoster(value) &&
+      /^(m|ia)\.media-amazon\.com$/.test(url.hostname)
       ? value
       : "";
   } catch {

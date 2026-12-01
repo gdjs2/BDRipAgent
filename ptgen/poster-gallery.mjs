@@ -25,7 +25,9 @@ export function parseDoubanPosters(html) {
         seen.add(match[1])
         const title = elements(item.children, node => hasClass(node, 'name'))[0]
         const label = title ? textContent(title).replace(/\d+回应/g, '').replace(/\s+/g, ' ').trim() : ''
-        posters.push({url: `${parsed.origin}/view/photo/l/public/${match[1]}`, thumbnail_url: parsed.href, label: label.slice(0, 120) || 'Douban poster'})
+        // Keep Douban's gallery-provided thumbnail and use the supported poster
+        // rendition. The API image proxy supplies Referer and CDN fallbacks.
+        posters.push({url: `${parsed.origin}/view/photo/l_ratio_poster/public/${match[1]}`, thumbnail_url: parsed.href, label: label.slice(0, 120) || 'Douban poster'})
     }
     const next = elements(document.children, node => hasClass(node, 'next')).some(node => elements(node.children, child => child.name === 'a').length)
     return {posters: posters.slice(0, PAGE_SIZE), has_more: next}
@@ -58,7 +60,7 @@ async function read(url, headers, fetcher) {
 }
 
 export async function posterGallery(provider, id, page, config, fetcher = fetch) {
-    if (!['douban', 'tmdb'].includes(provider) || !/^\d{1,12}$/.test(id) || !Number.isInteger(page) || page < 0 || page > 9) throw new PosterError('BAD_REQUEST', 'Invalid movie poster gallery')
+    if (!['douban', 'tmdb'].includes(provider) || !/^\d{1,12}$/.test(id) || !Number.isInteger(page) || page < 0 || page > 999) throw new PosterError('BAD_REQUEST', 'Invalid movie poster gallery')
     if (provider === 'douban') {
         const source_url = `https://movie.douban.com/subject/${id}/`
         const html = await read(`${source_url}photos?type=R&start=${page * PAGE_SIZE}`, {
@@ -81,4 +83,20 @@ export async function posterGallery(provider, id, page, config, fetcher = fetch)
         label: [item.iso_639_1 || 'No text', item.width && item.height ? `${item.width} × ${item.height}` : ''].filter(Boolean).join(' · '),
     }))
     return {posters: posters.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), has_more: posters.length > (page + 1) * PAGE_SIZE, source_url: `https://www.themoviedb.org/movie/${id}`, provider, page}
+}
+
+export async function movieIdentities(imdbId, config, fetcher = fetch) {
+    if (!/^tt\d{7,10}$/.test(imdbId)) throw new PosterError('BAD_REQUEST', 'Invalid IMDb identifier')
+    const key = config.tmdbApiKey?.trim()
+    if (!key) return {imdb_id: imdbId, tmdb_id: null}
+    const target = new URL(`https://api.themoviedb.org/3/find/${imdbId}`)
+    target.searchParams.set('external_source', 'imdb_id')
+    const headers = key.startsWith('eyJ') ? {authorization: `Bearer ${key}`} : {}
+    if (!key.startsWith('eyJ')) target.searchParams.set('api_key', key)
+    let data
+    try { data = JSON.parse(await read(target.href, headers, fetcher)) }
+    catch (error) { if (error instanceof PosterError) throw error; throw new PosterError('UPSTREAM_ERROR', 'TMDB returned invalid cross-references') }
+    const results = Array.isArray(data.movie_results) ? data.movie_results : []
+    const ids = [...new Set(results.map(item => item?.id).filter(id => Number.isSafeInteger(id) && id > 0))]
+    return {imdb_id: imdbId, tmdb_id: ids.length === 1 ? String(ids[0]) : null}
 }

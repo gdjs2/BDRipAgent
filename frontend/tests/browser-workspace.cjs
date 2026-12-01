@@ -92,10 +92,10 @@ const { launchBrowser } = require('./browser-engine.cjs');
 
     await page.goto(base + '/jobs/movie/release');
     const draft = '[b]Unsaved user content / 保留原文[/b]';
-    await page.getByLabel('Movie description (BBCode, optional)', { exact: true }).fill(draft);
-    assert.equal(await page.locator('.release-draft-preview pre').innerText(), draft);
+    await page.getByLabel('PT-Gen description (BBCode, optional)', { exact: true }).fill(draft);
+    assert.equal(await page.locator('.release-draft-preview textarea').inputValue(), draft);
     await page.waitForResponse(response => response.url().endsWith('/api/jobs/movie'), { timeout: 10000 });
-    assert.equal(await page.getByLabel('Movie description (BBCode, optional)', { exact: true }).inputValue(), draft, 'Polling preserves edited content');
+    assert.equal(await page.getByLabel('PT-Gen description (BBCode, optional)', { exact: true }).inputValue(), draft, 'Polling preserves edited content');
     await page.screenshot({ path: output + '/workspace-release-desktop.png', fullPage: true });
 
     for (const [legacy, target] of [['crf','video'], ['encode','video'], ['screenshots','review'], ['artifacts','']]) {

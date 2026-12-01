@@ -11,6 +11,7 @@ from pydantic import Field
 
 from backend.app.schemas import StrictModel
 from shared.config import get_settings
+from shared.posters import poster_url, release_poster, without_poster
 
 router = APIRouter(prefix="/release/description")
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -126,7 +127,13 @@ async def generate(body: GenerateDescription):
     text = text.replace("\r\n", "\n").strip()
     if not text or len(text) > 100000 or any(ord(c) < 32 and c not in "\n\t" for c in text):
         raise HTTPException(502, "The provider returned an empty or invalid movie description")
-    return {"description": text, "source_url": canonical, "provider": provider}
+    selected = release_poster(poster_url(text))
+    return {
+        "description": without_poster(text),
+        "poster_url": selected,
+        "source_url": canonical,
+        "provider": provider,
+    }
 
 
 async def generate_for_naming(body: GenerateDescription):

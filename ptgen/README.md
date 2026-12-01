@@ -14,7 +14,9 @@ authentication.
 
 The private `/poster-gallery/{douban|tmdb}/{movie_id}?page=0` extension
 returns only movie posters, with bounded responses and at most 30 images per
-page. It uses the existing server-side Douban cookie or TMDB credentials; neither
+page. The private `/movie-identities/imdb/{imdb_id}` extension resolves a TMDB
+movie ID using the official external-ID lookup when TMDB credentials are configured.
+These APIs use the existing server-side Douban cookie or TMDB credentials; neither
 is returned to the frontend. Douban stills and person images are excluded. The
 upstream static database is disabled because a tested cached entry omitted award
 nomination markers; the normal local provider cache remains enabled.
@@ -40,10 +42,20 @@ Keep provider credentials in `.env`, not in the frontend, Git, or release files.
 
 In **Release info**, an empty description is filled automatically from the job's
 IMDb entry as an editable, unsaved draft. You can also enter a Douban, IMDb, or
-TMDB movie URL and select **Generate description**.
+TMDB movie URL and select **Generate PT-Gen Description**. The movie information
+panel displays verified
+IMDb, TMDB and Douban IDs with links to their movie pages; unavailable IDs are
+left unresolved instead of using a title match.
 If text already exists or is edited while generation runs, review the generated
 version and select **Replace movie description** to apply it. The existing
 **Save release details** action persists it for all encodes of the same source.
+The PT-Gen description card contains editable description text. Poster selection
+is stored separately as `poster_url`; the dedicated poster panel has independent
+IMDb and Douban galleries with pagination. Preview and full-size image links use
+the authenticated image proxy, which sends the provider referer and retries
+missing Douban size variants. Existing leading poster images are separated from
+legacy descriptions without changing inline images.
+
 Release generation continues to use the saved description, with its existing
 IMDb fallback if PT-Gen is unavailable. Release generation also fetches a
 description automatically when the saved field is empty, and records the

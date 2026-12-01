@@ -104,7 +104,7 @@ const { launchBrowser } = require('./browser-engine.cjs');
     await page.getByRole('button', { name: '保存信息', exact: true }).click();
     await page.getByText('发布信息已保存。', { exact: true }).waitFor();
     assert.equal(mutations.length, 1);
-    assert.deepEqual(mutations[0], { ...details, extra_description: draft, shared_revision: 0 });
+    assert.deepEqual(mutations[0], { ...details, poster_url: '', extra_description: draft, shared_revision: 0 });
     assert.equal(await page.locator('main h1').innerText(), 'Source');
 
     const routes = ['/', '/new', '/incoming', '/queue', '/agent', '/agent/prompts', '/system', ...['', 'tracks', 'crf', 'encode', 'screenshots', 'release', 'artifacts'].map(tab => '/jobs/source/' + tab)];

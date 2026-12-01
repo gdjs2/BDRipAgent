@@ -123,9 +123,11 @@ uses the retention period in `OUTPUT_BACKUP_DAYS`; it is not a video backup.
 
 In **Release**, generate a description from an IMDb, Douban, or TMDB URL, review
 the editable draft, and save. Verified Chinese metadata can trigger a naming
-suggestion; identity conflicts or missing evidence require review. **Choose
-poster** uses the job's IMDb identity; replacing the cover preserves description
-text. Connect Douban in **System settings → Douban connection** if required.
+suggestion; identity conflicts or missing evidence require review. The movie
+information panel shows verified IMDb, TMDB, and Douban IDs with links. The
+separate poster panel offers IMDb and Douban galleries; replacing the cover
+preserves the PT-Gen description body. Connect Douban in **System settings →
+Douban connection** if required.
 
 **Agent prompts** edits shared instructions. Each task attempt freezes its prompt
 versions; saving does not change running tasks or rerun completed work. Retry after

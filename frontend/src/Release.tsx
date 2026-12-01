@@ -13,17 +13,29 @@ import type { Artifact, Config, Job, ReleaseDetails } from "./types";
 import { ArtifactArchive } from "./ArtifactArchive";
 import { ReleaseDescription } from "./ReleaseDescription";
 import { ReleaseNaming } from "./ReleaseNaming";
+import { PosterPicker } from "./PosterPicker";
+import { checkedPoster, descriptionPoster, withoutPoster } from "./posters";
 
-function releaseDraft(job: Job) {
+function releaseDraft(job: Job): Partial<ReleaseDetails> {
   const details: Partial<ReleaseDetails> = job.analysis.release_details ?? {};
   const result = job.analysis.release_result;
-  return {
+  const draft = {
     ...details,
     ...(!details.movie_description?.trim() &&
     result?.auto_movie_description &&
     !job.analysis.shared_release_details?.snapshot_differs
-      ? { movie_description: result.details?.movie_description ?? "" }
+      ? {
+          movie_description: result.details?.movie_description ?? "",
+          poster_url: details.poster_url ?? result.details?.poster_url,
+        }
       : {}),
+  };
+  return {
+    ...draft,
+    movie_description: withoutPoster(draft.movie_description ?? ""),
+    poster_url:
+      draft.poster_url ??
+      checkedPoster(descriptionPoster(draft.movie_description ?? "")),
   };
 }
 
@@ -52,6 +64,11 @@ export function Release({
   const edited = useRef(false);
   const nameEdited = useRef(false);
   const descriptionEdited = useRef(false);
+  const posterEdited = useRef(false);
+  const [descriptionCandidate, setDescriptionCandidate] = useState<
+    string | null
+  >(null);
+  const [generatedSource, setGeneratedSource] = useState<string>();
   const shared = job.analysis.shared_release_details;
   const sharedRevision = shared?.revision ?? 0;
   const [loadedRevision, setLoadedRevision] = useState(sharedRevision);
@@ -71,7 +88,16 @@ export function Release({
       ...(!descriptionEdited.current &&
       !current.movie_description.trim() &&
       naming?.description
-        ? { movie_description: naming.description }
+        ? { movie_description: withoutPoster(naming.description) }
+        : {}),
+      ...(!posterEdited.current &&
+      !current.poster_url &&
+      (naming?.poster_url || naming?.description)
+        ? {
+            poster_url: checkedPoster(
+              naming.poster_url || descriptionPoster(naming.description ?? ""),
+            ),
+          }
         : {}),
     }));
   }, [naming]);
@@ -142,10 +168,25 @@ export function Release({
     edited.current = true;
     if (field === "chinese_name") nameEdited.current = true;
     if (field === "movie_description") descriptionEdited.current = true;
+    if (field === "poster_url") posterEdited.current = true;
     setDetails({ ...details, [field]: value });
     setSaved(false);
     submit.reset();
     if (field === "source") convert.reset();
+  }
+  function applyDescription(text: string, poster?: string) {
+    edited.current = true;
+    descriptionEdited.current = true;
+    setDetails((current) => ({
+      ...current,
+      movie_description: withoutPoster(text),
+      ...(!posterEdited.current && !current.poster_url && poster
+        ? { poster_url: poster }
+        : {}),
+    }));
+    setDescriptionCandidate(null);
+    setSaved(false);
+    submit.reset();
   }
   function loadShared() {
     edited.current = false;
@@ -396,13 +437,13 @@ export function Release({
                       )}
                     </small>
                   </label>
-                  <details className="release-assistance">
-                    <summary>{tr("Movie information & poster")}</summary>
+                  <details className="release-assistance" open>
+                    <summary>{tr("Movie information & PT-Gen")}</summary>
                     <ReleaseDescription
                       key={job.id}
                       jobId={job.id}
                       imdbId={job.imdb_id}
-                      sourceUrl={naming?.source_url}
+                      sourceUrl={generatedSource || naming?.source_url}
                       backgroundAttempted={Boolean(naming)}
                       backgroundPending={job.tasks.some(
                         (t) =>
@@ -410,34 +451,18 @@ export function Release({
                           ["QUEUED", "RUNNING"].includes(t.status),
                       )}
                       description={details.movie_description}
-                      onApply={(text) => change("movie_description", text)}
+                      onApply={applyDescription}
+                      onPreview={(text) => {
+                        setDescriptionCandidate(text);
+                        setPreview("draft");
+                      }}
+                      onSourceChange={setGeneratedSource}
                       disabled={
                         !available || submit.isPending || convert.isPending
                       }
                       onPendingChange={setDescriptionPending}
                     />
                   </details>
-                  <label>
-                    {tr("Movie description (BBCode, optional)")}
-                    <textarea
-                      aria-label={tr("Movie description (BBCode, optional)")}
-                      aria-describedby="release-movie-description-help"
-                      maxLength={100000}
-                      rows={10}
-                      value={details.movie_description}
-                      onChange={(e) =>
-                        change("movie_description", e.target.value)
-                      }
-                      placeholder={tr(
-                        "Generated automatically when available. You can edit or replace the text.",
-                      )}
-                    />
-                    <small id="release-movie-description-help">
-                      {tr(
-                        "Generated by default and fully editable. Your saved text is used in the BBCode post. If left blank, release generation fetches movie details automatically, with a built-in fallback.",
-                      )}
-                    </small>
-                  </label>
                   <label>
                     {tr("Tracker announce URL")}
                     <input
@@ -651,27 +676,52 @@ export function Release({
           </div>
           <div hidden={preview === "files" && !!result}>
             <section className="release-draft-preview">
-              <div className="eyebrow">{tr("LIVE DRAFT PREVIEW")}</div>
-              <h2>{details.chinese_name || job.title}</h2>
-              {details.extra_description && <p>{details.extra_description}</p>}
-              <div className="draft-preview-source">
-                <small>{tr("Source")}</small>
-                <p>{details.source || "—"}</p>
-              </div>
-              <h3>{tr("Movie description (BBCode, optional)")}</h3>
-              <pre>
-                {details.movie_description ||
-                  tr("Your movie description will appear here as you edit.")}
-              </pre>
-              <p className="scope-note">
-                {tr(
-                  "Draft text preview. Generated BBCode, checksums and torrent appear here after generation.",
-                )}
-              </p>
+              <h2>{tr("PT-Gen description")}</h2>
+              {descriptionCandidate !== null && (
+                <p className="scope-note" role="status">
+                  {tr(
+                    "Generated preview — apply or discard it in Movie information.",
+                  )}
+                </p>
+              )}
+              {descriptionCandidate !== null && (
+                <pre aria-label={tr("Generated PT-Gen description")}>
+                  {descriptionCandidate}
+                </pre>
+              )}
+              <label>
+                {tr("PT-Gen description (BBCode, optional)")}
+                <textarea
+                  aria-label={tr("PT-Gen description (BBCode, optional)")}
+                  aria-describedby="release-movie-description-help"
+                  maxLength={100000}
+                  rows={24}
+                  disabled={!available || submit.isPending || convert.isPending}
+                  value={details.movie_description}
+                  onChange={(e) => change("movie_description", e.target.value)}
+                  placeholder={tr(
+                    "Generated automatically when available. You can edit or replace the text.",
+                  )}
+                />
+                <small id="release-movie-description-help">
+                  {tr(
+                    "Generated by default and fully editable. Your saved text is used in the BBCode post. If left blank, release generation fetches movie details automatically, with a built-in fallback.",
+                  )}
+                </small>
+              </label>
             </section>
           </div>
         </aside>
       </div>
+      <PosterPicker
+        jobId={job.id}
+        imdbId={job.imdb_id}
+        sourceUrl={generatedSource || naming?.source_url}
+        description={details.movie_description}
+        posterUrl={details.poster_url ?? ""}
+        onApply={(url) => change("poster_url", url)}
+        disabled={!available || submit.isPending || convert.isPending}
+      />
       <details className="workspace-disclosure">
         <summary>{tr("Previous release files")}</summary>
         <ArtifactArchive job={job} />

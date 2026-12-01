@@ -5,6 +5,55 @@ import json
 import sys
 
 
+def all_posters(imdbinfo, imdb_id):
+    """Use the pinned client's transport, with a poster-only cursor query.
+
+    get_media_gallery in imdbinfo 0.15.1 silently stops after 50 images of all
+    types. Filtering at IMDb and following pageInfo includes the full gallery.
+    """
+    public = imdbinfo.get_media_gallery.__wrapped__
+    transport = public.__globals__["_get_extended_title_info"].__wrapped__.__globals__
+    cursor, seen = None, set()
+    while True:
+        after = f", after: {json.dumps(cursor)}" if cursor else ""
+        query = (
+            "query { title(id: "
+            + json.dumps(imdb_id)
+            + ') { id images(first: 100, filter: {types: ["poster"]}'
+            + after
+            + ") { pageInfo { endCursor hasNextPage } edges { node { url type caption { plainText } } } } } }"
+        )
+        result = transport["request_graphql_url"](
+            {"Content-Type": "application/json", "x-imdb-user-country": "US"},
+            imdb_id,
+            {"query": query},
+            transport["GRAPHQL_URL"],
+        )
+        title = result.get("data", {}).get("title")
+        if not isinstance(title, dict) or title.get("id") != imdb_id:
+            raise ValueError("IMDb gallery identity mismatch")
+        images = title.get("images") or {}
+        items = []
+        for edge in images.get("edges", []):
+            node = edge.get("node") or {}
+            if str(node.get("type", "")).lower() == "poster" and node.get("url"):
+                items.append(
+                    {
+                        "url": node["url"],
+                        "thumbnail_url": node["url"],
+                        "label": (node.get("caption") or {}).get("plainText") or "IMDb poster",
+                    }
+                )
+        yield items
+        page = images.get("pageInfo") or {}
+        if not page.get("hasNextPage"):
+            return
+        cursor = page.get("endCursor")
+        if not isinstance(cursor, str) or not cursor or cursor in seen:
+            raise ValueError("IMDb gallery pagination did not advance")
+        seen.add(cursor)
+
+
 def posters(imdbinfo, movie):
     payload = {"imdb_id": movie.imdbId, "posters": [], "warnings": []}
     if movie.cover_url:
@@ -13,6 +62,22 @@ def posters(imdbinfo, movie):
         )
     # Flush the default first so the parent can retain it if the gallery times out.
     print(json.dumps(payload), flush=True)
+    try:
+        # Retain every successful page if a later request reaches the deadline.
+        pages = all_posters(imdbinfo, movie.imdbId)
+        while True:
+            with contextlib.redirect_stdout(sys.stderr):
+                try:
+                    page = next(pages)
+                except StopIteration:
+                    break
+            payload["posters"].extend(page)
+            print(json.dumps(payload), flush=True)
+        return
+    except Exception:
+        payload["warnings"].append(
+            "The complete IMDb gallery is unavailable. Showing the posters retrieved so far."
+        )
     try:
         with contextlib.redirect_stdout(sys.stderr):
             gallery = imdbinfo.get_media_gallery(movie.imdbId, locale="en")

@@ -1293,25 +1293,92 @@ header {
   overflow-wrap: anywhere;
 }
 .poster-picker {
-  margin-top: 1.5rem;
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
   min-width: 0;
+}
+.poster-picker-heading,
+.poster-provider-heading,
+.poster-provider-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.poster-picker-heading {
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+.poster-picker-heading h3,
+.poster-provider-heading h4 {
+  margin: 0 0 0.45rem;
+}
+.poster-picker-heading p,
+.poster-provider-heading p {
+  margin: 0;
+  line-height: 1.6;
+}
+.poster-picker-heading > div:first-child,
+.poster-provider-heading > div {
+  min-width: 0;
+}
+.poster-providers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+.poster-provider {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.poster-provider-heading {
+  align-items: flex-start;
+}
+.poster-provider-heading button {
+  flex-shrink: 0;
+}
+.poster-provider-summary {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  font-size: 0.85rem;
+}
+.poster-provider-summary a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.poster-provider-status {
+  padding: 1rem 0;
+  line-height: 1.7;
+}
+.poster-load-more {
+  width: 100%;
 }
 .poster-current {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin: 1rem 0;
+  gap: 0.75rem;
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 0.85rem;
 }
 .poster-current img,
 .poster-current .poster-unavailable {
-  width: 80px;
-  height: 120px;
+  width: 52px;
+  height: 78px;
+  border-radius: 4px;
   object-fit: contain;
 }
 .poster-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr));
+  gap: 0.75rem;
   margin: 1rem 0;
 }
 .poster-card {
@@ -1323,6 +1390,10 @@ header {
 .poster-card.selected {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+.poster-card:has(button:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 .poster-card button {
   display: flex;
@@ -1340,7 +1411,8 @@ header {
 .poster-card .poster-unavailable {
   display: block;
   width: 100%;
-  height: 220px;
+  aspect-ratio: 2 / 3;
+  height: auto;
   object-fit: contain;
   background: var(--background);
   border-radius: 4px;
@@ -1363,6 +1435,29 @@ header {
   color: var(--muted);
   text-align: center;
   font-size: 0.8rem;
+}
+@media (max-width: 800px) {
+  .poster-providers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .poster-picker {
+    padding: 0.85rem;
+  }
+  .poster-picker-heading {
+    flex-wrap: wrap;
+  }
+  .poster-provider {
+    padding: 0.75rem;
+  }
+  .poster-provider-heading {
+    flex-wrap: wrap;
+  }
+  .poster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
 }
 .douban-login-viewer {
   margin-top: 1rem;

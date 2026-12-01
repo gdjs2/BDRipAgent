@@ -111,7 +111,7 @@ the final video and rendered comparisons.
 | --- | --- |
 | Chinese name | Review generated suggestions; supply it manually when evidence is insufficient |
 | Source | Original disc/release description, not a filesystem path; dotted-name conversion is optional |
-| Movie description | Full editable BBCode description; metadata extraction can populate a draft |
+| PT-Gen description | Editable BBCode body; poster selection is saved in the separate poster panel |
 | Extra description | Separate text beside the title heading |
 | Tracker announce URL | The destination's actual announce URL; any passkey is sensitive |
 | Upload screenshots | Off by default; enabling it sends selected images to the TTG image host and requires a token |

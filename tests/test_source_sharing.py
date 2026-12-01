@@ -166,6 +166,7 @@ DETAILS = {
     "tracker": "https://tracker.example/announce",
     "upload_screenshots": False,
     "movie_description": "[b]电影介绍[/b]\nA multiline synopsis.",
+    "poster_url": "",
 }
 
 

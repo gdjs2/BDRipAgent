@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {posterGallery, parseDoubanPosters} from '../poster-gallery.mjs'
+import {movieIdentities, posterGallery, parseDoubanPosters} from '../poster-gallery.mjs'
 
 const html = `<ul class="poster-col3 clearfix">
 <li><div class="cover"><a><img src="https://img9.doubanio.com/view/photo/m/public/p111.jpg"></a></div><div class="name">正式海报 中国大陆 <a>17回应</a></div></li>
@@ -10,7 +10,7 @@ const html = `<ul class="poster-col3 clearfix">
 
 test('Douban gallery keeps only poster cards, deduplicates images and preserves pagination', () => {
     const result = parseDoubanPosters(html)
-    assert.deepEqual(result, {posters:[{url:'https://img9.doubanio.com/view/photo/l/public/p111.jpg', thumbnail_url:'https://img9.doubanio.com/view/photo/m/public/p111.jpg',label:'正式海报 中国大陆'}],has_more:true})
+    assert.deepEqual(result, {posters:[{url:'https://img9.doubanio.com/view/photo/l_ratio_poster/public/p111.jpg', thumbnail_url:'https://img9.doubanio.com/view/photo/m/public/p111.jpg',label:'正式海报 中国大陆'}],has_more:true})
 })
 
 test('gallery requests use the exact movie and poster category with private credentials', async () => {
@@ -42,4 +42,16 @@ test('invalid identifiers, verification pages, redirects and oversized responses
     await assert.rejects(posterGallery('douban','1',0,{},async()=>new Response('Please login')),/verification/)
     await assert.rejects(posterGallery('douban','1',0,{},async()=>new Response('',{status:302})),/verification/)
     await assert.rejects(posterGallery('douban','1',0,{},async()=>new Response('x'.repeat(2*1024*1024+1))),/too large/)
+})
+
+test('TMDB movie IDs are resolved by IMDb external ID and ambiguous matches remain unknown', async () => {
+    const result = await movieIdentities('tt0133093', {tmdbApiKey: 'eyJ-test-token'}, async (url, options) => {
+        assert.equal(url, 'https://api.themoviedb.org/3/find/tt0133093?external_source=imdb_id')
+        assert.equal(options.headers.authorization, 'Bearer eyJ-test-token')
+        return Response.json({movie_results: [{id: 603}], tv_results: [{id: 99}]})
+    })
+    assert.deepEqual(result, {imdb_id:'tt0133093', tmdb_id:'603'})
+    const ambiguous = await movieIdentities('tt0133093', {tmdbApiKey:'key'}, async () => Response.json({movie_results:[{id:1},{id:2}]}))
+    assert.equal(ambiguous.tmdb_id, null)
+    assert.equal((await movieIdentities('tt0133093', {})).tmdb_id, null)
 })

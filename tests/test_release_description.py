@@ -76,6 +76,35 @@ def test_failed_default_description_keeps_release_fallback_and_warns(environment
     assert "private upstream" not in warning
 
 
+@pytest.mark.parametrize("from_draft", [False, True])
+@pytest.mark.parametrize("saved_poster", [None, "", "https://image.tmdb.org/t/p/original/chosen.jpg"])
+def test_default_description_preserves_explicit_poster_and_extracts_legacy_cover(
+    environment, monkeypatch, from_draft, saved_poster
+):
+    from worker.pipeline.release import default_description
+
+    cover = "https://img9.doubanio.com/view/photo/l_ratio_poster/public/p111.jpg"
+    generated = {"description": f"[img]{cover}[/img]\n\n{DESCRIPTION}"}
+    environment.ptgen_api_token = SecretStr("test-token")
+
+    async def generate(body):
+        return generated
+
+    monkeypatch.setattr(release_description, "generate_for_naming", generate)
+    ctx = SimpleNamespace(
+        settings=environment,
+        job=SimpleNamespace(
+            imdb_id="tt27811632", analysis={"release_naming": generated} if from_draft else {}
+        ),
+        progress=lambda *args, **kwargs: None,
+        check=lambda: None,
+    )
+    saved = {"movie_description": "", **({"poster_url": saved_poster} if saved_poster is not None else {})}
+    result, filled, warning = default_description(ctx, saved)
+    assert filled and warning is None and result["movie_description"] == DESCRIPTION
+    assert result["poster_url"] == (cover if saved_poster is None else saved_poster)
+
+
 def provider(monkeypatch, environment, handler):
     environment.ptgen_api_token = SecretStr("private-ptgen-test-token")
     original = httpx.AsyncClient
@@ -224,6 +253,26 @@ def test_generated_description_uses_existing_shared_save(client, new_job, enviro
     saved = client.patch(f"/api/jobs/{new_job['id']}/release", json=body)
     assert saved.status_code == 200, saved.text
     assert saved.json()["analysis"]["release_details"]["movie_description"] == DESCRIPTION
+
+
+@pytest.mark.parametrize(
+    "cover",
+    [
+        "https://img9.doubanio.com/view/photo/l_ratio_poster/public/p111.jpg",
+        "https://image.tmdb.org/t/p/original/a.jpg",
+    ],
+)
+def test_generated_cover_is_returned_separately_from_ptgen_body(client, environment, monkeypatch, cover):
+    provider(
+        monkeypatch,
+        environment,
+        lambda _: httpx.Response(
+            200, json={"code": 20000, "data": {"format": f"[img]{cover}[/img]\n\n{DESCRIPTION}"}}
+        ),
+    )
+    result = client.post("/api/release/description", json={"url": "tt27811632"})
+    assert result.status_code == 200
+    assert result.json()["description"] == DESCRIPTION and result.json()["poster_url"] == cover
 
 
 def test_status_exposes_only_configuration_flags_and_routes_require_auth(client, environment, monkeypatch):

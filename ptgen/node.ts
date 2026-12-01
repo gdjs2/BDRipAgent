@@ -7,7 +7,7 @@ import {registerFsCacheBackend} from './lib/persistent-cache'
 import {authMiddleware, rateLimitMiddleware} from './middleware'
 import {sendSuccess} from './lib/response'
 import {ApiError} from './lib/errors'
-import {posterGallery, PosterError} from './poster-gallery.mjs'
+import {movieIdentities, posterGallery, PosterError} from './poster-gallery.mjs'
 
 registerFsCacheBackend(createFsCacheBackend())
 
@@ -20,6 +20,16 @@ app.get('/poster-gallery/:provider/:id', authMiddleware, rateLimitMiddleware, as
     } catch (error) {
         if (error instanceof PosterError) throw new ApiError(error.code, error.message)
         throw new ApiError('UPSTREAM_ERROR', 'The poster gallery could not be loaded')
+    }
+})
+
+app.get('/movie-identities/imdb/:id', authMiddleware, rateLimitMiddleware, async (c) => {
+    try {
+        const data = await movieIdentities(c.req.param('id'), c.get('config'))
+        return sendSuccess(data, {requestId: c.get('requestId'), startedAt: c.get('startedAt')}, {cache: 'bypass'})
+    } catch (error) {
+        if (error instanceof PosterError) throw new ApiError(error.code, error.message)
+        throw new ApiError('UPSTREAM_ERROR', 'Movie cross-references could not be loaded')
     }
 })
 

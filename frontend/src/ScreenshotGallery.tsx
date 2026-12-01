@@ -1,5 +1,5 @@
 import { t as tr } from "./i18n";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, clock, readable } from "./api";
@@ -70,6 +70,8 @@ export function ScreenshotGallery({
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<number[] | null>(null);
+  const [previewBrightness, setPreviewBrightness] = useState(100);
+  const [previewSize, setPreviewSize] = useState("large");
   const items = data.data?.items ?? [];
   const best = items
     .filter((s) => s.info.recommendation_rank)
@@ -196,7 +198,12 @@ export function ScreenshotGallery({
       ? open.info.comparisons
       : (open.info.review_comparisons ?? open.info.comparisons));
   return (
-    <div className="screenshot-review">
+    <div
+      className="screenshot-review"
+      style={
+        { "--review-brightness": previewBrightness / 100 } as CSSProperties
+      }
+    >
       <div className="workspace-section-heading">
         <div>
           <div className="eyebrow">
@@ -527,16 +534,40 @@ export function ScreenshotGallery({
           </div>
         )}
         <div className="review-picker-heading">
-          <h3>{tr("Candidate picker")}</h3>
-          <p>
+          <div>
+            <h3>{tr("Candidate picker")}</h3>
+            <p>
+              {tr(
+                "Browse larger previews, brighten dark scenes, or inspect a frame at full resolution.",
+              )}
+            </p>
+          </div>
+          <div className="review-preview-controls">
+            <label>
+              {tr("Preview size")}
+              <select
+                aria-label={tr("Candidate preview size")}
+                value={previewSize}
+                onChange={(event) => setPreviewSize(event.target.value)}
+              >
+                <option value="large">{tr("Large previews")}</option>
+                <option value="compact">{tr("Compact previews")}</option>
+              </select>
+            </label>
+            <PreviewBrightness
+              value={previewBrightness}
+              onChange={setPreviewBrightness}
+            />
+          </div>
+          <p className="review-preview-note">
             {tr(
-              "Pick a candidate to preview below. Your selections stay in the picker.",
+              "Brightness affects previews only. Saved screenshots keep their original appearance.",
             )}
           </p>
         </div>
         <div
-          className="gallery review-filmstrip"
-          aria-label={tr("Frame filmstrip")}
+          className={`gallery review-filmstrip review-grid-${previewSize}`}
+          aria-label={tr("Candidate preview grid")}
         >
           {displayed.map((shot) => (
             <div
@@ -617,6 +648,18 @@ export function ScreenshotGallery({
                         : tr("Add to best")}
                     </button>
                   )}
+                  <button
+                    className="secondary"
+                    aria-label={tr(
+                      "Inspect candidate {value1} at full resolution",
+                      {
+                        value1: shot.candidate_id,
+                      },
+                    )}
+                    onClick={() => setOpenId(shot.id)}
+                  >
+                    {tr("Inspect frame")} ↗
+                  </button>
                 </div>
               )}
               {view === "best" && canChoose && (
@@ -639,12 +682,75 @@ export function ScreenshotGallery({
             </div>
           ))}
         </div>
+        {focused && (
+          <div className="review-viewer" id="candidate-preview">
+            <div className="section-heading">
+              <div>
+                <small>
+                  {clock(focused.info.timeline_seconds)} · {tr("Candidate #")}
+                  {focused.candidate_id}
+                </small>
+                <h3>
+                  {tr("Frame")} {focused.info.source_frame_number}
+                </h3>
+              </div>
+              <button
+                className="secondary"
+                onClick={() => setOpenId(focused.id)}
+              >
+                {tr("Open full-resolution comparison")} ↗
+              </button>
+            </div>
+            <div
+              className={
+                focusedComparisons
+                  ? "review-comparison-pair"
+                  : "review-source-frame"
+              }
+            >
+              {(focusedComparisons
+                ? (["src", "encode"] as const)
+                : (["src"] as const)
+              ).map((type) => (
+                <figure key={type}>
+                  <img
+                    src={imageURL(
+                      focusedComparisons?.[type] ??
+                        focused.info.path ??
+                        focused.info.thumbnail,
+                    )}
+                    alt={
+                      type === "src"
+                        ? tr("Full-resolution source")
+                        : tr("Full-resolution encode")
+                    }
+                  />
+                  <figcaption>
+                    {type === "src"
+                      ? tr("Source")
+                      : job.analysis.smoke_test
+                        ? tr("Smoke test — source reused")
+                        : job.release_name || job.analysis_profile}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            <p>{focused.info.reason ?? tr("Source shortlist candidate")}</p>
+            {focused.reservation && (
+              <ReservationNotice
+                reservation={focused.reservation}
+                id={`preview-reservation-${focused.id}`}
+              />
+            )}
+          </div>
+        )}
         {canChoose && view === "best" && (
           <section
             className={`screenshot-choice-bar ${job.state === "WAITING_FOR_SCREENSHOT_SELECTION" ? "needs-input" : ""}`}
+            aria-label={tr("Final screenshot choices")}
           >
             <div>
-              <h3>
+              <h3 aria-live="polite">
                 {chosen.length} {tr("of up to 15 pairs chosen")}
               </h3>
               <p>
@@ -724,68 +830,6 @@ export function ScreenshotGallery({
             </div>
           </section>
         )}
-        {focused && (
-          <div className="review-viewer" id="candidate-preview">
-            <div className="section-heading">
-              <div>
-                <small>
-                  {clock(focused.info.timeline_seconds)} · {tr("Candidate #")}
-                  {focused.candidate_id}
-                </small>
-                <h3>
-                  {tr("Frame")} {focused.info.source_frame_number}
-                </h3>
-              </div>
-              <button
-                className="secondary"
-                onClick={() => setOpenId(focused.id)}
-              >
-                {tr("Open full-resolution comparison")} ↗
-              </button>
-            </div>
-            <div
-              className={
-                focusedComparisons
-                  ? "review-comparison-pair"
-                  : "review-source-frame"
-              }
-            >
-              {(focusedComparisons
-                ? (["src", "encode"] as const)
-                : (["src"] as const)
-              ).map((type) => (
-                <figure key={type}>
-                  <img
-                    src={imageURL(
-                      focusedComparisons?.[type] ??
-                        focused.info.path ??
-                        focused.info.thumbnail,
-                    )}
-                    alt={
-                      type === "src"
-                        ? tr("Full-resolution source")
-                        : tr("Full-resolution encode")
-                    }
-                  />
-                  <figcaption>
-                    {type === "src"
-                      ? tr("Source")
-                      : job.analysis.smoke_test
-                        ? tr("Smoke test — source reused")
-                        : job.release_name || job.analysis_profile}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-            <p>{focused.info.reason ?? tr("Source shortlist candidate")}</p>
-            {focused.reservation && (
-              <ReservationNotice
-                reservation={focused.reservation}
-                id={`preview-reservation-${focused.id}`}
-              />
-            )}
-          </div>
-        )}
       </section>
       {open && (
         <div
@@ -809,6 +853,17 @@ export function ScreenshotGallery({
               <button className="secondary" onClick={() => setOpenId(null)}>
                 {tr("Close ×")}
               </button>
+            </div>
+            <div className="review-preview-controls">
+              <PreviewBrightness
+                value={previewBrightness}
+                onChange={setPreviewBrightness}
+              />
+              <p className="muted">
+                {tr(
+                  "Brightness affects previews only. Saved screenshots keep their original appearance.",
+                )}
+              </p>
             </div>
             <div className={comparisons ? "two-column" : ""}>
               {(comparisons
@@ -870,6 +925,42 @@ export function ScreenshotGallery({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function PreviewBrightness({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="review-brightness">
+      <label>
+        <span>
+          {tr("Preview brightness")} <output>{value}%</output>
+        </span>
+        <input
+          type="range"
+          min="100"
+          max="250"
+          step="10"
+          value={value}
+          aria-label={tr("Preview brightness")}
+          aria-valuetext={`${value}%`}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+      </label>
+      <button
+        type="button"
+        className="secondary"
+        disabled={value === 100}
+        onClick={() => onChange(100)}
+      >
+        {tr("Reset brightness")}
+      </button>
     </div>
   );
 }

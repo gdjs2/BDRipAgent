@@ -88,7 +88,7 @@ def fetch_movie(imdb_id, *, posters=False):
                         and partial.get("posters")
                     ):
                         partial["warnings"] = [
-                            "IMDb poster alternatives timed out. Showing the default cover."
+                            "IMDb poster gallery timed out. Showing the posters retrieved so far."
                         ]
                         return partial
                 except (ValueError, TypeError, IndexError):

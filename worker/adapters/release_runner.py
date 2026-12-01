@@ -34,7 +34,10 @@ def release_poster(selected, default):
             url = urlparse(selected)
             if (
                 url.scheme == "https"
-                and url.hostname in {"m.media-amazon.com", "ia.media-amazon.com"}
+                and (
+                    url.hostname in {"m.media-amazon.com", "ia.media-amazon.com", "image.tmdb.org"}
+                    or re.fullmatch(r"img\d+\.doubanio\.com", url.hostname or "")
+                )
                 and not (url.username or url.password or url.port or url.fragment)
             ):
                 return selected

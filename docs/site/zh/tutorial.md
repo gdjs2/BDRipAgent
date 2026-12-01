@@ -96,7 +96,7 @@ VMAF/XPSNR 测量在校验后独立运行，不阻塞混流或发布；评分应
 | --- | --- |
 | Chinese name（中文名称） | 审阅自动建议；证据不足时手工填写 |
 | Source（来源） | 原始光盘或源发布描述，不是文件路径；点分名称转换为可选操作 |
-| Movie description（影片简介） | 可编辑的完整 BBCode 简介，元数据提取可生成草稿 |
+| PT-Gen description（PT-Gen 简介） | 可编辑的 BBCode 正文，海报在独立面板中选择并保存 |
 | Extra description（附加说明） | 放在标题旁的独立文本 |
 | Tracker announce URL | 目标站点的实际 announce 地址；其中的 passkey 属于敏感信息 |
 | Upload screenshots（上传截图） | 默认关闭；开启后会向 TTG 图床发送选中图片，需要配置令牌 |

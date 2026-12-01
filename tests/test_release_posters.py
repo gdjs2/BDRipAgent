@@ -49,12 +49,10 @@ def setup_movie(new_job):
     return ident
 
 
-def test_legacy_provider_posters_cannot_override_the_amazon_release_cover():
+def test_supported_provider_posters_can_override_the_release_cover():
     from worker.adapters.release_runner import release_poster
 
     for value in [
-        DOUBAN,
-        "https://image.tmdb.org/t/p/original/a.jpg",
         "https://m.media-amazon.com.evil/a.jpg",
         "",
     ]:
@@ -62,6 +60,11 @@ def test_legacy_provider_posters_cannot_override_the_amazon_release_cover():
         assert release_poster(value, DEFAULT) == DEFAULT
     assert amazon_poster(ALTERNATIVE) == ALTERNATIVE
     assert release_poster(ALTERNATIVE, DEFAULT) == ALTERNATIVE
+    assert release_poster(DOUBAN, DEFAULT) == DOUBAN
+    assert (
+        release_poster("https://image.tmdb.org/t/p/original/a.jpg", DEFAULT)
+        == "https://image.tmdb.org/t/p/original/a.jpg"
+    )
 
 
 def test_gallery_failure_keeps_imdb_default_and_does_not_use_douban(client, new_job, monkeypatch):
@@ -178,7 +181,9 @@ def test_poster_gallery_is_read_only_bound_to_current_movie_and_deduplicated(cli
     }
     saved = client.patch(f"/api/jobs/{ident}/release", json=body)
     assert saved.status_code == 200, saved.text
-    assert poster_url(saved.json()["analysis"]["release_details"]["movie_description"]) == ALTERNATIVE
+    details = saved.json()["analysis"]["release_details"]
+    assert details["poster_url"] == ALTERNATIVE
+    assert details["movie_description"] == without_poster(DESCRIPTION)
 
 
 def test_posters_preserve_current_choice_when_provider_is_unavailable(client, new_job, monkeypatch):
@@ -204,7 +209,9 @@ def test_poster_routes_reject_other_movies_arbitrary_urls_and_unauthenticated_re
     for url in ["https://www.imdb.com/title/tt1234567/", "http://127.0.0.1/admin"]:
         assert client.post(f"/api/jobs/{ident}/release/posters", json={"url": url}).status_code == 409
     assert (
-        client.post(f"/api/jobs/{ident}/release/posters", json={"url": "tt27811632", "page": 10}).status_code
+        client.post(
+            f"/api/jobs/{ident}/release/posters", json={"url": "tt27811632", "page": 1000}
+        ).status_code
         == 422
     )
     client.headers.clear()
@@ -232,6 +239,127 @@ def test_poster_preview_sends_provider_referer_without_operator_credentials(clie
     )
     client.headers.clear()
     assert client.get("/api/release/poster-image", params={"url": DEFAULT}).status_code == 401
+
+
+def test_douban_gallery_is_separate_paginated_and_bound_to_saved_movie(client, new_job, monkeypatch):
+    ident = setup_movie(new_job)
+
+    async def request(path):
+        assert path == "/poster-gallery/douban/26967871?page=12"
+        return {
+            "posters": [
+                {"url": DOUBAN, "thumbnail_url": DOUBAN, "label": "Chinese cover"},
+                {"url": DEFAULT, "thumbnail_url": DEFAULT},
+            ],
+            "source_url": "https://movie.douban.com/subject/26967871/",
+            "has_more": True,
+        }
+
+    monkeypatch.setattr(release_posters, "request_ptgen", request)
+    result = client.post(
+        f"/api/jobs/{ident}/release/posters", json={"url": "tt27811632", "provider": "douban", "page": 12}
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["provider"] == "douban" and result.json()["page"] == 12
+    assert result.json()["has_more"] and [item["url"] for item in result.json()["posters"]] == [DOUBAN]
+
+
+def test_imdb_posters_are_not_truncated_to_fifty_and_pages_reuse_lookup(client, new_job, monkeypatch):
+    ident = setup_movie(new_job)
+    calls = []
+
+    def fetch(imdb_id, **kwargs):
+        calls.append(imdb_id)
+        return {
+            "imdb_id": imdb_id,
+            "posters": [
+                {"url": f"https://m.media-amazon.com/images/M/MV5B{i}@._V1_.jpg", "thumbnail_url": DEFAULT}
+                for i in range(65)
+            ],
+        }
+
+    monkeypatch.setattr(release_posters, "fetch_movie", fetch)
+    pages = [
+        client.post(f"/api/jobs/{ident}/release/posters", json={"url": "tt27811632", "page": page}).json()
+        for page in range(3)
+    ]
+    assert [len(page["posters"]) for page in pages] == [30, 30, 5]
+    assert [page["has_more"] for page in pages] == [True, True, False]
+    assert len(calls) == 1
+
+
+def test_poster_and_description_save_independently_and_legacy_covers_can_be_cleared(client, new_job):
+    ident = setup_movie(new_job)
+    body = {
+        "chinese_name": "电影",
+        "source": "Blu-ray",
+        "tracker": "https://tracker.example/announce",
+        "movie_description": DESCRIPTION,
+        "poster_url": DOUBAN,
+    }
+    first = client.patch(f"/api/jobs/{ident}/release", json=body).json()["analysis"]["release_details"]
+    assert first["poster_url"] == DOUBAN and first["movie_description"] == without_poster(DESCRIPTION)
+    cleared = client.patch(f"/api/jobs/{ident}/release", json={**body, "poster_url": ""})
+    details = cleared.json()["analysis"]["release_details"]
+    assert details["poster_url"] == "" and details["movie_description"] == without_poster(DESCRIPTION)
+
+
+def test_douban_proxy_retries_missing_size_with_referer_without_cookies(client, monkeypatch):
+    original = httpx.AsyncClient
+    calls = []
+
+    def response(request):
+        calls.append(str(request.url))
+        assert request.headers["referer"] == "https://movie.douban.com/"
+        assert "cookie" not in request.headers and "authorization" not in request.headers
+        if "/photo/r/" not in request.url.path:
+            return httpx.Response(404)
+        return httpx.Response(200, content=b"original", headers={"content-type": "image/jpeg"})
+
+    monkeypatch.setattr(
+        release_posters.httpx,
+        "AsyncClient",
+        lambda **kw: original(transport=httpx.MockTransport(response), **kw),
+    )
+    result = client.get("/api/release/poster-image", params={"url": DOUBAN})
+    assert result.status_code == 200 and result.content == b"original"
+    assert len(calls) == 2
+
+
+def test_imdb_poster_transport_follows_poster_only_cursor_pages():
+    from types import SimpleNamespace
+
+    from backend.app.imdb_provider import all_posters
+
+    queries = []
+
+    def request(headers, imdb_id, payload, url):
+        queries.append(payload["query"])
+        return {
+            "data": {
+                "title": {
+                    "id": imdb_id,
+                    "images": {
+                        "edges": [{"node": {"type": "poster", "url": DEFAULT}}],
+                        "pageInfo": {"endCursor": "next", "hasNextPage": len(queries) == 1},
+                    },
+                }
+            }
+        }
+
+    def extended():
+        pass
+
+    def public():
+        pass
+
+    extended.__globals__["request_graphql_url"] = request
+    extended.__globals__["GRAPHQL_URL"] = "https://caching.graphql.imdb.com/"
+    public.__globals__["_get_extended_title_info"] = SimpleNamespace(__wrapped__=extended)
+    provider = SimpleNamespace(get_media_gallery=SimpleNamespace(__wrapped__=public))
+    pages = list(all_posters(provider, "tt27811632"))
+    assert len(pages) == 2 and all('types: ["poster"]' in query for query in queries)
+    assert 'after: "next"' in queries[1]
 
 
 @pytest.mark.parametrize(

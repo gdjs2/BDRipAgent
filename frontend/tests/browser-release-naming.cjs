@@ -25,6 +25,8 @@ const {launchBrowser} = require('./browser-engine.cjs');
       if (path === '/api/config') body = {profiles: {'x264-live': {codec: 'x264'}}, screenshots: {}, stages: []};
       else if (path === '/api/queue') body = {paused: false, running: [], queued: [], max_encoding_tasks: 1, max_other_tasks: 3};
       else if (path === '/api/jobs/movie') body = job();
+      else if (path === '/api/jobs/movie/release/posters') body = {posters:[],provider:request.postDataJSON().provider,source_url:'https://www.imdb.com/title/tt27811632/',page:0,has_more:false,warnings:[]};
+      else if (path === '/api/jobs/movie/release/movie-ids') body = {imdb_id:'tt27811632',douban_id:null,tmdb_id:null};
       else if (path === '/api/release/description/status') body = {available: true};
       else if (path === '/api/jobs/movie/release/description') {descriptions++; body = {description};}
       else if (path === '/api/jobs/movie/release/naming') {preparations++; assert.equal(request.postDataJSON().description, description); task = {...task, status: 'QUEUED'}; body = job();}
@@ -35,7 +37,7 @@ const {launchBrowser} = require('./browser-engine.cjs');
     await page.goto(base + '/jobs/movie/release'); await page.getByText('Naming assistance', {exact:true}).click();
     const name = page.getByLabel('Chinese name', {exact: true});
     const source = page.getByLabel('Source', {exact: true});
-    const text = page.getByLabel('Movie description (BBCode, optional)');
+    const text = page.getByLabel('PT-Gen description (BBCode, optional)');
     await page.getByText('Fetching PT-Gen movie information', {exact: true}).waitFor();
     assert.equal(await name.isEnabled(), true);
     await source.fill('1080p Blu-ray AVC-GROUP');

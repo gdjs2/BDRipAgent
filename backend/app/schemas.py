@@ -9,6 +9,7 @@ from backend.app.movie_metadata import normalize_imdb_id
 from shared.config import ScreenshotDecoder, ScreenshotPolicy, ScreenshotStrategy
 from shared.encoding import EncodeTarget
 from shared.languages import language_tag
+from shared.posters import release_poster, separate_poster
 from shared.subtitle_discovery import DiscoveryPolicy
 from shared.tracks import FLAG_NAMES
 
@@ -215,7 +216,20 @@ class ReleaseDetails(ReleaseSource):
     chinese_name: str = Field(min_length=1, max_length=300)
     extra_description: str = Field(default="", max_length=6000)
     movie_description: str = Field(default="", max_length=100000)
+    poster_url: str = Field(default="", max_length=2000)
     tracker: str = Field(min_length=1, max_length=4096)
+
+    @model_validator(mode="before")
+    @classmethod
+    def independent_poster(cls, value):
+        return separate_poster(value) if isinstance(value, dict) else value
+
+    @field_validator("poster_url")
+    @classmethod
+    def supported_poster(cls, value):
+        if value and not release_poster(value):
+            raise ValueError("Choose a poster from IMDb, Douban, or TMDB")
+        return value
 
     @field_validator("chinese_name", "extra_description", "movie_description", "tracker")
     @classmethod
