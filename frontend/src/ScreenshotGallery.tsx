@@ -1,12 +1,26 @@
 import { t as tr } from "./i18n";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, clock, readable } from "./api";
 import { ScreenshotFramePicker } from "./ScreenshotFramePicker";
+import { ScreenshotQuickLook } from "./ScreenshotQuickLook";
 import type { Job, Shot } from "./types";
 
 type View = "best" | "shortlist" | "new" | "final";
+type Layout = "strip" | "overview";
+const layoutKey = "bdrip.ui.screenshotLayout";
+let rememberedLayout: Layout = "strip";
+
+function readLayout(): Layout {
+  try {
+    const saved = localStorage.getItem(layoutKey);
+    if (saved === "strip" || saved === "overview") rememberedLayout = saved;
+  } catch {
+    // Keep the last choice in memory when browser storage is unavailable.
+  }
+  return rememberedLayout;
+}
 type GalleryData = {
   shared_best?: { revision: number; total: number; unavailable: number };
   candidates: number;
@@ -70,8 +84,13 @@ export function ScreenshotGallery({
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<number[] | null>(null);
-  const [previewBrightness, setPreviewBrightness] = useState(100);
-  const [previewSize, setPreviewSize] = useState("large");
+  const [layout, setLayout] = useState<Layout>(readLayout);
+  const gallery = useRef<HTMLDivElement>(null);
+  const stripPositions = useRef<Partial<Record<View, number>>>({});
+  const [navigation, setNavigation] = useState({
+    previous: false,
+    next: false,
+  });
   const items = data.data?.items ?? [];
   const best = items
     .filter((s) => s.info.recommendation_rank)
@@ -94,13 +113,43 @@ export function ScreenshotGallery({
         : view === "new"
           ? latestBatch
           : final;
-  const focused =
-    displayed.find((shot) => shot.id === focusedId) ?? displayed[0];
-  const focusedComparisons =
-    focused &&
-    (view === "final"
-      ? focused.info.comparisons
-      : (focused.info.review_comparisons ?? focused.info.comparisons));
+  useEffect(() => {
+    const element = gallery.current;
+    if (!element || layout !== "strip") return;
+    element.scrollLeft = stripPositions.current[view] ?? 0;
+    const measure = () =>
+      setNavigation({
+        previous: element.scrollLeft > 1,
+        next:
+          element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
+      });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [layout, view, displayed.length]);
+
+  useEffect(() => {
+    setOpenId(null);
+    setFocusedId(null);
+    setDraft(null);
+    stripPositions.current = {};
+  }, [job.id]);
+
+  function changeLayout(next: Layout) {
+    rememberedLayout = next;
+    setLayout(next);
+    try {
+      localStorage.setItem(layoutKey, next);
+    } catch {
+      // Changing the layout still works without persistent storage.
+    }
+  }
+
+  function inspect(id: string) {
+    setFocusedId(id);
+    setOpenId(id);
+  }
   const chosen = (
     draft ?? best.filter((s) => s.selected).map((s) => s.candidate_id)
   ).filter((id) => best.some((s) => s.candidate_id === id && !s.reservation));
@@ -184,6 +233,9 @@ export function ScreenshotGallery({
     curate.mutate(add ? [...ids, id] : ids.filter((value) => value !== id));
   }
   function toggle(id: number) {
+    if (editing || best.find((shot) => shot.candidate_id === id)?.reservation)
+      return;
+    if (!chosen.includes(id) && chosen.length >= 15) return;
     setDraft(
       chosen.includes(id)
         ? chosen.filter((value) => value !== id)
@@ -191,19 +243,9 @@ export function ScreenshotGallery({
     );
     choose.reset();
   }
-  const open = items.find((s) => s.id === openId);
-  const comparisons =
-    open &&
-    (view === "final"
-      ? open.info.comparisons
-      : (open.info.review_comparisons ?? open.info.comparisons));
+  const open = displayed.find((shot) => shot.id === openId);
   return (
-    <div
-      className="screenshot-review"
-      style={
-        { "--review-brightness": previewBrightness / 100 } as CSSProperties
-      }
-    >
+    <div className="screenshot-review">
       <div className="workspace-section-heading">
         <div>
           <div className="eyebrow">
@@ -538,47 +580,57 @@ export function ScreenshotGallery({
             <h3>{tr("Candidate picker")}</h3>
             <p>
               {tr(
-                "Browse larger previews, brighten dark scenes, or inspect a frame at full resolution.",
+                "Click an image to inspect. Your layout preference is remembered.",
               )}
             </p>
           </div>
-          <div className="review-preview-controls">
-            <label>
-              {tr("Preview size")}
-              <select
-                aria-label={tr("Candidate preview size")}
-                value={previewSize}
-                onChange={(event) => setPreviewSize(event.target.value)}
+          <div
+            className="review-layout-switch"
+            role="group"
+            aria-label={tr("Candidate layout")}
+          >
+            {(["strip", "overview"] as const).map((value) => (
+              <button
+                key={value}
+                className={layout === value ? "" : "secondary"}
+                aria-pressed={layout === value}
+                onClick={() => changeLayout(value)}
               >
-                <option value="large">{tr("Large previews")}</option>
-                <option value="compact">{tr("Compact previews")}</option>
-              </select>
-            </label>
-            <PreviewBrightness
-              value={previewBrightness}
-              onChange={setPreviewBrightness}
-            />
+                {tr(value === "strip" ? "Strip" : "Overview")}
+              </button>
+            ))}
           </div>
-          <p className="review-preview-note">
-            {tr(
-              "Brightness affects previews only. Saved screenshots keep their original appearance.",
-            )}
-          </p>
         </div>
         <div
-          className={`gallery review-filmstrip review-grid-${previewSize}`}
-          aria-label={tr("Candidate preview grid")}
+          ref={gallery}
+          className={`gallery review-filmstrip review-layout-${layout}`}
+          aria-label={tr(
+            layout === "strip" ? "Frame filmstrip" : "Candidate overview",
+          )}
+          onScroll={(event) => {
+            if (layout !== "strip") return;
+            const element = event.currentTarget;
+            stripPositions.current[view] = element.scrollLeft;
+            setNavigation({
+              previous: element.scrollLeft > 1,
+              next:
+                element.scrollLeft + element.clientWidth <
+                element.scrollWidth - 1,
+            });
+          }}
         >
           {displayed.map((shot) => (
             <div
               key={shot.id}
-              className={`review-tile ${focused?.id === shot.id ? "focused" : ""} ${chosen.includes(shot.candidate_id) && view === "best" ? "chosen" : ""}`}
+              className={`review-tile ${focusedId === shot.id ? "focused" : ""} ${chosen.includes(shot.candidate_id) && view === "best" ? "chosen" : ""}`}
             >
               <button
                 className="shot-card"
-                aria-pressed={focused?.id === shot.id}
-                aria-controls="candidate-preview"
-                onClick={() => setFocusedId(shot.id)}
+                aria-haspopup="dialog"
+                aria-label={tr("Inspect candidate {value1}", {
+                  value1: shot.candidate_id,
+                })}
+                onClick={() => inspect(shot.id)}
               >
                 <img
                   loading="lazy"
@@ -591,7 +643,7 @@ export function ScreenshotGallery({
                     value1: shot.info.source_frame_number,
                   })}
                 />
-                <div>
+                <div className="review-tile-description">
                   <small>
                     {newCandidates.has(shot.candidate_id) && tr("NEW BATCH · ")}
                     {shot.info.recommendation_rank &&
@@ -611,57 +663,53 @@ export function ScreenshotGallery({
                   <p>{shot.info.reason ?? tr("Source shortlist candidate")}</p>
                 </div>
               </button>
+              {layout === "overview" && (
+                <div className="review-tile-caption">
+                  <strong>#{shot.candidate_id}</strong>
+                  <span>{clock(shot.info.timeline_seconds)}</span>
+                </div>
+              )}
               {shot.reservation && (
                 <ReservationNotice
                   reservation={shot.reservation}
                   id={`reservation-${shot.id}`}
                 />
               )}
-              {canEdit && view !== "final" && (
-                <div className="screenshot-curation">
-                  {shot.info.recommendation_rank ? (
-                    <button
-                      className="secondary"
-                      disabled={editing}
-                      aria-label={tr("Remove candidate {value1} from best", {
-                        value1: shot.candidate_id,
-                      })}
-                      onClick={() => editBest(shot.candidate_id, false)}
-                    >
-                      {tr("Remove from best")}
-                    </button>
-                  ) : (
-                    <button
-                      className="secondary"
-                      disabled={
-                        editing ||
-                        best.length >= 40 ||
-                        Boolean(shot.reservation)
-                      }
-                      aria-label={tr("Add candidate {value1} to best", {
-                        value1: shot.candidate_id,
-                      })}
-                      onClick={() => editBest(shot.candidate_id, true)}
-                    >
-                      {best.length >= 40
-                        ? tr("Best list full (40/40)")
-                        : tr("Add to best")}
-                    </button>
-                  )}
-                  <button
-                    className="secondary"
-                    aria-label={tr(
-                      "Inspect candidate {value1} at full resolution",
-                      {
-                        value1: shot.candidate_id,
-                      },
+              {canEdit &&
+                view !== "final" &&
+                (layout === "strip" || view !== "best") && (
+                  <div className="screenshot-curation">
+                    {shot.info.recommendation_rank ? (
+                      <button
+                        className="secondary"
+                        disabled={editing}
+                        aria-label={tr("Remove candidate {value1} from best", {
+                          value1: shot.candidate_id,
+                        })}
+                        onClick={() => editBest(shot.candidate_id, false)}
+                      >
+                        {tr("Remove from best")}
+                      </button>
+                    ) : (
+                      <button
+                        className="secondary"
+                        disabled={
+                          editing ||
+                          best.length >= 40 ||
+                          Boolean(shot.reservation)
+                        }
+                        aria-label={tr("Add candidate {value1} to best", {
+                          value1: shot.candidate_id,
+                        })}
+                        onClick={() => editBest(shot.candidate_id, true)}
+                      >
+                        {best.length >= 40
+                          ? tr("Best list full (40/40)")
+                          : tr("Add to best")}
+                      </button>
                     )}
-                    onClick={() => setOpenId(shot.id)}
-                  >
-                    {tr("Inspect frame")} ↗
-                  </button>
-                </div>
-              )}
+                  </div>
+                )}
               {view === "best" && canChoose && (
                 <label className="screenshot-pick">
                   <input
@@ -670,78 +718,62 @@ export function ScreenshotGallery({
                       value1: shot.candidate_id,
                     })}
                     checked={chosen.includes(shot.candidate_id)}
-                    disabled={editing || Boolean(shot.reservation)}
+                    disabled={
+                      editing ||
+                      Boolean(shot.reservation) ||
+                      (!chosen.includes(shot.candidate_id) &&
+                        chosen.length >= 15)
+                    }
                     aria-describedby={
                       shot.reservation ? `reservation-${shot.id}` : undefined
                     }
                     onChange={() => toggle(shot.candidate_id)}
                   />
-                  {tr("Choose this pair")}
+                  {tr(layout === "overview" ? "Choose" : "Choose this pair")}
                 </label>
               )}
             </div>
           ))}
         </div>
-        {focused && (
-          <div className="review-viewer" id="candidate-preview">
-            <div className="section-heading">
-              <div>
-                <small>
-                  {clock(focused.info.timeline_seconds)} · {tr("Candidate #")}
-                  {focused.candidate_id}
-                </small>
-                <h3>
-                  {tr("Frame")} {focused.info.source_frame_number}
-                </h3>
-              </div>
+        {layout === "strip" && displayed.length > 0 && (
+          <div className="review-strip-navigation">
+            <span>{tr("{count} candidates", { count: displayed.length })}</span>
+            <div>
               <button
                 className="secondary"
-                onClick={() => setOpenId(focused.id)}
+                aria-label={tr("Show previous candidates")}
+                disabled={!navigation.previous}
+                onClick={() =>
+                  gallery.current?.scrollBy({
+                    left: -gallery.current.clientWidth * 0.9,
+                    behavior: window.matchMedia(
+                      "(prefers-reduced-motion: reduce)",
+                    ).matches
+                      ? "instant"
+                      : "smooth",
+                  })
+                }
               >
-                {tr("Open full-resolution comparison")} ↗
+                ← {tr("Previous candidates")}
+              </button>
+              <button
+                className="secondary"
+                aria-label={tr("Show next candidates")}
+                disabled={!navigation.next}
+                onClick={() =>
+                  gallery.current?.scrollBy({
+                    left: gallery.current.clientWidth * 0.9,
+                    behavior: window.matchMedia(
+                      "(prefers-reduced-motion: reduce)",
+                    ).matches
+                      ? "instant"
+                      : "smooth",
+                  })
+                }
+              >
+                {tr("Next candidates")} →
               </button>
             </div>
-            <div
-              className={
-                focusedComparisons
-                  ? "review-comparison-pair"
-                  : "review-source-frame"
-              }
-            >
-              {(focusedComparisons
-                ? (["src", "encode"] as const)
-                : (["src"] as const)
-              ).map((type) => (
-                <figure key={type}>
-                  <img
-                    src={imageURL(
-                      focusedComparisons?.[type] ??
-                        focused.info.path ??
-                        focused.info.thumbnail,
-                    )}
-                    alt={
-                      type === "src"
-                        ? tr("Full-resolution source")
-                        : tr("Full-resolution encode")
-                    }
-                  />
-                  <figcaption>
-                    {type === "src"
-                      ? tr("Source")
-                      : job.analysis.smoke_test
-                        ? tr("Smoke test — source reused")
-                        : job.release_name || job.analysis_profile}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-            <p>{focused.info.reason ?? tr("Source shortlist candidate")}</p>
-            {focused.reservation && (
-              <ReservationNotice
-                reservation={focused.reservation}
-                id={`preview-reservation-${focused.id}`}
-              />
-            )}
           </div>
         )}
         {canChoose && view === "best" && (
@@ -769,7 +801,7 @@ export function ScreenshotGallery({
                   <button
                     className="secondary"
                     key={shot.id}
-                    onClick={() => setFocusedId(shot.id)}
+                    onClick={() => inspect(shot.id)}
                     aria-label={tr("Inspect chosen candidate {value1}", {
                       value1: shot.candidate_id,
                     })}
@@ -832,135 +864,23 @@ export function ScreenshotGallery({
         )}
       </section>
       {open && (
-        <div
-          className="modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr("Screenshot comparison")}
-          onClick={() => setOpenId(null)}
-        >
-          <div
-            className="modal-inner"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="section-heading">
-              <h2>
-                {tr("Candidate #")}
-                {open.candidate_id} {tr("· Frame")}{" "}
-                {open.info.source_frame_number} ·{" "}
-                {clock(open.info.timeline_seconds)}
-              </h2>
-              <button className="secondary" onClick={() => setOpenId(null)}>
-                {tr("Close ×")}
-              </button>
-            </div>
-            <div className="review-preview-controls">
-              <PreviewBrightness
-                value={previewBrightness}
-                onChange={setPreviewBrightness}
-              />
-              <p className="muted">
-                {tr(
-                  "Brightness affects previews only. Saved screenshots keep their original appearance.",
-                )}
-              </p>
-            </div>
-            <div className={comparisons ? "two-column" : ""}>
-              {(comparisons
-                ? (["src", "encode"] as const)
-                : (["src"] as const)
-              ).map((type) => {
-                const path = comparisons?.[type] ?? open.info.path;
-                return (
-                  <div key={type}>
-                    <h3>
-                      {type === "src"
-                        ? tr("Source")
-                        : job.analysis.smoke_test
-                          ? tr("Smoke test — source reused")
-                          : job.release_name}
-                    </h3>
-                    <a href={imageURL(path)} target="_blank" rel="noreferrer">
-                      <img
-                        className="comparison"
-                        src={imageURL(path)}
-                        alt={
-                          type === "src"
-                            ? tr("Full-resolution source")
-                            : tr("Full-resolution encode")
-                        }
-                      />
-                    </a>
-                  </div>
-                );
-              })}
-            </div>
-            {!comparisons && (
-              <p className="muted">
-                {tr(
-                  "Source shortlist preview. Add this frame to your best list and confirm your choices to render its comparison pair.",
-                )}
-              </p>
-            )}
-            <p>{open.info.reason}</p>
-            <small>
-              {tr("Source PTS: ")}
-              {open.info.source_pts_seconds.toFixed(6)}{" "}
-              {tr("seconds · B-frames verified in both videos")}
-            </small>
-            {canChoose && view === "best" && open.info.recommendation_rank && (
-              <label className="screenshot-pick">
-                <input
-                  type="checkbox"
-                  aria-label={tr("Choose candidate {value1} in preview", {
-                    value1: open.candidate_id,
-                  })}
-                  checked={chosen.includes(open.candidate_id)}
-                  disabled={editing || Boolean(open.reservation)}
-                  onChange={() => toggle(open.candidate_id)}
-                />
-                {tr("Choose this pair")}
-              </label>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PreviewBrightness({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <div className="review-brightness">
-      <label>
-        <span>
-          {tr("Preview brightness")} <output>{value}%</output>
-        </span>
-        <input
-          type="range"
-          min="100"
-          max="250"
-          step="10"
-          value={value}
-          aria-label={tr("Preview brightness")}
-          aria-valuetext={`${value}%`}
-          onChange={(event) => onChange(Number(event.target.value))}
+        <ScreenshotQuickLook
+          job={job}
+          shot={open}
+          shots={displayed}
+          final={view === "final"}
+          imageURL={imageURL}
+          chosen={chosen}
+          canChoose={canChoose && view === "best"}
+          canCurate={canEdit && view !== "final"}
+          editing={editing}
+          bestCount={best.length}
+          onChoose={toggle}
+          onCurate={editBest}
+          onNavigate={inspect}
+          onClose={() => setOpenId(null)}
         />
-      </label>
-      <button
-        type="button"
-        className="secondary"
-        disabled={value === 100}
-        onClick={() => onChange(100)}
-      >
-        {tr("Reset brightness")}
-      </button>
+      )}
     </div>
   );
 }

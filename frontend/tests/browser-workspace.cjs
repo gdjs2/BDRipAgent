@@ -75,18 +75,25 @@ const { launchBrowser } = require('./browser-engine.cjs');
 
     job = { ...job, state: 'WAITING_FOR_SCREENSHOT_SELECTION', tasks: [{ ...task, status: 'SUCCEEDED', progress: 100 }] };
     await page.goto(base + '/jobs/movie/review');
-    await page.locator('.review-viewer img').first().waitFor();
+    await page.locator('.review-filmstrip .shot-card img').first().waitFor();
     await page.getByRole('group', { name: 'Screenshot views' }).getByRole('button', { name: /^Best/ }).click();
     await page.getByLabel('Choose candidate 1', { exact: true }).check();
     assert.equal(await page.getByLabel('Choose candidate 3', { exact: true }).isDisabled(), true, 'Cross-encode frame reservations remain enforced');
-    assert.equal(await page.locator('.review-filmstrip').evaluate(element => Boolean(element.compareDocumentPosition(document.querySelector('.review-viewer')) & Node.DOCUMENT_POSITION_FOLLOWING)), true, 'Candidate picker precedes the preview in reading order');
+    assert.equal(await page.locator('.review-viewer').count(), 0, 'Inspection does not consume space below the candidate picker');
     const reservation = page.locator('.review-tile .shot-reservation');
     assert.match(await reservation.innerText(), /Reserved by x264/);
     assert.match(await reservation.innerText(), /72000.*30s minimum spacing/);
     assert.equal(await page.getByLabel('Choose candidate 3', { exact: true }).getAttribute('aria-describedby'), await reservation.getAttribute('id'));
 
-    await page.locator('.review-filmstrip .shot-card').nth(1).click();
-    await page.locator('.review-viewer').getByRole('heading', { name: 'Frame 48000' }).waitFor();
+    const inspect = page.getByRole('button', { name: 'Inspect candidate 2', exact: true });
+    await inspect.click();
+    const quickLook = page.getByRole('dialog', { name: 'Screenshot comparison', exact: true });
+    await quickLook.getByRole('heading', { name: /Candidate #2.*Frame 48000/ }).waitFor();
+    await page.screenshot({ path: output + '/workspace-review-quick-look-desktop.png', fullPage: true });
+    await page.keyboard.press('Escape');
+    await quickLook.waitFor({ state: 'hidden' });
+    assert.equal(await inspect.evaluate(element => element === document.activeElement), true, 'Closing inspection returns focus to its image');
+    await page.getByRole('group', { name: 'Candidate layout', exact: true }).getByRole('button', { name: 'Overview', exact: true }).click();
     assert.equal(await page.getByLabel('Choose candidate 1', { exact: true }).isChecked(), true);
     await page.screenshot({ path: output + '/workspace-review-desktop.png', fullPage: true });
 
@@ -117,7 +124,7 @@ const { launchBrowser } = require('./browser-engine.cjs');
     }
     assert.deepEqual(mutations, [], 'Inspection, curation drafts and navigation must not send job mutations');
     assert.deepEqual(errors, []);
-    console.log('PASS: grouped variants; five-tab workspace; focused video; utility/draft preservation; track inspector; viewer and reserved screenshot choices; live release preview; polling; legacy links; 20 populated responsive layouts.');
+    console.log('PASS: grouped variants; five-tab workspace; focused video; utility/draft preservation; track inspector; Quick Look, overview and reserved screenshot choices; live release preview; polling; legacy links; 20 populated responsive layouts.');
   } finally {
     await browser?.close();
     try { process.kill(-server.pid, 'SIGTERM'); } catch {}

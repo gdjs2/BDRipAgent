@@ -1,0 +1,376 @@
+.screenshot-quick-look {
+  position: fixed;
+  inset: 0;
+  width: min(1500px, calc(100vw - 40px));
+  max-width: none;
+  height: min(1060px, calc(100dvh - 40px));
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 100px var(--shadow-color);
+}
+
+.screenshot-quick-look[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.screenshot-quick-look::backdrop {
+  background: var(--overlay);
+}
+
+.screenshot-quick-look button,
+.screenshot-quick-look a,
+.screenshot-quick-look input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.screenshot-quick-look button {
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.screenshot-quick-look button.secondary {
+  color: var(--text);
+}
+
+.screenshot-quick-look button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.quick-look-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.quick-look-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-look-title h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.quick-look-title p {
+  margin: 0 0 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-look-navigation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.quick-look-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.screenshot-quick-look .quick-look-close {
+  font-size: 22px;
+  line-height: 1;
+  padding: 6px 12px;
+}
+
+.quick-look-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 10px 20px;
+  border-block: 1px solid var(--border);
+}
+
+.quick-look-inspection-controls,
+.quick-look-segmented {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.quick-look-inspection-controls {
+  gap: 16px;
+}
+
+.quick-look-source-label {
+  font-size: 12px;
+}
+
+.quick-look-shadow-toggle {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.quick-look-shadow-toggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: none;
+}
+
+.quick-look-stage {
+  flex: 1;
+  min-height: 140px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--background);
+}
+
+.quick-look-stage-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+}
+
+.quick-look-figure {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+}
+
+.quick-look-image-caption {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 16px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.quick-look-image-caption strong {
+  color: var(--text);
+}
+
+.quick-look-image-caption > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-look-image-caption a {
+  margin-left: auto;
+  flex: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.quick-look-image-viewport {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.quick-look-fit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.quick-look-fit img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.quick-look-actual-size {
+  cursor: grab;
+}
+
+.quick-look-actual-size:active {
+  cursor: grabbing;
+}
+
+.quick-look-actual-size img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  user-select: none;
+}
+
+.quick-look-unavailable {
+  width: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.quick-look-footer {
+  flex: none;
+  max-height: 30%;
+  overflow: auto;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  overflow: auto;
+}
+
+.quick-look-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+}
+
+.quick-look-selection {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.quick-look-selection input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: none;
+}
+
+.quick-look-footer .quick-look-reservation {
+  margin: 0;
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.quick-look-limit {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.quick-look-footer .quick-look-reason {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.quick-look-footer .quick-look-lift-note {
+  margin: 10px 0 0;
+  color: var(--warning);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.quick-look-footer .quick-look-instructions {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.quick-look-filter {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .screenshot-quick-look {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: var(--radius);
+  }
+
+  .quick-look-heading {
+    flex-wrap: wrap;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .quick-look-title {
+    flex-basis: calc(100% - 55px);
+    order: 0;
+  }
+
+  .quick-look-navigation {
+    justify-content: space-between;
+    width: 100%;
+    order: 2;
+  }
+
+  .quick-look-close {
+    order: 1;
+  }
+
+  .quick-look-toolbar {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .quick-look-inspection-controls {
+    gap: 10px;
+  }
+
+  .quick-look-stage-pair {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .quick-look-image-caption {
+    padding: 6px 10px;
+  }
+
+  .quick-look-footer {
+    padding: 12px;
+  }
+}
+
+@media (max-height: 520px) {
+  .screenshot-quick-look {
+    overflow: auto;
+  }
+
+  .quick-look-stage {
+    flex: none;
+    height: 65dvh;
+    min-height: 200px;
+  }
+
+  .quick-look-footer {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+}

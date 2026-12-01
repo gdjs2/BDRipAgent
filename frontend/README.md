@@ -9,7 +9,8 @@ Each movie has five pages: Overview, Video, Tracks, Review and Release. Overview
 separates decisions from running work. Video combines calibration and progress,
 choosing its initial view from the encode state and retaining the user's choice
 during polling. Tracks uses one inspector and a shared confirmation bar; Review
-uses a viewer, filmstrip and final-selection tray. Release places the editor
+offers a remembered Strip/Overview picker, on-demand Quick Look inspection and
+a final-selection tray. Release places the editor
 beside a live draft or the generated package.
 
 Files and Activity open as keyboard-accessible drawers without unmounting
@@ -36,6 +37,12 @@ Preferences are browser-local, stored under `bdrip.ui.theme` and
 when storage is blocked. Changing them re-renders existing components without
 remounting editors or clearing drafts. The initial appearance is applied before
 the stylesheet loads.
+
+The screenshot picker independently remembers Strip or Overview under
+`bdrip.ui.screenshotLayout`. Both layouts keep draft choices while switching
+views. Clicking an image opens Quick Look with full-resolution source/encode
+inspection, Fit/100% zoom, arrow-key navigation, and optional preview-only shadow
+lift. Esc returns to the picker without moving its scroll position.
 
 ## Design system
 
