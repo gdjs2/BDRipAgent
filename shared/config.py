@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     agent_url: str = "http://agent:8001"
     cookie_secure: bool = False
     api_startup_maintenance: bool = True
+    title_reconciliation_enabled: bool = True
     handbrake_bin: str = "HandBrakeCLI"
     mkvmerge_bin: str = "mkvmerge"
     mkvextract_bin: str = "mkvextract"

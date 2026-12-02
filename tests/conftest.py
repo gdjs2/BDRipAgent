@@ -21,6 +21,7 @@ def environment(tmp_path, monkeypatch):
     monkeypatch.setenv("API_TOKEN", "test-token-with-more-than-24-characters")
     monkeypatch.setenv("AGENT_TOKEN", "test-agent-token")
     monkeypatch.setenv("PTGEN_API_TOKEN", "")
+    monkeypatch.setenv("TITLE_RECONCILIATION_ENABLED", "false")
     get_settings.cache_clear()
     engine.cache_clear()
     import shared.models  # noqa: F401

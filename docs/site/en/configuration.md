@@ -32,6 +32,7 @@ Source files: [environment template](https://github.com/gdjs2/BDRipAgent/blob/ma
 | `OUTPUT_BACKUP_DAYS` | `3`; `0` disables expiry | Retention of replaced release metadata; superseded videos are removed on success |
 | `INCOMING_UPLOAD_MAX_BYTES` | `274877906944` (256 GiB) | Maximum incoming MKV upload size |
 | `IMDB_TIMEOUT_SECONDS` | `25` | Bounded metadata lookup timeout |
+| `TITLE_RECONCILIATION_ENABLED` | `true` | API applies saved source-wide title requests and schedules output regeneration; keep enabled on at least one current API |
 | `CODEX_VERSION` | Pinned in template | Codex CLI version built into the agent image |
 
 Exported environment variables override `.env` according to Compose precedence.

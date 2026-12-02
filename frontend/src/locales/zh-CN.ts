@@ -1860,13 +1860,23 @@ export const zhCN = {
   "Final selection is full (15 pairs).": "最终选择已满（15 组）。",
   "Best list is full (40 frames).": "精选列表已满（40 帧）。",
   "IMDb title": "IMDb 片名",
-  "Change title": "更改片名",
+  "Change title for all variants": "更改所有版本的片名",
+  "Apply this title to all variants": "将此片名应用到所有版本",
+  "Retry title update for all variants": "重试所有版本的片名更新",
   "Saving title…": "正在保存片名…",
-  "Choose an IMDb name for this encode and its final release. Encoding continues without restarting.":
-    "从 IMDb 备选片名中选择此任务及最终发布使用的名称。编码将继续，无需重新开始。",
-  "Movie title updated. Encoding continues.": "影片名称已更新，编码继续进行。",
+  "Updates this source and all its encoding variants ({count}). Final muxes, screenshots and release files are regenerated from existing encoded video. Video encoding continues without restarting.":
+    "更改同一片源全部 {count} 个编码版本的片名。最终封装、截图和发布文件将使用现有编码视频重新生成。视频编码将继续，无需重新开始。",
+  "Movie title updated for all variants.": "所有版本的影片名称已更新。",
+  "Other variants have different names. Apply this title to make them match.":
+    "其他编码版本的片名不同。应用此片名可使它们保持一致。",
+  "Title saved for all variants. Waiting for active tasks and required confirmations before rebuilding final files. You can choose another title; the latest selection will be used.":
+    "所有版本的片名已保存。等待当前任务结束并完成必要确认后，将重新生成最终文件。你可以选择其他片名，系统将使用最新选择。",
+  "Updating final muxes, screenshots and release files. You can choose another title; the latest selection will be used.":
+    "正在更新最终封装、截图和发布文件。你可以选择其他片名，系统将使用最新选择。",
+  "Release details need confirmation in Release before all files can be regenerated.":
+    "发布信息需要在“发布”页面确认，才能重新生成全部文件。",
+  "Some final files could not be updated. Retry this title to finish regeneration.":
+    "部分最终文件未能更新。请重试此片名以完成重新生成。",
   "Movie title changes are unavailable for this job.":
     "此任务目前无法更改影片名称。",
-  "Choose a title before track preparation starts; final mux naming is already in progress.":
-    "请在音轨和字幕准备开始前选择片名；最终封装命名已开始，无法再更改。",
 } as const;

@@ -98,6 +98,8 @@
 }
 .movie-title-controls button {
   flex: 0 0 auto;
+  max-width: 100%;
+  white-space: normal;
 }
 .movie-heading .movie-title-picker p {
   white-space: normal;

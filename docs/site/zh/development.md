@@ -70,7 +70,7 @@ Vite 将 `/api` 代理到 `http://localhost:8000`。
 | --- | --- |
 | 读取配置 / 任务 | `GET /api/config`、`GET /api/jobs` |
 | 创建单版本 / 双版本 | `POST /api/jobs`、`POST /api/jobs/pair` |
-| 在轨道准备前改选已保存的 IMDb 片名 | `PATCH /api/jobs/{job_id}/title`，请求体 `{"title":"已保存的 IMDb 名称"}` |
+| 为同源所有版本改选 IMDb 片名并重新生成输出 | `PATCH /api/jobs/{job_id}/title`，请求体 `{"title":"已保存的 IMDb 名称"}` |
 | 读取 / 保存轨道选择 | `GET /api/jobs/{job_id}/tracks`、`POST /api/jobs/{job_id}/tracks/selection` |
 | 确认编码目标 | `POST /api/jobs/{job_id}/encode-selection` |
 | 读取 / 更新队列 | `GET /api/queue`、`PATCH /api/queue` |

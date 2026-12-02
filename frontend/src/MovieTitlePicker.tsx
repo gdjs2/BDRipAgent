@@ -4,42 +4,52 @@ import { api } from "./api";
 import { t as tr } from "./i18n";
 import type { Job } from "./types";
 
-/** Title changes affect final release naming and leave the active encode alone. */
+/** A source shares one chosen IMDb title across all of its encoding variants. */
 export function MovieTitlePicker({ job }: { job: Job }) {
   const query = useQueryClient();
   const id = useId();
-  const [title, setTitle] = useState(job.title);
+  const selection = job.title_selection;
+  const selectedTitle = selection?.selected_title || job.title;
+  const [title, setTitle] = useState(selectedTitle);
   const options = [
     ...new Set(
       (job.imdb_metadata?.title_options ?? [])
         .map((option) => option.title)
-        .filter((option) => option.trim()),
+        .filter((option) => typeof option === "string" && option.trim()),
     ),
   ];
   useEffect(
-    () => setTitle(job.title),
-    [job.id, job.title, job.title_selection?.available],
+    () => setTitle(selectedTitle),
+    [job.id, selectedTitle, selection?.available],
   );
   const update = useMutation({
     mutationFn: (selected: string) =>
       api<Job>(`/jobs/${job.id}/title`, { title: selected }, "PATCH"),
     onSuccess: (updated) => {
       query.setQueryData(["job", job.id], updated);
+      query.invalidateQueries({ queryKey: ["job"] });
       query.invalidateQueries({ queryKey: ["jobs"] });
       query.invalidateQueries({ queryKey: ["queue"] });
     },
-    onError: () => query.invalidateQueries({ queryKey: ["job", job.id] }),
+    onError: () => query.invalidateQueries({ queryKey: ["job"] }),
   });
   if (options.length < 2) return null;
-  const available = job.title_selection?.available === true;
+  const available = selection?.available === true;
   const disabled = !available || update.isPending;
+  const retry = Boolean(selection?.error) && title === selectedTitle;
+  const changed = title !== selectedTitle;
+  const synchronize = selection?.needs_sync === true && !selection.pending;
   return (
     <form
       className="movie-title-picker"
       aria-label={tr("Movie title")}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!disabled && title !== job.title && options.includes(title))
+        if (
+          !disabled &&
+          (changed || retry || synchronize) &&
+          options.includes(title)
+        )
           update.mutate(title);
       }}
     >
@@ -55,9 +65,9 @@ export function MovieTitlePicker({ job }: { job: Job }) {
             update.reset();
           }}
         >
-          {!options.includes(job.title) && (
-            <option disabled value={job.title}>
-              {job.title}
+          {!options.includes(selectedTitle) && (
+            <option disabled value={selectedTitle}>
+              {selectedTitle}
             </option>
           )}
           {options.map((option) => (
@@ -68,25 +78,68 @@ export function MovieTitlePicker({ job }: { job: Job }) {
         </select>
         <button
           className="secondary"
-          disabled={disabled || title === job.title || !options.includes(title)}
+          disabled={
+            disabled ||
+            (!changed && !retry && !synchronize) ||
+            !options.includes(title)
+          }
         >
-          {update.isPending ? tr("Saving title…") : tr("Change title")}
+          {update.isPending
+            ? tr("Saving title…")
+            : retry
+              ? tr("Retry title update for all variants")
+              : synchronize && !changed
+                ? tr("Apply this title to all variants")
+                : tr("Change title for all variants")}
         </button>
       </div>
       <p className="muted" id={`${id}-help`}>
         {available
           ? tr(
-              "Choose an IMDb name for this encode and its final release. Encoding continues without restarting.",
+              "Updates this source and all its encoding variants ({count}). Final muxes, screenshots and release files are regenerated from existing encoded video. Video encoding continues without restarting.",
+              { count: selection?.variant_count ?? 1 },
             )
           : tr(
-              job.title_selection?.reason ||
+              selection?.reason ||
                 "Movie title changes are unavailable for this job.",
             )}
       </p>
-      {update.isSuccess && (
-        <p role="status">{tr("Movie title updated. Encoding continues.")}</p>
+      {synchronize && (
+        <p role="status">
+          {tr(
+            "Other variants have different names. Apply this title to make them match.",
+          )}
+        </p>
       )}
-      {update.error && (
+      {selection?.pending && !selection.error && (
+        <p role="status">
+          {selection.awaiting_release_confirmation
+            ? tr(
+                "Release details need confirmation in Release before all files can be regenerated.",
+              )
+            : selection.phase === "applying"
+              ? tr(
+                  "Updating final muxes, screenshots and release files. You can choose another title; the latest selection will be used.",
+                )
+              : tr(
+                  "Title saved for all variants. Waiting for active tasks and required confirmations before rebuilding final files. You can choose another title; the latest selection will be used.",
+                )}
+        </p>
+      )}
+      {selection?.error && (
+        <div className="error" role="alert">
+          <p>
+            {tr(
+              "Some final files could not be updated. Retry this title to finish regeneration.",
+            )}
+          </p>
+          <p>{tr(selection.error)}</p>
+        </div>
+      )}
+      {update.isSuccess && !selection?.pending && !selection?.error && (
+        <p role="status">{tr("Movie title updated for all variants.")}</p>
+      )}
+      {update.error && update.error.message !== selection?.error && (
         <p className="error" role="alert">
           {tr(update.error.message)}
         </p>

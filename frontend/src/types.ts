@@ -304,7 +304,18 @@ export type Job = {
   year?: number;
   imdb_id?: string;
   imdb_metadata?: IMDbMovie;
-  title_selection?: { available: boolean; reason: string | null };
+  title_selection?: {
+    available: boolean;
+    reason: string | null;
+    selected_title?: string;
+    pending?: boolean;
+    error?: string | null;
+    phase?: "pending" | "applying" | "applied" | "error" | null;
+    variant_count?: number;
+    needs_sync?: boolean;
+    awaiting_release_confirmation?: boolean;
+    affected_variant_ids?: string[];
+  };
   state: string;
   created_at: string;
   analysis_profile: string;

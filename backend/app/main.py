@@ -128,9 +128,18 @@ async def lifespan(app):
     monitor.sample()
     app.state.cpu_monitor = monitor
     sampling = asyncio.create_task(monitor.run())
+    title_updates = None
+    if get_settings().title_reconciliation_enabled:
+        from backend.app.title_maintenance import maintain_titles
+
+        title_updates = asyncio.create_task(maintain_titles())
     try:
         yield
     finally:
+        if title_updates:
+            title_updates.cancel()
+            with suppress(asyncio.CancelledError):
+                await title_updates
         await app.state.screenshot_preview.close()
         await app.state.media_preview.close()
         sampling.cancel()
@@ -338,6 +347,9 @@ def initialize_job(body: CreateJob, db, identity):
     )
     db.add(job)
     db.flush()
+    from backend.app.job_title import inherit_title
+
+    inherit_title(db, job)
     workspace = job_dir(settings.workspace_root, job.id)
     for folder in [
         "source",

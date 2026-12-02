@@ -65,6 +65,11 @@ docker compose -f docker-compose.title-preview.yml up -d --build --wait
 它不会启动额外 Worker 或编码器，8080 端口的原应用继续运行。
 新增 API 不执行数据库迁移或启动时任务协调（`API_STARTUP_MAINTENANCE=false`）；
 原有 API 与 Worker 继续承担日常维护。
+预览 API 还会每两秒协调一次已保存的同源片名更新请求
+（`TITLE_RECONCILIATION_ENABLED=true`）：等待运行中的输出任务结束后，
+将正常的混流、截图重绘和发布任务交给已有 Worker，无需额外 Worker 或数据库迁移。
+请让新版 API 运行至待处理片名更新完成；请求可跨 API 重启恢复，无需保持浏览器开启。
+旧版主 API 更新前尚不支持这一同源工作流，请在预览页面测试。
 
 仅移除此预览时运行：
 

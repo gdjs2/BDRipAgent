@@ -31,6 +31,7 @@
 | `OUTPUT_BACKUP_DAYS` | `3`；`0` 不过期 | 被替换的发布元数据保留期；旧视频在替换成功后删除 |
 | `INCOMING_UPLOAD_MAX_BYTES` | `274877906944`，即 256 GiB | 源 MKV 上传大小上限 |
 | `IMDB_TIMEOUT_SECONDS` | `25` | 元数据查询超时 |
+| `TITLE_RECONCILIATION_ENABLED` | `true` | API 协调同源片名更新与输出重建，至少一个新版 API 应保持启用 |
 | `CODEX_VERSION` | 模板中的固定版本 | 构建进 Agent 镜像的 Codex CLI 版本 |
 
 已导出的环境变量依照 Compose 优先级覆盖 `.env`。

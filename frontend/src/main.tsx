@@ -954,12 +954,18 @@ function JobPage({ config }: { config: Config }) {
         );
       }, 1000);
     };
+    const refreshTitles = () => {
+      refresh();
+      query.invalidateQueries({ queryKey: ["job"] });
+      query.invalidateQueries({ queryKey: ["jobs"] });
+      query.invalidateQueries({ queryKey: ["queue"] });
+    };
+    stream.addEventListener("title_updated", refreshTitles);
     [
       "ready",
       "state_changed",
       "tracks_selected",
       "release_details_saved",
-      "title_updated",
       "task_started",
       "task_pause_requested",
       "task_pause_available",

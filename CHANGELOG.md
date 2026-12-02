@@ -2,11 +2,14 @@
 
 ## Unreleased / 未发布
 
-- Choose another saved IMDb movie name during encoding without restarting the
-  job. Keep release naming consistent by locking this choice before track
-  preparation. Add a separate API/frontend Compose preview on port 8081.
-- 编码期间可改选已保存的 IMDb 片名，无需重启任务；轨道准备前锁定片名以保持
-  发布命名一致。新增独立 API/前端 Compose 预览，默认使用 8081 端口。
+- Share IMDb title changes across every variant of an unchanged source. Accept
+  changes during release generation or after completion and regenerate the mux,
+  selected comparisons, release files, and enabled ZIP without re-encoding video.
+  Persist pending changes across API restarts and wait for active output tasks.
+  Keep the separate API/frontend preview on port 8081.
+- IMDb 片名修改同步至同源全部版本；发布生成期间或完成后也可改名，并复用编码视频
+  重建混流、已选对比图、发布文件及启用的 ZIP。待处理请求可跨 API 重启恢复，
+  自动等待正在运行的输出任务结束，独立 API/前端 Compose 预览仍使用 8081 端口。
 
 - Restore IMDb job lookup, default covers, poster galleries, and release metadata
   with the shared GraphQL client upgrade. Add real-client transport regressions

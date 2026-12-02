@@ -27,10 +27,19 @@ that need input; **Video**, **Tracks**, **Review**, and **Release** hold the mai
 work. **Files** and **Activity** open the output browser and task history.
 
 If IMDb supplied several names, use **IMDb title** below the workspace heading
-and **Change title** to choose another saved name for this variant, including while
-encoding. The job heading and release filename update without restarting the
-encode. This choice locks when track preparation starts, or when a final mux
-already exists; it does not change the IMDb identity, year, or sibling variants.
+and **Change title for all variants** to choose another saved name. The choice
+applies to every variant of the same unchanged source, including variants created
+later. It changes the display name and release naming without restarting video
+encoding or changing the IMDb identity and year.
+
+You can also change the title while release files are being generated or after
+completion. The workspace immediately shows the requested name. A running output
+task finishes with its original snapshot, then the app remuxes the retained encode,
+redraws the selected comparisons, and regenerates release files and any enabled
+ZIP download. Existing selections and approved release details are reused. The
+normal track and screenshot confirmations still apply before work proceeds. The
+workspace shows progress or an error; **Retry title update for all variants** retries
+after missing inputs have been restored. Further changes use the latest name.
 
 ## 2. Review and confirm tracks
 

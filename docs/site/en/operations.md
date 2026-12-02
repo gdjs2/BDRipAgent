@@ -74,6 +74,13 @@ made there affect real jobs. It starts no additional worker or encoder and leave
 the application on port 8080 running. No schema migration or startup task
 reconciliation runs in the additional API (`API_STARTUP_MAINTENANCE=false`).
 The original API and workers keep their normal maintenance responsibilities.
+The preview API also reconciles durable source-wide title requests every two
+seconds (`TITLE_RECONCILIATION_ENABLED=true`). It waits for running output tasks
+and queues ordinary remux, screenshot rendering, and release tasks for the
+existing workers. No additional worker or schema migration is required. Keep a
+current API running until pending title updates finish; requests survive API
+restarts and do not depend on an open browser. The older primary API does not
+offer this source-wide workflow until it is updated; use the preview for testing.
 
 To remove only this preview:
 

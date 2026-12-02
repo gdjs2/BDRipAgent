@@ -48,6 +48,12 @@ some reuse preview-server ports. The track suite receives an actual HTTP upload
 on port 8000 because WebKit's debugging protocol omits binary XHR bodies. Mouse
 and keyboard reordering run in both engines; CDP touch injection is Chromium-only.
 
+[browser-movie-title.cjs](browser-movie-title.cjs) checks shared IMDb title changes
+across encoding variants while encoding or release work runs and after completion.
+It covers deferred rebuilding, newer pending selections, regeneration errors and
+same-title retries, cache refreshes, Chinese labels, and narrow layouts using
+disposable API fixtures. Set `UI_TEST_DIST` to preview an alternate build directory.
+
 [browser-preferences.cjs](browser-preferences.cjs) checks every application route
 in English and Simplified Chinese, light and dark themes, and desktop/mobile
 viewports. It also checks login preferences, blocked storage, cross-tab updates,
