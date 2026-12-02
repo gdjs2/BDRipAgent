@@ -26,6 +26,12 @@ After creation, open the movie workspace. **Overview** shows progress and action
 that need input; **Video**, **Tracks**, **Review**, and **Release** hold the main
 work. **Files** and **Activity** open the output browser and task history.
 
+If IMDb supplied several names, use **IMDb title** below the workspace heading
+and **Change title** to choose another saved name for this variant, including while
+encoding. The job heading and release filename update without restarting the
+encode. This choice locks when track preparation starts, or when a final mux
+already exists; it does not change the IMDb identity, year, or sibling variants.
+
 ## 2. Review and confirm tracks
 
 The worker scans the source and starts track review alongside CRF analysis.

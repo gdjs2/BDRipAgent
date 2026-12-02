@@ -7,6 +7,7 @@ import { AgentLive } from "./AgentLive";
 import { AgentPrompts } from "./AgentPrompts";
 import { EncoderSummary } from "./EncoderSummary";
 import { JobStatus } from "./JobStatus";
+import { MovieTitlePicker } from "./MovieTitlePicker";
 import { CpuMonitor } from "./CpuMonitor";
 import { taskProgress } from "./task-progress";
 import { Tracks } from "./Tracks";
@@ -958,6 +959,7 @@ function JobPage({ config }: { config: Config }) {
       "state_changed",
       "tracks_selected",
       "release_details_saved",
+      "title_updated",
       "task_started",
       "task_pause_requested",
       "task_pause_available",
@@ -1038,6 +1040,7 @@ function JobPage({ config }: { config: Config }) {
               {j.imdb_id} ↗
             </a>
           )}
+          <MovieTitlePicker key={j.id} job={j} />
         </div>
         <div className="movie-context-bar">
           <div className="movie-context-main">

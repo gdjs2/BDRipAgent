@@ -21,6 +21,7 @@ BROWSER_ENGINE=webkit node tests/browser-audio-upload.cjs
 BROWSER_ENGINE=webkit node tests/browser-transfers.cjs
 BROWSER_ENGINE=webkit node tests/browser-release-description.cjs
 BROWSER_ENGINE=webkit node tests/browser-release-naming.cjs
+BROWSER_ENGINE=chromium node tests/browser-movie-title.cjs
 BROWSER_ENGINE=webkit node tests/browser-posters.cjs
 BROWSER_ENGINE=webkit node tests/browser-incoming-uhd.cjs
 BROWSER_ENGINE=chromium node tests/browser-preferences.cjs

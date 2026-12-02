@@ -76,6 +76,35 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.movie-title-picker {
+  max-width: 620px;
+  margin-top: 16px;
+}
+.movie-title-picker > label {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.movie-title-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.movie-title-controls select {
+  flex: 1 1 200px;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+.movie-title-controls button {
+  flex: 0 0 auto;
+}
+.movie-heading .movie-title-picker p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin-top: 7px;
+  line-height: 1.6;
+}
 .workspace-alert {
   display: flex;
   align-items: center;

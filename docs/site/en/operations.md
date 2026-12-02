@@ -57,6 +57,30 @@ before updating all API/worker services; retire the old `crf` container afterwar
 Legacy combined-worker upgrades may use the launcher's temporary bridge until
 the original work finishes. Follow launcher messages instead of deleting workers.
 
+## Preview title changes on a separate port
+
+With the existing stack running, start the feature's API and frontend from the
+same checkout and private `.env`:
+
+```sh
+docker compose -f docker-compose.title-preview.yml up -d --build --wait
+```
+
+Open **<http://localhost:8081>** and sign in with the existing `API_TOKEN`.
+`TITLE_PORT` and `TITLE_BIND_ADDRESS` override the loopback-only listener;
+`TITLE_BACKEND_NETWORK` defaults to `bdripagent_default`.
+The preview uses the existing database, media storage, and workers, so changes
+made there affect real jobs. It starts no additional worker or encoder and leaves
+the application on port 8080 running. No schema migration or startup task
+reconciliation runs in the additional API (`API_STARTUP_MAINTENANCE=false`).
+The original API and workers keep their normal maintenance responsibilities.
+
+To remove only this preview:
+
+```sh
+docker compose -f docker-compose.title-preview.yml down
+```
+
 ## Back up and recover
 
 A useful backup covers **database + media/workspace storage + configuration +

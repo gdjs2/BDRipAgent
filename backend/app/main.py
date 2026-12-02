@@ -19,6 +19,7 @@ from backend.app.auth import authenticated, issue_cookie
 from backend.app.cpu_monitor import CpuMonitor
 from backend.app.douban_session import router as douban_session_router
 from backend.app.incoming import router as incoming_router
+from backend.app.job_title import router as job_title_router
 from backend.app.media_preview import MediaPreview
 from backend.app.media_preview import router as media_preview_router
 from backend.app.movie_metadata import IMDbLookupError, job_identity, lookup_imdb
@@ -103,19 +104,22 @@ DB = Annotated[Session, Depends(get_db)]
 async def lifespan(app):
     if len(get_settings().api_token) < 24:
         raise RuntimeError("API_TOKEN must contain at least 24 characters")
-    with session() as db:
-        queue.settings(db, lock=True)
-        seed_existing_release_details(db)
-        from backend.app.release_defaults import seed_existing_approvals
-        from backend.app.screenshot_sharing import seed_existing_best
+    # An additional API can serve the live deployment while its original API
+    # and workers retain responsibility for recovery and startup upgrades.
+    if get_settings().api_startup_maintenance:
+        with session() as db:
+            queue.settings(db, lock=True)
+            seed_existing_release_details(db)
+            from backend.app.release_defaults import seed_existing_approvals
+            from backend.app.screenshot_sharing import seed_existing_best
 
-        seed_existing_approvals(db)
-        seed_existing_best(db)
-        reconcile(db)
-        queue.settings(db)
-        db.commit()
-        for job in db.scalars(select(MovieJob).where(MovieJob.deleted_at.is_(None))):
-            manifest(db, job)
+            seed_existing_approvals(db)
+            seed_existing_best(db)
+            reconcile(db)
+            queue.settings(db)
+            db.commit()
+            for job in db.scalars(select(MovieJob).where(MovieJob.deleted_at.is_(None))):
+                manifest(db, job)
     app.state.media_preview = MediaPreview()
     app.state.screenshot_preview = ScreenshotPreview()
     monitor = CpuMonitor(
@@ -1434,6 +1438,7 @@ async def events(job_id: UUID, request: Request, db: DB):
 
 api.include_router(media_preview_router)
 api.include_router(incoming_router)
+api.include_router(job_title_router)
 api.include_router(screenshot_preview_router)
 api.include_router(agent_activity_router)
 api.include_router(agent_prompts_router)

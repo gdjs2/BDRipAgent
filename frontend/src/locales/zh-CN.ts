@@ -1859,4 +1859,14 @@ export const zhCN = {
     "滚动或拖动图片，以原始尺寸查看细节。",
   "Final selection is full (15 pairs).": "最终选择已满（15 组）。",
   "Best list is full (40 frames).": "精选列表已满（40 帧）。",
+  "IMDb title": "IMDb 片名",
+  "Change title": "更改片名",
+  "Saving title…": "正在保存片名…",
+  "Choose an IMDb name for this encode and its final release. Encoding continues without restarting.":
+    "从 IMDb 备选片名中选择此任务及最终发布使用的名称。编码将继续，无需重新开始。",
+  "Movie title updated. Encoding continues.": "影片名称已更新，编码继续进行。",
+  "Movie title changes are unavailable for this job.":
+    "此任务目前无法更改影片名称。",
+  "Choose a title before track preparation starts; final mux naming is already in progress.":
+    "请在音轨和字幕准备开始前选择片名；最终封装命名已开始，无法再更改。",
 } as const;

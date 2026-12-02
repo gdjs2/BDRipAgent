@@ -304,6 +304,7 @@ export type Job = {
   year?: number;
   imdb_id?: string;
   imdb_metadata?: IMDbMovie;
+  title_selection?: { available: boolean; reason: string | null };
   state: string;
   created_at: string;
   analysis_profile: string;

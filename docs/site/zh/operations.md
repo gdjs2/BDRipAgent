@@ -50,6 +50,28 @@ Agent 另有一次仅运行一个模型请求的 FIFO 队列；处理任务等�
 之后移除旧 `crf` 容器。旧混合 Worker 升级可能通过临时桥接服务保留工作；
 请遵循脚本提示，不要直接删除 Worker。
 
+## 在独立端口预览片名修改
+
+保持原有服务运行，在同一代码目录中使用已有私有 `.env`，启动此功能的 API 和前端：
+
+```sh
+docker compose -f docker-compose.title-preview.yml up -d --build --wait
+```
+
+打开 **<http://localhost:8081>**，使用原有 `API_TOKEN` 登录。
+`TITLE_PORT` 与 `TITLE_BIND_ADDRESS` 可覆盖默认仅本机可访问的监听地址，
+`TITLE_BACKEND_NETWORK` 默认为 `bdripagent_default`。
+预览共用原有数据库、媒体存储与 Worker，因此其中的操作会影响真实任务。
+它不会启动额外 Worker 或编码器，8080 端口的原应用继续运行。
+新增 API 不执行数据库迁移或启动时任务协调（`API_STARTUP_MAINTENANCE=false`）；
+原有 API 与 Worker 继续承担日常维护。
+
+仅移除此预览时运行：
+
+```sh
+docker compose -f docker-compose.title-preview.yml down
+```
+
 ## 备份与恢复
 
 有效备份需要包含**数据库、媒体和工作目录、配置，以及必要的登录状态**。

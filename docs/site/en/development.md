@@ -76,6 +76,7 @@ cookie. `DELETE /api/session` signs out. Do not use query-string credentials.
 | --- | --- |
 | Read configuration / jobs | `GET /api/config`, `GET /api/jobs` |
 | Create one / paired variants | `POST /api/jobs`, `POST /api/jobs/pair` |
+| Choose another saved IMDb title before track preparation | `PATCH /api/jobs/{job_id}/title` with `{"title":"Saved IMDb name"}` |
 | Read/save track choices | `GET /api/jobs/{job_id}/tracks`, `POST /api/jobs/{job_id}/tracks/selection` |
 | Confirm an encoding target | `POST /api/jobs/{job_id}/encode-selection` |
 | Read/update queue | `GET /api/queue`, `PATCH /api/queue` |

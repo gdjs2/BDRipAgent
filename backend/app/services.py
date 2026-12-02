@@ -337,6 +337,9 @@ def serialize_tracks(db, job, *, shared_view=None):
 
 def job_detail(db, job):
     value = serialize(job)
+    from backend.app.job_title import status as title_selection_status
+
+    value["title_selection"] = title_selection_status(db, job)
     from backend.app.track_choices import original_languages
     from shared.naming import language_name
 
