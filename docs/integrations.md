@@ -17,11 +17,15 @@ creation, and screenshot uploads, described below.
 
 ## IMDb metadata
 
-The API and worker use `imdbinfo==0.15.1`. The worker also installs that exact application
+The API and worker use `imdbinfo==0.16.1`. The worker also installs that exact application
 version inside BDRip_Scripts' separate Python environment, overriding only its older
 IMDb dependency. This covers its catalog, BBCode, and NFO interfaces in
 [`release/catalog.py`](https://github.com/gdjs2/BDRip_Scripts/blob/529552b7b219f3fb9d7df8ce651c4e5fb265d484/src/bdrip/release/catalog.py).
-It reads IMDb's public title data; it is not the paid official IMDb API and requires
+The client uses IMDb's public GraphQL title data with its required client header;
+the old HTML reference-page lookup returned HTTP 405. Poster galleries use the
+same transport with poster-only cursor pagination, without relying on private
+cache-wrapper internals. PT-Gen has its own GraphQL client and is checked separately.
+This is not the paid official IMDb API and requires
 no additional API key. The New movie job form accepts a `tt` title ID or IMDb title
 URL. **Look up IMDb** fills the year and offers usable titles in upstream order:
 original title, localized title, then alternate titles, with duplicates removed.
@@ -48,6 +52,11 @@ The application lockfile supplies the shared IMDb version, so transport changes
 do not require upgrading the encoding/release tools. Metadata records include the actual
 installed client version. Provider failures log their exception category and HTTP
 status without logging HTTP response bodies or proxy credentials.
+
+After updating the dependency, rebuild the API and both worker images (`worker`
+and `encoder`) during a normal idle-worker update. The separate release environment
+receives the same version from the worker Dockerfile; restarting old images alone
+does not install the fix.
 
 Release generation fetches full movie metadata once in a bounded, isolated subprocess,
 then supplies the same snapshot to the BBCode and NFO renderers. Its persistent cache
@@ -586,8 +595,9 @@ The launcher performs this migration automatically on upgrade using a temporary
 legacy mount. NFO previews decode the upstream CP437 artwork; other text uses UTF-8.
 
 IMDb release metadata is fetched once with a bounded subprocess and cached for
-retries. A failed lookup uses the saved title/year and explicit Unknown/N/A fields,
-recording a warning in the release result. The isolated renderer supplies that
+retries. A failed lookup for a job with an IMDb ID stops release generation for
+retry. Manual jobs without an IMDb ID use saved title/year and explicit Unknown/N/A
+fields, recording a warning in the release result. The isolated renderer supplies that
 snapshot to the upstream BBCode template, which otherwise unconditionally repeats
 the network lookup. NFO uses the upstream CP437 artwork and final MediaInfo values;
 Chinese name and extra description appear in the UTF-8 BBCode post heading.

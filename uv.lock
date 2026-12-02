@@ -138,7 +138,7 @@ requires-dist = [
     { name = "celery", extras = ["redis"], specifier = ">=5.4,<6" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "httpx", specifier = ">=0.28,<1" },
-    { name = "imdbinfo", specifier = "==0.15.1" },
+    { name = "imdbinfo", specifier = "==0.16.1" },
     { name = "langcodes", extras = ["data"], specifier = ">=3.5,<4" },
     { name = "numpy", specifier = ">=2,<3" },
     { name = "pillow", specifier = ">=11,<13" },
@@ -734,7 +734,7 @@ wheels = [
 
 [[package]]
 name = "imdbinfo"
-version = "0.15.1"
+version = "0.16.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "curl-cffi" },
@@ -745,9 +745,9 @@ dependencies = [
     { name = "niquests" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/11/1d/80ec099710a106e3853e091a31cd1b07fe72abb4f3585bbc2d2e605bcba9/imdbinfo-0.15.1.tar.gz", hash = "sha256:5a6917b8f6196f11ff654b15206f003de27f7f9fe0b7001a05609911429714a5", size = 1116333, upload-time = "2026-10-30T13:08:15.558Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/67/53/cb72ad37ba33b1bf0bf0ebd535d71905751137b4ce7340b392c40a8c55df/imdbinfo-0.16.1.tar.gz", hash = "sha256:7f21a292aee193bb7e229c0d5ea9cd47c3ec8d555f7b6ee41f20a180a442d30f", size = 1151263, upload-time = "2026-12-01T23:21:24.1Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/85/0a/94d278285671b65230ca8bfd6e811048e170d501cdf64d90ff30d62c239d/imdbinfo-0.15.1-py3-none-any.whl", hash = "sha256:7fa7659c0e36627ac3a1486e643822bc70ece2035b911bbeb5d84da8c7303c49", size = 47576, upload-time = "2026-10-30T13:08:13.947Z" },
+    { url = "https://files.pythonhosted.org/packages/74/e7/4619a336a6d49c250f8e05027a1e8a6a608c5f21592f0d77d35cfe6cd001/imdbinfo-0.16.1-py3-none-any.whl", hash = "sha256:cff93b7d31b9c6d2850a942f2d0f4027ec6aedb07bc768a1b2bb31e98a548d21", size = 57553, upload-time = "2026-12-01T23:21:22.885Z" },
 ]
 
 [[package]]

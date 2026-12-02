@@ -129,6 +129,14 @@ separate poster panel offers IMDb and Douban galleries; replacing the cover
 preserves the PT-Gen description body. Connect Douban in **System settings →
 Douban connection** if required.
 
+IMDb job lookup, default covers, poster galleries, and release documents share the
+`imdbinfo` client, pinned to 0.16.1. It uses GraphQL instead of the failing HTML
+reference pages. PT-Gen descriptions use a separate GraphQL client. To apply this
+fix, follow the [safe update procedure](operations.md#update-safely) and rebuild
+the API, worker, and encoder images; restarting existing images is insufficient.
+Jobs with an IMDb ID stop release generation for retry if metadata is unavailable.
+Manual jobs without an IMDb ID retain the title/year fallback.
+
 **Agent prompts** edits shared instructions. Each task attempt freezes its prompt
 versions; saving does not change running tasks or rerun completed work. Retry after
 saving to use a new revision. Evidence and output schemas are supplied separately.

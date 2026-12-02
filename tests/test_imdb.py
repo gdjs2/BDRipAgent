@@ -261,6 +261,8 @@ def test_provider_diagnostics_are_logged_without_upstream_response_secrets(monke
 
 
 def provider_stub(monkeypatch, get_movie):
+    from imdbinfo import ParseError
+
     from backend.app import imdb_provider
 
     class HTTPError(Exception):
@@ -268,7 +270,9 @@ def provider_stub(monkeypatch, get_movie):
             self.status_code = status
             super().__init__("private HTTP response with proxy password")
 
-    monkeypatch.setitem(sys.modules, "imdbinfo", SimpleNamespace(get_movie=get_movie, HTTPError=HTTPError))
+    monkeypatch.setitem(
+        sys.modules, "imdbinfo", SimpleNamespace(get_movie=get_movie, HTTPError=HTTPError, ParseError=ParseError)
+    )
     monkeypatch.setattr(sys, "argv", ["imdb_provider.py", "tt16426418"])
     return imdb_provider, HTTPError
 
@@ -329,3 +333,18 @@ def test_provider_reports_unexpected_errors_and_does_not_call_them_missing_title
     output = capsys.readouterr()
     assert not output.out
     assert json.loads(output.err) == {"error_type": "ValueError", "http_status": None}
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_graphql_missing_title_is_404_but_malformed_metadata_is_retryable(monkeypatch, capsys, missing):
+    from imdbinfo import ParseError
+
+    def fail(*a, **k):
+        message = "Title tt16426418 not found in GraphQL response" if missing else "Invalid title data"
+        raise ParseError(message)
+
+    provider, _ = provider_stub(monkeypatch, fail)
+    assert provider.main() == (4 if missing else 3)
+    output = capsys.readouterr()
+    assert not output.out
+    assert json.loads(output.err) == {"error_type": "ParseError", "http_status": None}

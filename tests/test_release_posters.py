@@ -451,16 +451,9 @@ def test_imdb_poster_transport_follows_poster_only_cursor_pages():
             }
         }
 
-    def extended():
-        pass
-
-    def public():
-        pass
-
-    extended.__globals__["request_graphql_url"] = request
-    extended.__globals__["GRAPHQL_URL"] = "https://caching.graphql.imdb.com/"
-    public.__globals__["_get_extended_title_info"] = SimpleNamespace(__wrapped__=extended)
-    provider = SimpleNamespace(get_media_gallery=SimpleNamespace(__wrapped__=public))
+    provider = SimpleNamespace(
+        services=SimpleNamespace(request_graphql_url=request, GRAPHQL_URL="https://api.graphql.imdb.com/")
+    )
     pages = list(all_posters(provider, "tt27811632"))
     assert len(pages) == 2 and all('types: ["poster"]' in query for query in queries)
     assert 'after: "next"' in queries[1]

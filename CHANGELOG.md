@@ -1,5 +1,13 @@
 # Changelog / 版本记录
 
+## Unreleased / 未发布
+
+- Restore IMDb job lookup, default covers, poster galleries, and release metadata
+  with the shared GraphQL client upgrade. Add real-client transport regressions
+  and independent PT-Gen IMDb contract checks.
+- 升级共享 GraphQL 客户端，修复 IMDb 任务查询、默认封面、海报图库与发布元数据获取；
+  增加真实客户端传输回归测试及独立 PT-Gen IMDb 契约检查。
+
 ## v0.1.0-beta.1 — 2026-11-30
 
 BDRipAgent's first public beta. This is a prerelease for self-hosted evaluation;

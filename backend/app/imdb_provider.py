@@ -8,11 +8,11 @@ import sys
 def all_posters(imdbinfo, imdb_id):
     """Use the pinned client's transport, with a poster-only cursor query.
 
-    get_media_gallery in imdbinfo 0.15.1 silently stops after 50 images of all
-    types. Filtering at IMDb and following pageInfo includes the full gallery.
+    The library gallery stops after 50 images of all types. Filtering at IMDb
+    and following pageInfo includes the full gallery. Use the services module
+    directly; public functions no longer all have cache-wrapper internals.
     """
-    public = imdbinfo.get_media_gallery.__wrapped__
-    transport = public.__globals__["_get_extended_title_info"].__wrapped__.__globals__
+    transport = imdbinfo.services
     cursor, seen = None, set()
     while True:
         after = f", after: {json.dumps(cursor)}" if cursor else ""
@@ -23,11 +23,11 @@ def all_posters(imdbinfo, imdb_id):
             + after
             + ") { pageInfo { endCursor hasNextPage } edges { node { url type caption { plainText } } } } } }"
         )
-        result = transport["request_graphql_url"](
+        result = transport.request_graphql_url(
             {"Content-Type": "application/json", "x-imdb-user-country": "US"},
             imdb_id,
             {"query": query},
-            transport["GRAPHQL_URL"],
+            transport.GRAPHQL_URL,
         )
         title = result.get("data", {}).get("title")
         if not isinstance(title, dict) or title.get("id") != imdb_id:
@@ -140,6 +140,11 @@ def main():
     except imdbinfo.HTTPError as error:
         report_error(error)
         return 4 if error.status_code == 404 else 3
+    except imdbinfo.ParseError as error:
+        report_error(error)
+        # The pinned GraphQL client reports a null title as ParseError rather
+        # than HTTP 404. Other parse failures must remain retryable failures.
+        return 4 if str(error) == f"Title {sys.argv[1]} not found in GraphQL response" else 3
     except Exception as error:
         report_error(error)
         return 3

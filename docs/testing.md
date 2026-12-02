@@ -845,6 +845,39 @@ jobs. The deployed API reports re-encoding available for the completed They Will
 Kill You and The Phoenician Scheme jobs; no real re-encode was started during
 verification. Active encodes, validation and release generation were preserved.
 
+## IMDb transport and release metadata
+
+The offline IMDb regressions exercise the installed client's actual GraphQL
+transport and parser, including the required client header, title alternatives,
+original languages, poster pagination, missing-title errors, and the fields used
+by release documents:
+
+```sh
+uv run pytest -q tests/test_imdb*.py tests/test_release_metadata.py tests/test_release_posters.py
+```
+
+The independent PT-Gen contract check covers authenticated IMDb title details,
+ratings, formatted descriptions, and search with a mocked upstream and empty
+temporary cache:
+
+```sh
+docker run --rm --network none --entrypoint node \
+  -v "$PWD/ptgen/tests:/tests:ro" bdripagent-ptgen /tests/imdb-contract.cjs
+```
+
+Explicitly opt into live read-only PT-Gen checks by removing `--network none`
+and adding `-e IMDB_LIVE=1`. These checks start a disposable service and never
+modify the deployed stack. On 2026-12-02, live checks also verified the reported
+title's job metadata and full poster gallery, title search, a non-English title's
+alternatives/languages, and full metadata through BDRip_Scripts' separate renderer
+environment using `imdbinfo==0.16.1`.
+
+离线回归使用已安装客户端的真实 GraphQL 传输与解析代码，检查必需请求头、别名、原始语言、
+海报分页、空影片响应，以及发布文档字段。独立 PT-Gen 检查使用模拟上游和临时空缓存，
+覆盖 IMDb 片目、评分、简介、搜索及鉴权。默认禁用网络；只有移除 `--network none` 并添加
+`-e IMDB_LIVE=1` 才执行在线只读检查，不修改已部署服务。2026-12-02 已验证新客户端的任务元数据、
+完整海报图库、搜索、非英语片名及语言，并在 BDRip_Scripts 独立环境验证完整发布元数据。
+
 ## Removing discovered subtitles
 
 `tests/test_subtitle_removal.py` checks shared removal from existing/future encodes,
