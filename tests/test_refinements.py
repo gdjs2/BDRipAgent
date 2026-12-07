@@ -249,3 +249,44 @@ def test_audio_channel_separators_are_readable_in_release_descriptions(codec, fo
     expected = f"Movie 2026 1080p BluRay x264 {format_name} {channels}-WiKi"
     assert display_release_name(name) == expected
     assert source_description(name) == expected.removeprefix("Movie 2026 ")
+
+
+@pytest.mark.parametrize(
+    "title,year,expected_title",
+    [
+        ("Five.Nights.at.Freddys.2", 2025, "Five Nights at Freddys 2"),
+        ("2001", 1968, "2001"),
+        ("Class.of.1999.2", 1994, "Class of 1999 2"),
+        ("3.10.to.Yuma", 2007, "3 10 to Yuma"),
+        ("Ordinary.Movie", 2025, "Ordinary Movie"),
+    ],
+)
+@pytest.mark.parametrize("resolution", ["1080p", "2160p"])
+def test_release_title_numbers_are_separated_from_the_year(title, year, expected_title, resolution):
+    name = f"{title}.{year}.{resolution}.BluRay.x264-WiKi"
+    assert display_release_name(name) == f"{expected_title} {year} {resolution} BluRay x264-WiKi"
+
+
+@pytest.mark.parametrize("channels", ["2.0", "5.1", "6.1", "7.1", "5.1.2"])
+@pytest.mark.parametrize("separator", [".", ""])
+def test_numbered_release_titles_keep_audio_channel_decimals(channels, separator):
+    name = f"Movie.2.2025.1080p.BluRay.x264.DTS-HD.MA{separator}{channels}-WiKi"
+    assert display_release_name(name) == f"Movie 2 2025 1080p BluRay x264 DTS-HD MA {channels}-WiKi"
+
+
+@pytest.mark.parametrize("resolution", ["720p", "1080i", "2160P"])
+def test_release_year_boundary_accepts_other_resolution_tokens(resolution):
+    name = f"Movie.2.2025.{resolution}.BluRay.x264.DTS.5.1-WiKi"
+    assert display_release_name(name) == f"Movie 2 2025 {resolution} BluRay x264 DTS 5.1-WiKi"
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("Disc.2.0-GROUP", "Disc 2.0-GROUP"),
+        ("Movie.2025.x264.DTS-HD.MA5.1-WiKi", "Movie 2025 x264 DTS-HD MA 5.1-WiKi"),
+        ("Movie.1080p.BluRay.x264.TrueHD.7.1-WiKi", "Movie 1080p BluRay x264 TrueHD 7.1-WiKi"),
+    ],
+)
+def test_release_display_keeps_legacy_formatting_without_year_resolution_boundary(name, expected):
+    assert display_release_name(name) == expected

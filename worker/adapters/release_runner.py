@@ -198,9 +198,12 @@ def movie_release_date(request, info):
 
 
 def display_release_name(name):
-    """Render channels as decimals, including older undotted DTS MA names."""
+    """Separate title/year tokens while retaining technical audio channel decimals."""
+    prefix = ""
+    if boundary := re.search(r"\.\d{4}\.(?=\d{3,4}[pi]\b)", name, flags=re.IGNORECASE):
+        prefix, name = name[: boundary.end()].replace(".", " "), name[boundary.end() :]
     name = re.sub(r"\b(DTS(?:-HD)?\.MA)(?=\d+\.\d+\b)", r"\1.", name, flags=re.IGNORECASE)
-    return "".join(
+    return prefix + "".join(
         part if index % 2 else part.replace(".", " ")
         for index, part in enumerate(re.split(r"(\b\d+(?:\.\d+)+\b)", name))
     )

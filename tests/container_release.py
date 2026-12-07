@@ -237,6 +237,74 @@ def main():
         assert normal_post.count(f"[img]{chosen_poster}[/img]") == 1
         assert not normal_result["smoke_test"] and "frame I:" in normal_post
         assert "SMOKE TEST" not in normal_post and ".x264.Info" in normal_post
+        # Check the actual BBCode first line, not just the display-name helper:
+        # a numeric title suffix and the release year are separate words, while
+        # channel-layout decimals in the technical suffix remain intact.
+        heading_cases = [
+            (
+                "Five Nights at Freddys 2",
+                2025,
+                "Five.Nights.at.Freddys.2.2025.1080p.BluRay.x264-WiKi",
+                "Five Nights at Freddys 2 2025 1080p BluRay x264-WiKi",
+            ),
+            (
+                "Movie",
+                2026,
+                "Movie.2026.1080p.BluRay.x264-WiKi",
+                "Movie 2026 1080p BluRay x264-WiKi",
+            ),
+            (
+                "1917",
+                2019,
+                "1917.2019.1080p.BluRay.x264-WiKi",
+                "1917 2019 1080p BluRay x264-WiKi",
+            ),
+            (
+                "Class of 1999 2",
+                1994,
+                "Class.of.1999.2.1994.1080p.BluRay.x264.DTS-HD.MA.6.1-WiKi",
+                "Class of 1999 2 1994 1080p BluRay x264 DTS-HD MA 6.1-WiKi",
+            ),
+            (
+                "Movie 2",
+                2026,
+                "Movie.2.2026.1080p.BluRay.x264.DTS-HD.MA5.1-WiKi",
+                "Movie 2 2026 1080p BluRay x264 DTS-HD MA 5.1-WiKi",
+            ),
+            (
+                "Movie 2",
+                2026,
+                "Movie.2.2026.1080p.BluRay.x264.Atmos.TrueHD.5.1.2-WiKi",
+                "Movie 2 2026 1080p BluRay x264 Atmos TrueHD 5.1.2-WiKi",
+            ),
+        ]
+        for index, (title, year, release_name, expected_heading) in enumerate(heading_cases):
+            heading_root = root / f"heading-{index}"
+            heading_request = {
+                **normal_request,
+                "title": title,
+                "year": year,
+                "release_name": release_name,
+                "details": {
+                    **normal_request["details"],
+                    "upload_screenshots": False,
+                    "extra_description": "",
+                },
+                "package_dir": str(heading_root / release_name),
+                "output_dir": str(heading_root / "output"),
+                "cache_dir": str(heading_root / "cache"),
+            }
+            with patch.object(
+                screenshots, "upload_screenshots_cached", side_effect=AssertionError("No uploads requested")
+            ):
+                run(heading_request, "")
+            heading_post = (heading_root / "output" / f"{release_name}.bbcode.txt").read_text()
+            first_line = re.sub(r"\[[^\]]*\]", "", heading_post.splitlines()[0]).strip()
+            assert first_line == expected_heading, (first_line, expected_heading)
+            assert (heading_root / release_name / f"{release_name}.mkv").stat().st_ino == original.st_ino
+            assert verify_torrent(
+                heading_root / "output" / f"{release_name}.torrent", heading_root / release_name
+            )
         # Date repair changes the NFO payload: repair its torrent pieces too.
         from worker.adapters.release_date_repair import dated_text, revised_torrent
 
