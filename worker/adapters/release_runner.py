@@ -209,6 +209,18 @@ def display_release_name(name):
     )
 
 
+def release_heading(english_name):
+    """Keep title and release-detail colors separate, even for year-like titles."""
+    name = english_name.strip()
+    match = re.match(r"^(.*?)(\s+\d{4}\s+\d{3,4}[pi]\b.*)$", name, flags=re.IGNORECASE)
+    if not match:
+        # Older/manual release names may not contain a resolution token.
+        match = re.match(r"^(.*?)(\s+\d{4}\b.*)$", name)
+    movie_title, details = match.groups() if match else (name, "")
+    details = re.sub(r"\bBluRay\b", "[color=#054ed3]BluRay[/color]", details, flags=re.IGNORECASE)
+    return f"[b][size=3][color=#ff0000]{movie_title}[/color]{details} [/size][/b]"
+
+
 def uhd_encoder_summary(path, expected_frames):
     """x265 summaries vary by preset; require complete actual frame statistics."""
     lines = Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines()
@@ -408,12 +420,14 @@ def run(request, token):
     progress.report(35, "Generating BBCode and NFO", indeterminate=True)
     # render() otherwise always refetches IMDb, even with complete overrides. This
     # isolated process supplies the one bounded/cached lookup to the upstream template.
-    lookup = bbcode.imdb_metadata
+    lookup, heading = bbcode.imdb_metadata, bbcode.release_heading
     try:
         bbcode.imdb_metadata = lambda _: dict(info)
+        bbcode.release_heading = release_heading
         post = bbcode.render(config, output, uploaded)
     finally:
         bbcode.imdb_metadata = lookup
+        bbcode.release_heading = heading
     if quality_section:
         encoder_heading = bbcode.encoder_info_heading(technical["video_codec"])
         encoder_section = f"[b][u]{encoder_heading}[/u][/b]\n{encoder_info.strip()}\n[/quote]"

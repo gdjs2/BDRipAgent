@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from bdrip.release import screenshots
+from bdrip.release import bbcode, screenshots
 from bdrip.release.pipeline import source_description as upstream_source_description
 from bdrip.release.torrent import verify_torrent
 from PIL import Image
@@ -237,7 +237,7 @@ def main():
         assert normal_post.count(f"[img]{chosen_poster}[/img]") == 1
         assert not normal_result["smoke_test"] and "frame I:" in normal_post
         assert "SMOKE TEST" not in normal_post and ".x264.Info" in normal_post
-        # Check the actual BBCode first line, not just the display-name helper:
+        # Check the actual BBCode first and styled middle heading lines:
         # a numeric title suffix and the release year are separate words, while
         # channel-layout decimals in the technical suffix remain intact.
         heading_cases = [
@@ -252,6 +252,12 @@ def main():
                 2026,
                 "Movie.2026.1080p.BluRay.x264-WiKi",
                 "Movie 2026 1080p BluRay x264-WiKi",
+            ),
+            (
+                "The Running Man",
+                2025,
+                "The.Running.Man.2025.1080p.BluRay.x264-WiKi",
+                "The Running Man 2025 1080p BluRay x264-WiKi",
             ),
             (
                 "1917",
@@ -278,6 +284,7 @@ def main():
                 "Movie 2 2026 1080p BluRay x264 Atmos TrueHD 5.1.2-WiKi",
             ),
         ]
+        original_heading, original_lookup = bbcode.release_heading, bbcode.imdb_metadata
         for index, (title, year, release_name, expected_heading) in enumerate(heading_cases):
             heading_root = root / f"heading-{index}"
             heading_request = {
@@ -298,13 +305,43 @@ def main():
                 screenshots, "upload_screenshots_cached", side_effect=AssertionError("No uploads requested")
             ):
                 run(heading_request, "")
+            assert bbcode.release_heading is original_heading
+            assert bbcode.imdb_metadata is original_lookup
             heading_post = (heading_root / "output" / f"{release_name}.bbcode.txt").read_text()
             first_line = re.sub(r"\[[^\]]*\]", "", heading_post.splitlines()[0]).strip()
             assert first_line == expected_heading, (first_line, expected_heading)
+            # Title/year are fixture fields: assert exact color boundaries, not
+            # only the visible text, so year-like title numbers stay red too.
+            suffix = expected_heading.removeprefix(f"{title} {year} ")
+            expected_styled_heading = (
+                f"[b][size=3][color=#ff0000]{title}[/color] {year} "
+                + suffix.replace("BluRay", "[color=#054ed3]BluRay[/color]")
+                + " [/size][/b]"
+            )
+            middle_headings = [line for line in heading_post.splitlines() if line.startswith("[b][size=3]")]
+            assert middle_headings == [expected_styled_heading], (middle_headings, expected_styled_heading)
             assert (heading_root / release_name / f"{release_name}.mkv").stat().st_ino == original.st_ino
             assert verify_torrent(
                 heading_root / "output" / f"{release_name}.torrent", heading_root / release_name
             )
+        # A template failure must not leave bridge overrides installed in the
+        # upstream module for a subsequent generation in the same process.
+        failed_root = root / "heading-render-failure"
+        failed_request = {
+            **heading_request,
+            "package_dir": str(failed_root / release_name),
+            "output_dir": str(failed_root / "output"),
+            "cache_dir": str(failed_root / "cache"),
+        }
+        with patch.object(bbcode, "render", side_effect=RuntimeError("fixture renderer failure")):
+            try:
+                run(failed_request, "")
+            except RuntimeError as error:
+                assert str(error) == "fixture renderer failure"
+            else:
+                raise AssertionError("Expected the fixture renderer failure")
+        assert bbcode.release_heading is original_heading
+        assert bbcode.imdb_metadata is original_lookup
         # Date repair changes the NFO payload: repair its torrent pieces too.
         from worker.adapters.release_date_repair import dated_text, revised_torrent
 

@@ -16,7 +16,7 @@ from shared.naming import (
 from shared.screenshot_rules import check_other_variants, conflicts, other_variant_frames
 from tests.test_agent import fixture_selection
 from worker.adapters.media import validate_sdr_progressive
-from worker.adapters.release_runner import display_release_name
+from worker.adapters.release_runner import display_release_name, release_heading
 
 
 def audio(codec, codec_id, **extra):
@@ -290,3 +290,41 @@ def test_release_year_boundary_accepts_other_resolution_tokens(resolution):
 )
 def test_release_display_keeps_legacy_formatting_without_year_resolution_boundary(name, expected):
     assert display_release_name(name) == expected
+
+
+@pytest.mark.parametrize(
+    "title,year",
+    [
+        ("The.Running.Man", 2025),
+        ("Five.Nights.at.Freddys.2", 2025),
+        ("Class.of.1999.2", 1994),
+        ("2001", 1968),
+    ],
+)
+@pytest.mark.parametrize("resolution", ["1080p", "2160p"])
+def test_middle_release_heading_colors_only_title_and_bluray(title, year, resolution):
+    name = f"{title}.{year}.{resolution}.BluRay.x265.10bit.DTS-HD.MA.7.1-WiKi"
+    expected = (
+        f"[b][size=3][color=#ff0000]{title.replace('.', ' ')}[/color] {year} {resolution} "
+        "[color=#054ed3]BluRay[/color] x265 10bit DTS-HD MA 7.1-WiKi [/size][/b]"
+    )
+    assert release_heading(display_release_name(name)) == expected
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        (
+            "BluRay Days 2025 1080p bluray x264-WiKi",
+            "[b][size=3][color=#ff0000]BluRay Days[/color] 2025 1080p "
+            "[color=#054ed3]BluRay[/color] x264-WiKi [/size][/b]",
+        ),
+        (
+            "Movie 2025 x264-WiKi",
+            "[b][size=3][color=#ff0000]Movie[/color] 2025 x264-WiKi [/size][/b]",
+        ),
+        ("  Movie without year  ", "[b][size=3][color=#ff0000]Movie without year[/color] [/size][/b]"),
+    ],
+)
+def test_middle_release_heading_keeps_legacy_fallbacks_and_limits_color_scope(name, expected):
+    assert release_heading(name) == expected
