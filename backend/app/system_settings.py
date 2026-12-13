@@ -1,16 +1,16 @@
 """System options, serialized with task admission through the queue mutex."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, StrictBool
+from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app import queue
 from shared.db import get_db
 from shared.models import MovieJob, SystemSettings, Task, now
-from shared.system_settings import artifact_archives_enabled
+from shared.system_settings import system_preferences
 
 router = APIRouter(prefix="/system/settings")
 DB = Annotated[Session, Depends(get_db)]
@@ -18,7 +18,15 @@ DB = Annotated[Session, Depends(get_db)]
 
 class UpdateSystemSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    generate_artifact_archives: StrictBool
+    generate_artifact_archives: StrictBool = False
+    default_rate_control: Literal["crf", "bitrate"] = "crf"
+    encoding_bitrate_unit: Literal["Kbps", "Mbps"] = "Mbps"
+
+    @model_validator(mode="after")
+    def has_update(self):
+        if not self.model_fields_set:
+            raise ValueError("Specify a system setting to update")
+        return self
 
 
 def cancel_artifact_archives(db):
@@ -51,7 +59,7 @@ def cancel_artifact_archives(db):
 
 @router.get("")
 def read_settings(db: DB):
-    return {"generate_artifact_archives": artifact_archives_enabled(db)}
+    return system_preferences(db)
 
 
 @router.patch("")
@@ -61,8 +69,10 @@ def update_settings(body: UpdateSystemSettings, db: DB):
     if config is None:
         config = SystemSettings(id=1)
         db.add(config)
-    config.generate_artifact_archives = body.generate_artifact_archives
-    if not body.generate_artifact_archives:
+    changes = body.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(config, field, value)
+    if changes.get("generate_artifact_archives") is False:
         cancel_artifact_archives(db)
     db.commit()
     return read_settings(db)

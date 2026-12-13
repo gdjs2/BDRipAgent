@@ -3,19 +3,17 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { editableEncodingTask } from "./encoding-configuration";
+import { useBitrateInput } from "./useBitrateInput";
 import type { Job, RateControl } from "./types";
 
 export function EncodeTargetEditor({ job }: { job: Job }) {
   const query = useQueryClient();
   const [mode, setMode] = useState<RateControl | null>(null);
   const [crf, setCrf] = useState<string | null>(null);
-  const [bitrate, setBitrate] = useState<string | null>(null);
   const config = job.encode_config?.data;
   const rateControl = mode ?? config?.rate_control ?? "crf";
   const crfValue = crf ?? String(config?.crf ?? "");
-  const bitrateValue =
-    bitrate ??
-    (config?.bitrate_kbps == null ? "" : String(config.bitrate_kbps / 1000));
+  const bitrate = useBitrateInput(config?.bitrate_kbps);
   const task = editableEncodingTask(job);
   const completed =
     [...job.tasks]
@@ -32,7 +30,7 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
         {
           rate_control: rateControl,
           ...(rateControl === "bitrate"
-            ? { bitrate_kbps: Math.round(Number(bitrateValue) * 1000) }
+            ? { bitrate_kbps: bitrate.kbps }
             : { crf: Number(crfValue) }),
         },
         replacement ? "POST" : "PATCH",
@@ -41,7 +39,7 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
       query.setQueryData(["job", job.id], updated);
       setMode(null);
       setCrf(null);
-      setBitrate(null);
+      bitrate.reset();
     },
     onSettled: () => {
       query.invalidateQueries({ queryKey: ["job", job.id] });
@@ -81,7 +79,11 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
         className="inline-form encode-target-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!replacement || job.reencode?.available) save.mutate();
+          if (
+            (!replacement || job.reencode?.available) &&
+            (rateControl !== "bitrate" || bitrate.kbps !== null)
+          )
+            save.mutate();
         }}
       >
         <label>
@@ -101,17 +103,14 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
         </label>
         {rateControl === "bitrate" ? (
           <label>
-            {tr("Target video bitrate (Mbps)")}
+            {tr("Target video bitrate ({unit})", { unit: bitrate.unit })}
             <input
               type="number"
               required
-              min="0.001"
-              max="1000"
-              step="0.001"
-              value={bitrateValue}
+              {...bitrate.input}
               disabled={save.isPending}
               onChange={(event) => {
-                setBitrate(event.target.value);
+                bitrate.edit(event.target.value);
                 save.reset();
               }}
             />
@@ -138,7 +137,9 @@ export function EncodeTargetEditor({ job }: { job: Job }) {
           disabled={
             save.isPending ||
             (replacement && !job.reencode?.available) ||
-            (rateControl === "bitrate" ? bitrateValue : crfValue) === ""
+            (rateControl === "bitrate"
+              ? bitrate.kbps === null
+              : crfValue === "")
           }
         >
           {save.isPending

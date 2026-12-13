@@ -3,13 +3,20 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import { useBitrateInput } from "./useBitrateInput";
 import type { Job, RateControl } from "./types";
 
 export function UHDEncoding({ job }: { job: Job }) {
   const query = useQueryClient();
   const [preset, setPreset] = useState("");
-  const [mode, setMode] = useState<RateControl>("crf");
-  const [target, setTarget] = useState("");
+  const saved = job.encode_config?.data;
+  const [draftMode, setMode] = useState<RateControl | null>(null);
+  const mode = saved
+    ? (saved.rate_control ?? "crf")
+    : (draftMode ?? job.analysis.default_rate_control ?? "crf");
+  const [draftCRF, setCRF] = useState("");
+  const crf = saved ? String(saved.crf ?? "") : draftCRF;
+  const bitrate = useBitrateInput(saved?.bitrate_kbps, Boolean(saved));
   const [tune, setTune] = useState("");
   const [extra, setExtra] = useState("");
   const [policy, setPolicy] = useState("preserve");
@@ -26,8 +33,8 @@ export function UHDEncoding({ job }: { job: Job }) {
         extra_options: extra,
         rate_control: mode,
         ...(mode === "crf"
-          ? { crf: Number(target) }
-          : { bitrate_kbps: Math.round(Number(target) * 1000) }),
+          ? { crf: Number(crf) }
+          : { bitrate_kbps: bitrate.kbps }),
         dolby_vision_policy: policy,
       }),
     onSuccess: (updated) => {
@@ -71,7 +78,8 @@ export function UHDEncoding({ job }: { job: Job }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (available) save.mutate();
+          if (available && (mode !== "bitrate" || bitrate.kbps !== null))
+            save.mutate();
         }}
       >
         <fieldset disabled={!available || save.isPending}>
@@ -81,7 +89,7 @@ export function UHDEncoding({ job }: { job: Job }) {
               <select
                 required
                 aria-label={tr("UHD encoder preset")}
-                value={preset}
+                value={saved?.profile_snapshot.preset ?? preset}
                 onChange={(e) => setPreset(e.target.value)}
               >
                 <option value="">{tr("Choose a preset…")}</option>
@@ -107,7 +115,8 @@ export function UHDEncoding({ job }: { job: Job }) {
                 value={mode}
                 onChange={(e) => {
                   setMode(e.target.value as RateControl);
-                  setTarget("");
+                  setCRF("");
+                  bitrate.reset();
                 }}
               >
                 <option value="crf">{tr("Constant quality (CRF)")}</option>
@@ -117,16 +126,21 @@ export function UHDEncoding({ job }: { job: Job }) {
               </select>
             </label>
             <label>
-              {mode === "crf" ? "CRF" : tr("Video bitrate (Mbps)")}
+              {mode === "crf"
+                ? "CRF"
+                : tr("Video bitrate ({unit})", { unit: bitrate.unit })}
               <input
                 required
                 aria-label={tr("UHD encoding target")}
                 type="number"
-                min={mode === "crf" ? 0 : 0.001}
-                max={mode === "crf" ? 51 : 1000}
-                step={mode === "crf" ? "0.1" : "0.001"}
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
+                {...(mode === "crf"
+                  ? { min: 0, max: 51, step: 0.1, value: crf }
+                  : bitrate.input)}
+                onChange={(e) =>
+                  mode === "crf"
+                    ? setCRF(e.target.value)
+                    : bitrate.edit(e.target.value)
+                }
               />
             </label>
           </div>
@@ -141,7 +155,10 @@ export function UHDEncoding({ job }: { job: Job }) {
               <label>
                 <input
                   type="checkbox"
-                  checked={policy === "profile_81_base_layer"}
+                  checked={
+                    (saved?.profile_snapshot.dolby_vision_policy ?? policy) ===
+                    "profile_81_base_layer"
+                  }
                   onChange={(e) =>
                     setPolicy(
                       e.target.checked ? "profile_81_base_layer" : "preserve",
@@ -156,7 +173,10 @@ export function UHDEncoding({ job }: { job: Job }) {
             <summary>{tr("Advanced encoding options")}</summary>
             <label>
               {tr("Tune (optional)")}
-              <select value={tune} onChange={(e) => setTune(e.target.value)}>
+              <select
+                value={saved ? (saved.profile_snapshot.tune ?? "") : tune}
+                onChange={(e) => setTune(e.target.value)}
+              >
                 <option value="">{tr("No tune")}</option>
                 {[
                   "grain",
@@ -173,7 +193,9 @@ export function UHDEncoding({ job }: { job: Job }) {
             <label>
               {tr("Additional x265 parameters")}
               <textarea
-                value={extra}
+                value={
+                  saved ? (saved.profile_snapshot.extra_options ?? "") : extra
+                }
                 maxLength={8000}
                 onChange={(e) => setExtra(e.target.value)}
                 placeholder={tr(
@@ -185,7 +207,7 @@ export function UHDEncoding({ job }: { job: Job }) {
           <button
             disabled={
               !preset ||
-              !target ||
+              (mode === "crf" ? crf === "" : bitrate.kbps === null) ||
               (profile7 && policy !== "profile_81_base_layer")
             }
           >

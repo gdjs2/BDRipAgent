@@ -18,7 +18,8 @@ def complete(job_id):
         job = db.get(MovieJob, job_id)
         job.state = "COMPLETE"
         job.analysis = {
-            "release_result": {"bundle_path": "20261128-000000 [ART] Movie-WiKi", "artifacts": []}
+            **job.analysis,
+            "release_result": {"bundle_path": "20261128-000000 [ART] Movie-WiKi", "artifacts": []},
         }
         for task in db.scalars(select(Task).where(Task.job_id == job_id)):
             task.status = "SUCCEEDED"
@@ -33,7 +34,11 @@ def dispatch_archives():
 
 def test_zip_generation_defaults_off_and_is_durable_opt_in(client, new_job):
     complete(new_job["id"])
-    assert client.get("/api/system/settings").json() == {"generate_artifact_archives": False}
+    assert client.get("/api/system/settings").json() == {
+        "generate_artifact_archives": False,
+        "default_rate_control": "crf",
+        "encoding_bitrate_unit": "Mbps",
+    }
     dispatch_archives()
     with session() as db:
         assert not db.scalar(select(Task).where(Task.type == "archive_artifacts"))
@@ -48,7 +53,11 @@ def test_zip_generation_defaults_off_and_is_durable_opt_in(client, new_job):
         assert len(tasks) == 1 and tasks[0].status == "QUEUED"
         task_id = tasks[0].id
     disabled = client.patch("/api/system/settings", json={"generate_artifact_archives": False})
-    assert disabled.json() == {"generate_artifact_archives": False}
+    assert disabled.json() == {
+        "generate_artifact_archives": False,
+        "default_rate_control": "crf",
+        "encoding_bitrate_unit": "Mbps",
+    }
     with session() as db:
         assert db.get(Task, task_id).status == "CANCELLED"
         assert db.get(MovieJob, new_job["id"]).state == "COMPLETE"
@@ -119,6 +128,9 @@ def test_system_settings_validate_values_and_require_authentication(client):
         {},
         {"generate_artifact_archives": "false"},
         {"generate_artifact_archives": True, "unknown": True},
+        {"default_rate_control": "2.5"},
+        {"encoding_bitrate_unit": "MB/s"},
+        {"encoding_bitrate_unit": None},
     ):
         assert client.patch("/api/system/settings", json=body).status_code == 422
     client.headers.clear()
@@ -143,10 +155,57 @@ def test_system_settings_migration_defaults_off_and_preserves_queue(tmp_path, mo
         command.check(config)
         with engine().begin() as connection:
             connection.execute(sa.text("UPDATE system_settings SET generate_artifact_archives=true"))
+        command.downgrade(config, "0013")
         command.upgrade(config, "head")
         with engine().connect() as connection:
-            assert connection.scalar(sa.text("SELECT generate_artifact_archives FROM system_settings"))
+            assert connection.execute(
+                sa.text(
+                    "SELECT generate_artifact_archives, default_rate_control, encoding_bitrate_unit FROM system_settings"
+                )
+            ).one() == (True, "crf", "Mbps")
     finally:
         engine().dispose()
         engine.cache_clear()
         get_settings.cache_clear()
+
+
+def test_new_jobs_snapshot_method_and_unit_patches_do_not_change_archive_jobs(client, environment, new_job):
+    old_id = new_job["id"]
+    assert new_job["analysis"]["default_rate_control"] == "crf"
+    complete(old_id)
+    assert client.patch("/api/system/settings", json={"generate_artifact_archives": True}).is_success
+    dispatch_archives()
+    assert client.patch("/api/system/settings", json={"default_rate_control": "bitrate"}).json() == {
+        "default_rate_control": "bitrate",
+        "encoding_bitrate_unit": "Mbps",
+        "generate_artifact_archives": True,
+    }
+    assert client.patch("/api/system/settings", json={"encoding_bitrate_unit": "Kbps"}).is_success
+    with session() as db:
+        assert db.scalar(select(Task).where(Task.type == "archive_artifacts")).status == "QUEUED"
+    for name in ["pair.mkv", "uhd.mkv"]:
+        (environment.source_root / name).write_bytes(b"fixture")
+    pair = client.post(
+        "/api/jobs/pair",
+        json={
+            "source_path": "pair.mkv",
+            "title": "Pair",
+            "year": 2026,
+            "analysis_profile": "x265-live",
+            "second_profile": "x264-live",
+        },
+    )
+    assert pair.status_code == 201, pair.text
+    uhd = client.post(
+        "/api/jobs",
+        json={"source_path": "uhd.mkv", "title": "UHD", "analysis_profile": "x265-uhd", "year": 2026},
+    )
+    assert uhd.status_code == 201, uhd.text
+    assert client.patch("/api/system/settings", json={"default_rate_control": "crf"}).is_success
+    assert client.get("/api/system/settings").json()["encoding_bitrate_unit"] == "Kbps"
+    assert client.get(f"/api/jobs/{old_id}").json()["analysis"]["default_rate_control"] == "crf"
+    for job in [*pair.json(), uhd.json()]:
+        loaded = client.get(f"/api/jobs/{job['id']}").json()
+        assert loaded["analysis"]["default_rate_control"] == "bitrate"
+        assert loaded["encode_config"] is None
+        assert not any(t["type"] == "encode" for t in loaded["tasks"])

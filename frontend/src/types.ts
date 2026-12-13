@@ -1,5 +1,6 @@
 export type Profile = {
   workflow?: "uhd";
+  dolby_vision_policy?: string;
   codec: string;
   encoder: string;
   preset: string;
@@ -234,6 +235,7 @@ export type Point = {
   average_qp: number | null;
 };
 export type RateControl = "crf" | "bitrate";
+export type BitrateUnit = "Mbps" | "Kbps";
 export type IMDbMovie = {
   poster_url?: string;
   imdb_id: string;
@@ -343,6 +345,7 @@ export type Job = {
   artifacts: Artifact[];
   screenshot_policy: Policy;
   analysis: {
+    default_rate_control?: RateControl;
     workflow?: "uhd";
     hdr_label?: string | null;
     source_frame_index?: string;

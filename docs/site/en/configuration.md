@@ -114,3 +114,8 @@ another profile or crop.
 Queue limits, shared prompts, and automatic ZIP generation are database settings
 edited in the GUI. Theme/language preferences are browser-local. Neither belongs
 in `.env`, and interface language never changes release content.
+
+Under **System settings → Encoding preferences**, choose the default CRF or 2-pass method for **new jobs**.
+Each job still needs explicit target confirmation. The separate **Encoding Bitrate Unit** applies to all
+2-pass target inputs, including queued edits and re-encodes. 1 Mbps equals 1,000 Kbps; changing units
+does not change a saved target or the units used on calibration charts.

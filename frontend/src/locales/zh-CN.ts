@@ -1,5 +1,12 @@
 /** Frontend UI only. Generated artifacts and editable content are never translated. */
 export const zhCN = {
+  "Encoding preferences": "编码偏好",
+  "Default Bitrate Control Method": "默认码率控制方式",
+  "Encoding Bitrate Unit": "编码码率单位",
+  "New jobs start with the selected method. The unit applies to all 2-pass target inputs.":
+    "新任务会预选此码率控制方式；所有双遍编码的目标码率输入框均使用所选单位。",
+  "Target video bitrate ({unit})": "目标视频码率（{unit}）",
+  "Video bitrate ({unit})": "视频码率（{unit}）",
   " (preview unavailable)": "（预览不可用）",
   " B-frame QP measurements are unavailable; the QP curve cannot be drawn.":
     " 无法获取 B 帧 QP 测量结果，暂时无法绘制 QP 曲线。",

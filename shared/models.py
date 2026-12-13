@@ -171,6 +171,9 @@ class SystemSettings(Base):
         Boolean, default=False, server_default=text("false")
     )
 
+    default_rate_control: Mapped[str] = mapped_column(String(7), default="crf", server_default="crf")
+    encoding_bitrate_unit: Mapped[str] = mapped_column(String(4), default="Mbps", server_default="Mbps")
+
 
 class Artifact(Base):
     __tablename__ = "artifacts"

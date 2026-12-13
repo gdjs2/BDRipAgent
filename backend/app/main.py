@@ -309,6 +309,8 @@ def imdb_metadata(imdb_id: str):
 
 
 def initialize_job(body: CreateJob, db, identity):
+    from shared.system_settings import system_preferences
+
     queue.settings(db, lock=True)
     settings = get_settings()
     source = contained(settings.source_root, body.source_path, exists=True)
@@ -334,6 +336,7 @@ def initialize_job(body: CreateJob, db, identity):
         ),
         analysis={
             **({"workflow": "uhd"} if uhd else {}),
+            "default_rate_control": system_preferences(db)["default_rate_control"],
             "subtitle_discovery_policy": body.subtitle_discovery.model_dump(),
             "audio_review_policy": {
                 "max_rounds": body.audio_review_max_rounds

@@ -41,6 +41,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { EncodingConfiguration } from "./EncodingConfiguration";
+import { useBitrateInput } from "./useBitrateInput";
 import { EncodeTargetEditor } from "./EncodeTargetEditor";
 import { editableEncodingTask } from "./encoding-configuration";
 import { EncodingPauseButton } from "./EncodingPauseButton";
@@ -1547,20 +1548,19 @@ function CRF({ job }: { job: Job }) {
   return job.analysis.workflow === "uhd" ? (
     <UHDEncoding key={job.id} job={job} />
   ) : (
-    <SDRCRF job={job} />
+    <SDRCRF key={job.id} job={job} />
   );
 }
 
 function SDRCRF({ job }: { job: Job }) {
-  const [mode, setMode] = useState<RateControl>(
-    job.encode_config?.data.rate_control ?? "crf",
-  );
-  const [crf, setCRF] = useState(job.encode_config?.data.crf?.toString() ?? "");
-  const [bitrate, setBitrate] = useState(
-    job.encode_config?.data.bitrate_kbps
-      ? String(job.encode_config.data.bitrate_kbps / 1000)
-      : "",
-  );
+  const saved = job.encode_config?.data;
+  const [draftMode, setMode] = useState<RateControl | null>(null);
+  const mode = saved
+    ? (saved.rate_control ?? "crf")
+    : (draftMode ?? job.analysis.default_rate_control ?? "crf");
+  const [draftCRF, setCRF] = useState("");
+  const crf = saved ? String(saved.crf ?? "") : draftCRF;
+  const bitrate = useBitrateInput(saved?.bitrate_kbps, Boolean(saved));
   const query = useQueryClient();
   const confirm = useMutation({
     mutationFn: () =>
@@ -1570,7 +1570,7 @@ function SDRCRF({ job }: { job: Job }) {
         rate_control: mode,
         ...(mode === "crf"
           ? { crf: Number(crf) }
-          : { bitrate_kbps: Math.round(Number(bitrate) * 1000) }),
+          : { bitrate_kbps: bitrate.kbps }),
       }),
     onSuccess: () => query.invalidateQueries({ queryKey: ["job", job.id] }),
   });
@@ -1646,7 +1646,7 @@ function SDRCRF({ job }: { job: Job }) {
         }}
         chooseBitrate={(kbps) => {
           setMode("bitrate");
-          setBitrate(String(kbps / 1000));
+          bitrate.choose(kbps);
         }}
       />
       <section
@@ -1659,7 +1659,7 @@ function SDRCRF({ job }: { job: Job }) {
           className="inline-form"
           onSubmit={(e) => {
             e.preventDefault();
-            confirm.mutate();
+            if (mode !== "bitrate" || bitrate.kbps !== null) confirm.mutate();
           }}
         >
           <label>
@@ -1701,23 +1701,19 @@ function SDRCRF({ job }: { job: Job }) {
             </label>
           ) : (
             <label>
-              {tr("Target video bitrate (Mbps)")}
+              {tr("Target video bitrate ({unit})", { unit: bitrate.unit })}
               <input
                 required
                 type="number"
-                min="0.001"
-                max="1000"
-                step="0.001"
-                placeholder={tr("e.g. 8")}
-                value={bitrate}
+                {...bitrate.input}
                 disabled={job.state !== "WAITING_FOR_ENCODE_SELECTION"}
-                onChange={(e) => setBitrate(e.target.value)}
+                onChange={(e) => bitrate.edit(e.target.value)}
               />
             </label>
           )}
           <button
             disabled={
-              (mode === "crf" ? crf : bitrate) === "" ||
+              (mode === "crf" ? crf === "" : bitrate.kbps === null) ||
               confirm.isPending ||
               smoke.isPending ||
               job.state !== "WAITING_FOR_ENCODE_SELECTION"

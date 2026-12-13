@@ -5,7 +5,13 @@ import { api } from "./api";
 import { DoubanConnection } from "./DoubanConnection";
 import { PreferencesControls } from "./PreferencesControls";
 
-type Settings = { generate_artifact_archives: boolean };
+import type { BitrateUnit, RateControl } from "./types";
+
+type Settings = {
+  generate_artifact_archives: boolean;
+  default_rate_control: RateControl;
+  encoding_bitrate_unit: BitrateUnit;
+};
 
 export function useSystemSettings(enabled = true) {
   return useQuery({
@@ -21,12 +27,8 @@ export function SystemSettings() {
   const { data, error } = useSystemSettings();
   const [choice, setChoice] = useState<boolean | null>(null);
   const change = useMutation({
-    mutationFn: (enabled: boolean) =>
-      api<Settings>(
-        "/system/settings",
-        { generate_artifact_archives: enabled },
-        "PATCH",
-      ),
+    mutationFn: (settings: Partial<Settings>) =>
+      api<Settings>("/system/settings", settings, "PATCH"),
     onSuccess: (result) => {
       query.setQueryData(["system-settings"], result);
       query.invalidateQueries({ queryKey: ["job"] });
@@ -59,6 +61,46 @@ export function SystemSettings() {
         </p>
         <PreferencesControls />
       </section>
+      <section>
+        <h2>{tr("Encoding preferences")}</h2>
+        <div className="inline-form">
+          <label>
+            {tr("Default Bitrate Control Method")}
+            <select
+              disabled={!data || change.isPending}
+              value={data?.default_rate_control ?? "crf"}
+              onChange={(event) =>
+                change.mutate({
+                  default_rate_control: event.target.value as RateControl,
+                })
+              }
+            >
+              <option value="crf">{tr("Constant quality (CRF)")}</option>
+              <option value="bitrate">{tr("Average bitrate (2-pass)")}</option>
+            </select>
+          </label>
+          <label>
+            {tr("Encoding Bitrate Unit")}
+            <select
+              disabled={!data || change.isPending}
+              value={data?.encoding_bitrate_unit ?? "Mbps"}
+              onChange={(event) =>
+                change.mutate({
+                  encoding_bitrate_unit: event.target.value as BitrateUnit,
+                })
+              }
+            >
+              <option value="Kbps">Kbps</option>
+              <option value="Mbps">Mbps</option>
+            </select>
+          </label>
+        </div>
+        <p>
+          {tr(
+            "New jobs start with the selected method. The unit applies to all 2-pass target inputs.",
+          )}
+        </p>
+      </section>
       <DoubanConnection />
       <section>
         <h2>{tr("Artifact downloads")}</h2>
@@ -70,7 +112,9 @@ export function SystemSettings() {
             aria-describedby="artifact-zip-description"
             onChange={(event) => {
               setChoice(event.target.checked);
-              change.mutate(event.target.checked);
+              change.mutate({
+                generate_artifact_archives: event.target.checked,
+              });
             }}
           />
           {tr("Generate artifact ZIP downloads automatically")}
