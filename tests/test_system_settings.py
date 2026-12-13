@@ -10,6 +10,7 @@ from backend.app import queue
 from shared.config import get_settings
 from shared.db import engine, session
 from shared.models import MovieJob, SystemSettings, Task
+from shared.profile_defaults import DEFAULT_PROFILES
 from worker.pipeline.artifact_archives import ensure_archives
 
 
@@ -35,6 +36,7 @@ def dispatch_archives():
 def test_zip_generation_defaults_off_and_is_durable_opt_in(client, new_job):
     complete(new_job["id"])
     assert client.get("/api/system/settings").json() == {
+        **{f"default_profile_{category}": name for category, name in DEFAULT_PROFILES.items()},
         "generate_artifact_archives": False,
         "default_rate_control": "crf",
         "encoding_bitrate_unit": "Mbps",
@@ -54,6 +56,7 @@ def test_zip_generation_defaults_off_and_is_durable_opt_in(client, new_job):
         task_id = tasks[0].id
     disabled = client.patch("/api/system/settings", json={"generate_artifact_archives": False})
     assert disabled.json() == {
+        **{f"default_profile_{category}": name for category, name in DEFAULT_PROFILES.items()},
         "generate_artifact_archives": False,
         "default_rate_control": "crf",
         "encoding_bitrate_unit": "Mbps",
@@ -176,6 +179,7 @@ def test_new_jobs_snapshot_method_and_unit_patches_do_not_change_archive_jobs(cl
     assert client.patch("/api/system/settings", json={"generate_artifact_archives": True}).is_success
     dispatch_archives()
     assert client.patch("/api/system/settings", json={"default_rate_control": "bitrate"}).json() == {
+        **{f"default_profile_{category}": name for category, name in DEFAULT_PROFILES.items()},
         "default_rate_control": "bitrate",
         "encoding_bitrate_unit": "Mbps",
         "generate_artifact_archives": True,

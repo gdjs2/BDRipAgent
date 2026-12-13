@@ -3,13 +3,15 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app import queue
+from shared.config import profiles
 from shared.db import get_db
 from shared.models import MovieJob, SystemSettings, Task, now
+from shared.profile_defaults import DEFAULT_PROFILES, validate_default_profile
 from shared.system_settings import system_preferences
 
 router = APIRouter(prefix="/system/settings")
@@ -21,11 +23,19 @@ class UpdateSystemSettings(BaseModel):
     generate_artifact_archives: StrictBool = False
     default_rate_control: Literal["crf", "bitrate"] = "crf"
     encoding_bitrate_unit: Literal["Kbps", "Mbps"] = "Mbps"
+    default_profile_x264_1080p: str = Field(default="x264-live", min_length=1, max_length=100)
+    default_profile_x265_1080p: str = Field(default="x265-live", min_length=1, max_length=100)
+    default_profile_x265_uhd: str = Field(default="x265-uhd", min_length=1, max_length=100)
 
     @model_validator(mode="after")
     def has_update(self):
         if not self.model_fields_set:
             raise ValueError("Specify a system setting to update")
+        available = profiles()
+        for category in DEFAULT_PROFILES:
+            field = f"default_profile_{category}"
+            if field in self.model_fields_set:
+                validate_default_profile(category, getattr(self, field), available)
         return self
 
 

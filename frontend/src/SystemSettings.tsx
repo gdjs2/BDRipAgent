@@ -5,9 +5,15 @@ import { api } from "./api";
 import { DoubanConnection } from "./DoubanConnection";
 import { PreferencesControls } from "./PreferencesControls";
 
-import type { BitrateUnit, RateControl } from "./types";
+import type { BitrateUnit, Config, RateControl } from "./types";
+import {
+  categoryLabels,
+  categoryProfiles,
+  profileCategories,
+  type ProfileDefaults,
+} from "./profile-defaults";
 
-type Settings = {
+type Settings = ProfileDefaults & {
   generate_artifact_archives: boolean;
   default_rate_control: RateControl;
   encoding_bitrate_unit: BitrateUnit;
@@ -22,7 +28,7 @@ export function useSystemSettings(enabled = true) {
   });
 }
 
-export function SystemSettings() {
+export function SystemSettings({ config }: { config: Config }) {
   const query = useQueryClient();
   const { data, error } = useSystemSettings();
   const [choice, setChoice] = useState<boolean | null>(null);
@@ -98,6 +104,49 @@ export function SystemSettings() {
         <p>
           {tr(
             "New jobs start with the selected method. The unit applies to all 2-pass target inputs.",
+          )}
+        </p>
+        <h3>{tr("Default profiles for new jobs")}</h3>
+        <div className="inline-form">
+          {profileCategories.map((category) => {
+            const field = `default_profile_${category}` as const;
+            const names = categoryProfiles(config.profiles, category);
+            const selected = data?.[field] ?? "";
+            return (
+              <label key={category}>
+                {categoryLabels[category]}
+                <select
+                  aria-label={tr("Default profile: {category}", {
+                    category: categoryLabels[category],
+                  })}
+                  disabled={!data || change.isPending || names.length === 0}
+                  value={selected}
+                  onChange={(event) =>
+                    change.mutate({ [field]: event.target.value })
+                  }
+                >
+                  {!names.includes(selected) && (
+                    <option value={selected} disabled>
+                      {selected
+                        ? tr("Unavailable profile: {profile}", {
+                            profile: selected,
+                          })
+                        : tr("Choose a profile…")}
+                    </option>
+                  )}
+                  {names.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+        </div>
+        <p>
+          {tr(
+            "Defaults apply to new jobs only. You can choose another profile for each job. UHD encoding settings still require confirmation.",
           )}
         </p>
       </section>

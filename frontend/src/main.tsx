@@ -1,7 +1,15 @@
 import { t as tr, locale } from "./i18n";
 import { VideoQuality } from "./VideoQuality";
 import { Incoming } from "./Incoming";
-import { SystemSettings } from "./SystemSettings";
+import { SystemSettings, useSystemSettings } from "./SystemSettings";
+import {
+  categoryLabels,
+  categoryProfiles,
+  profileCategories,
+  profileCategory,
+  selectedProfile,
+  type ProfileCategory,
+} from "./profile-defaults";
 import { UHDEncoding } from "./UHDEncoding";
 import { AgentLive } from "./AgentLive";
 import { AgentPrompts } from "./AgentPrompts";
@@ -141,7 +149,10 @@ function App() {
           <Route path="/new" element={<NewJob config={config.data} />} />
           <Route path="/incoming" element={<Incoming />} />
           <Route path="/queue" element={<QueuePage />} />
-          <Route path="/system" element={<SystemSettings />} />
+          <Route
+            path="/system"
+            element={<SystemSettings config={config.data} />}
+          />
           <Route path="/agent" element={<AgentLive />} />
           <Route path="/agent/prompts" element={<AgentPrompts />} />
           <Route
@@ -434,35 +445,42 @@ function NewJob({ config }: { config: Config }) {
   const [source, setSource] = useState(params.get("source") ?? ""),
     [title, setTitle] = useState(""),
     [year, setYear] = useState("");
-  // Prefer live-action profiles independently for each codec. Config keys are
-  // alphabetically sorted by the API, which otherwise puts animation first.
-  const profileNames = Object.keys(config.profiles).sort((a, b) => {
-    const rank = (name: string) =>
-      name.endsWith("-live")
-        ? 0
-        : config.profiles[name].tune === "animation"
-          ? 2
-          : 1;
-    return rank(a) - rank(b) || a.localeCompare(b);
-  });
-  const firstProfile =
-    profileNames.find(
-      (name) =>
-        config.profiles[name].workflow !== "uhd" &&
-        config.profiles[name].codec === "x265",
-    ) ??
-    profileNames.find((name) => config.profiles[name].workflow !== "uhd") ??
-    profileNames[0] ??
-    "";
-  const otherProfile =
-    profileNames.find(
-      (name) =>
-        config.profiles[name].workflow !== "uhd" &&
-        config.profiles[name].codec !== config.profiles[firstProfile]?.codec,
-    ) ?? "";
-  const [paired, setPaired] = useState(
-    Boolean(otherProfile) && config.profiles[firstProfile]?.workflow !== "uhd",
+  const settings = useSystemSettings();
+  const [category, setCategory] = useState<ProfileCategory>(() =>
+    categoryProfiles(config.profiles, "x265_1080p").length
+      ? "x265_1080p"
+      : (profileCategories.find(
+          (key) => categoryProfiles(config.profiles, key).length,
+        ) ?? "x265_1080p"),
   );
+  const [choices, setChoices] = useState<
+    Partial<Record<ProfileCategory, string>>
+  >({});
+  const profile = selectedProfile(
+    config.profiles,
+    settings.data,
+    choices,
+    category,
+  );
+  const otherCategory = category === "x264_1080p" ? "x265_1080p" : "x264_1080p";
+  const secondProfile = selectedProfile(
+    config.profiles,
+    settings.data,
+    choices,
+    otherCategory,
+  );
+  const canPair =
+    category !== "x265_uhd" &&
+    categoryProfiles(config.profiles, otherCategory).length > 0;
+  const [pairRequested, setPaired] = useState(true);
+  const paired = pairRequested && canPair;
+  function chooseProfile(name: string) {
+    const next = profileCategory(config.profiles[name]);
+    if (!next) return;
+    setCategory(next);
+    setChoices((current) => ({ ...current, [next]: name }));
+    if (next === "x265_uhd") setPaired(false);
+  }
   const [audioRounds, setAudioRounds] = useState(
     config.audio_review?.max_rounds ?? 6,
   );
@@ -470,9 +488,7 @@ function NewJob({ config }: { config: Config }) {
   const [originalLanguages, setOriginalLanguages] = useState("");
   const [imdbId, setImdbId] = useState("");
   const [movie, setMovie] = useState<IMDbMovie | null>(null);
-  const [secondProfile, setSecondProfile] = useState(otherProfile);
-  const [profile, setProfile] = useState(firstProfile),
-    [policy, setPolicy] = useState(config.screenshots);
+  const [policy, setPolicy] = useState(config.screenshots);
   const navigate = useNavigate();
   const lookup = useMutation({
     mutationFn: () =>
@@ -563,7 +579,14 @@ function NewJob({ config }: { config: Config }) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (lookup.isPending || (imdbActive && !movie)) return;
+              if (
+                !settings.data ||
+                !profile ||
+                (paired && !secondProfile) ||
+                lookup.isPending ||
+                (imdbActive && !movie)
+              )
+                return;
               create.mutate();
             }}
           >
@@ -667,29 +690,46 @@ function NewJob({ config }: { config: Config }) {
                 </small>
               </div>
             )}
+            <ErrorBox error={settings.error} />
+            <label>
+              {tr("Encoding category")}
+              <select
+                aria-label={tr("Encoding category")}
+                value={category}
+                onChange={(event) => {
+                  const next = event.target.value as ProfileCategory;
+                  setCategory(next);
+                  if (next === "x265_uhd") setPaired(false);
+                }}
+              >
+                {profileCategories.map((key) => (
+                  <option
+                    key={key}
+                    value={key}
+                    disabled={!categoryProfiles(config.profiles, key).length}
+                  >
+                    {categoryLabels[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {settings.data && (!profile || (paired && !secondProfile)) && (
+              <p className="error" role="alert">
+                {tr(
+                  "A default profile is unavailable. Choose a profile below or update System settings.",
+                )}
+              </p>
+            )}
             <label>
               {tr("Analysis & encode profile")}
               <select
                 aria-label={tr("Analysis & encode profile")}
                 value={profile}
-                onChange={(e) => {
-                  setProfile(e.target.value);
-                  if (config.profiles[e.target.value].workflow === "uhd")
-                    setPaired(false);
-                  const codec = config.profiles[e.target.value].codec;
-                  setSecondProfile((current) =>
-                    config.profiles[current] &&
-                    config.profiles[current].workflow !== "uhd" &&
-                    config.profiles[current].codec !== codec
-                      ? current
-                      : (profileNames.find(
-                          (name) =>
-                            config.profiles[name].workflow !== "uhd" &&
-                            config.profiles[name].codec !== codec,
-                        ) ?? ""),
-                  );
-                }}
+                onChange={(e) => chooseProfile(e.target.value)}
               >
+                {!profile && (
+                  <option value="">{tr("Choose a profile…")}</option>
+                )}
                 {Object.entries(config.profiles).map(([name, p]) => (
                   <option key={name} value={name}>
                     {name} · {p.bit_depth}
@@ -702,9 +742,7 @@ function NewJob({ config }: { config: Config }) {
               <input
                 type="checkbox"
                 checked={paired}
-                disabled={
-                  !otherProfile || config.profiles[profile]?.workflow === "uhd"
-                }
+                disabled={!canPair}
                 onChange={(e) => setPaired(e.target.checked)}
               />
               {tr("Create both x264 and x265 encodes")}
@@ -715,14 +753,18 @@ function NewJob({ config }: { config: Config }) {
                 <select
                   aria-label={tr("Second encode profile")}
                   value={secondProfile}
-                  onChange={(e) => setSecondProfile(e.target.value)}
+                  onChange={(e) =>
+                    setChoices((current) => ({
+                      ...current,
+                      [otherCategory]: e.target.value,
+                    }))
+                  }
                 >
+                  {!secondProfile && (
+                    <option value="">{tr("Choose a profile…")}</option>
+                  )}
                   {Object.entries(config.profiles)
-                    .filter(
-                      ([, p]) =>
-                        p.workflow !== "uhd" &&
-                        p.codec !== config.profiles[profile]?.codec,
-                    )
+                    .filter(([, p]) => profileCategory(p) === otherCategory)
                     .map(([name, p]) => (
                       <option key={name} value={name}>
                         {name} · {p.bit_depth}
@@ -889,6 +931,7 @@ function NewJob({ config }: { config: Config }) {
             <button
               disabled={
                 !source ||
+                !settings.data ||
                 !config.profiles[profile] ||
                 (paired && !config.profiles[secondProfile]) ||
                 create.isPending ||

@@ -10,6 +10,7 @@ from shared.config import ScreenshotDecoder, ScreenshotPolicy, ScreenshotStrateg
 from shared.encoding import EncodeTarget
 from shared.languages import language_tag
 from shared.posters import release_poster, separate_poster
+from shared.profile_defaults import ProfileCategory
 from shared.subtitle_discovery import DiscoveryPolicy
 from shared.tracks import FLAG_NAMES
 
@@ -23,7 +24,8 @@ class CreateJob(StrictModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     year: int | None = Field(default=None, ge=1880, le=2200)
     imdb_id: str | None = None
-    analysis_profile: str = "x265-live"
+    analysis_profile: str | None = None
+    profile_category: ProfileCategory | None = None
     screenshot_policy: ScreenshotPolicy | None = None
     subtitle_discovery: DiscoveryPolicy = Field(default_factory=DiscoveryPolicy)
     audio_review_max_rounds: int | None = Field(default=None, ge=1, le=30, strict=True)
@@ -50,7 +52,7 @@ class CreateJob(StrictModel):
 
 
 class CreatePair(CreateJob):
-    second_profile: str = "x264-live"
+    second_profile: str | None = None
 
 
 class SelectUHDEncode(EncodeTarget):

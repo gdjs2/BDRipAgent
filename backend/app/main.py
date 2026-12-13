@@ -308,6 +308,18 @@ def imdb_metadata(imdb_id: str):
     return lookup_imdb(imdb_id)
 
 
+def job_profile(body: CreateJob, preferences, available):
+    from shared.profile_defaults import default_profile, profile_category
+
+    if body.analysis_profile is None:
+        return default_profile(preferences, body.profile_category or "x265_1080p", available)
+    if body.analysis_profile not in available:
+        raise ValueError("Unknown analysis profile")
+    if body.profile_category and profile_category(available[body.analysis_profile]) != body.profile_category:
+        raise ValueError("Analysis profile does not match the selected profile category")
+    return body.analysis_profile
+
+
 def initialize_job(body: CreateJob, db, identity):
     from shared.system_settings import system_preferences
 
@@ -316,10 +328,11 @@ def initialize_job(body: CreateJob, db, identity):
     source = contained(settings.source_root, body.source_path, exists=True)
     if source.suffix.lower() != ".mkv" or any(p.endswith(".partial") for p in Path(body.source_path).parts):
         raise ValueError("Only completed MKV files are accepted")
-    if body.analysis_profile not in profiles():
-        raise ValueError("Unknown analysis profile")
+    available = profiles()
+    preferences = system_preferences(db)
+    selected_profile = job_profile(body, preferences, available)
     stat = source.stat()
-    uhd = profiles()[body.analysis_profile].get("workflow") == "uhd"
+    uhd = available[selected_profile].get("workflow") == "uhd"
     policy = body.screenshot_policy or ScreenshotPolicy.model_validate(behavior()["screenshots"])
     if policy.count != 7:
         raise ValueError("Each encode requires exactly seven comparison frames")
@@ -331,12 +344,12 @@ def initialize_job(body: CreateJob, db, identity):
         release_name=release_name(
             identity["title"],
             identity["year"],
-            profiles()[body.analysis_profile]["codec"],
+            available[selected_profile]["codec"],
             resolution_class="2160p" if uhd else "1080p",
         ),
         analysis={
             **({"workflow": "uhd"} if uhd else {}),
-            "default_rate_control": system_preferences(db)["default_rate_control"],
+            "default_rate_control": preferences["default_rate_control"],
             "subtitle_discovery_policy": body.subtitle_discovery.model_dump(),
             "audio_review_policy": {
                 "max_rounds": body.audio_review_max_rounds
@@ -345,7 +358,7 @@ def initialize_job(body: CreateJob, db, identity):
                 )
             },
         },
-        analysis_profile=body.analysis_profile,
+        analysis_profile=selected_profile,
         screenshot_policy=policy.model_dump(),
     )
     db.add(job)
@@ -387,13 +400,27 @@ def create_job(body: CreateJob, db: DB):
 
 @api.post("/jobs/pair", status_code=201)
 def create_pair(body: CreatePair, db: DB):
+    from shared.profile_defaults import default_profile
+    from shared.system_settings import system_preferences
+
+    queue.settings(db, lock=True)
     available = profiles()
-    names = [body.analysis_profile, body.second_profile]
+    preferences = system_preferences(db)
+    first = job_profile(body, preferences, available)
+    if available[first].get("workflow") == "uhd":
+        raise ValueError("Create UHD encodes individually with explicit per-job settings")
+    opposite = "x264_1080p" if available[first]["codec"] == "x265" else "x265_1080p"
+    second = (
+        body.second_profile
+        if body.second_profile is not None
+        else default_profile(preferences, opposite, available)
+    )
+    names = [first, second]
     if any(available.get(n, {}).get("workflow") == "uhd" for n in names):
         raise ValueError("Create UHD encodes individually with explicit per-job settings")
     if any(n not in available for n in names) or {available[n]["codec"] for n in names} != {"x264", "x265"}:
         raise ValueError("Choose one x264 profile and one x265 profile")
-    base = body.model_dump(exclude={"second_profile"})
+    base = body.model_dump(exclude={"second_profile", "profile_category"})
     identity = job_identity(body)
     jobs = [initialize_job(CreateJob(**{**base, "analysis_profile": name}), db, identity) for name in names]
     db.commit()

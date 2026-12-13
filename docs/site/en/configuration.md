@@ -107,7 +107,8 @@ not the final human-selection limit.
 ## Profiles and saved preferences
 
 Standard profiles are `x264-live`, `x264-animation`, `x265-live`, and
-`x265-animation`. `x265-uhd` requires explicit per-job settings. Final standard
+`x265-animation`, plus `x265-live-veryslow` (identical to `x265-live` except for
+the `veryslow` encoder preset). `x265-uhd` requires explicit per-job settings. Final standard
 encoding reuses the CRF-analysis profile snapshot. Create a new job to compare
 another profile or crop.
 
@@ -119,3 +120,15 @@ Under **System settings → Encoding preferences**, choose the default CRF or 2-
 Each job still needs explicit target confirmation. The separate **Encoding Bitrate Unit** applies to all
 2-pass target inputs, including queued edits and re-encodes. 1 Mbps equals 1,000 Kbps; changing units
 does not change a saved target or the units used on calibration charts.
+
+Set **Default profiles for new jobs** separately for **x264 1080p**, **x265 1080p**, and
+**x265 UHD**. The **Encoding category** on the new-job form selects the matching
+default; paired jobs use each codec's 1080p default. You can override either profile
+for that job. Defaults are saved across restarts and do not change existing jobs or
+saved encoding settings. If a configured profile is removed, choose an installed
+profile or update the default in Settings; an SDR profile is never substituted for UHD.
+
+API clients may omit `analysis_profile` and optionally set `profile_category` to
+`x264_1080p`, `x265_1080p` (the default), or `x265_uhd`. Paired requests also resolve
+an omitted `second_profile` from the opposite codec's 1080p default. Explicit profile
+names remain overrides; if a category is supplied it must match the primary profile.

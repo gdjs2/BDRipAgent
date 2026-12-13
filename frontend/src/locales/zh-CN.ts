@@ -1,5 +1,15 @@
 /** Frontend UI only. Generated artifacts and editable content are never translated. */
 export const zhCN = {
+  "Default profiles for new jobs": "新任务的默认编码配置",
+  "Default profile: {category}": "默认编码配置：{category}",
+  "Unavailable profile: {profile}": "编码配置不可用：{profile}",
+  "Choose a profile…": "选择编码配置…",
+  "Defaults apply to new jobs only. You can choose another profile for each job. UHD encoding settings still require confirmation.":
+    "默认配置仅适用于新任务。每个任务仍可选择其他配置，UHD 编码设置仍需确认。",
+  "Encoding category": "编码类别",
+  "A default profile is unavailable. Choose a profile below or update System settings.":
+    "默认编码配置不可用。请在下方选择配置或更新系统设置。",
+
   "Encoding preferences": "编码偏好",
   "Default Bitrate Control Method": "默认码率控制方式",
   "Encoding Bitrate Unit": "编码码率单位",

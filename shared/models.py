@@ -173,6 +173,15 @@ class SystemSettings(Base):
 
     default_rate_control: Mapped[str] = mapped_column(String(7), default="crf", server_default="crf")
     encoding_bitrate_unit: Mapped[str] = mapped_column(String(4), default="Mbps", server_default="Mbps")
+    default_profile_x264_1080p: Mapped[str] = mapped_column(
+        String(100), default="x264-live", server_default="x264-live"
+    )
+    default_profile_x265_1080p: Mapped[str] = mapped_column(
+        String(100), default="x265-live", server_default="x265-live"
+    )
+    default_profile_x265_uhd: Mapped[str] = mapped_column(
+        String(100), default="x265-uhd", server_default="x265-uhd"
+    )
 
 
 class Artifact(Base):
