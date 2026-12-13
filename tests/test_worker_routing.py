@@ -1,3 +1,6 @@
+import threading
+from types import SimpleNamespace
+
 from shared.db import session
 from shared.models import MovieJob, Task
 from tests.test_queue_pools import tasks_for
@@ -74,3 +77,54 @@ def test_legacy_crf_delivery_is_claimed_by_shared_encoder(client, environment, m
     assert calls == [task_id]
     with session() as db:
         assert db.get(Task, task_id).status == "SUCCEEDED"
+
+
+def test_blocked_output_cleanup_does_not_delay_recurring_dispatch(environment, monkeypatch):
+    from worker import job_cleanup, output_backups, tasks
+
+    blocked, release, dispatched = threading.Event(), threading.Event(), threading.Event()
+    active = []
+
+    def block_cleanup():
+        blocked.set()
+        release.wait()
+
+    def dispatch_tick():
+        if blocked.is_set() and not release.is_set():
+            active.append("dispatch")
+            if len(active) == 2:
+                dispatched.set()
+
+    # Accelerate only this worker's poll and allow its two real threads to
+    # finish before the test restores their dependencies.
+    def wait(_seconds):
+        return release.wait(0.005)
+
+    threads = []
+
+    def start_thread(**kwargs):
+        thread = threading.Thread(**kwargs)
+        threads.append(thread)
+        return thread
+
+    monkeypatch.setattr(tasks, "dispatch", dispatch_tick)
+    monkeypatch.setattr(job_cleanup, "cleanup_deleted_jobs", lambda: None)
+    monkeypatch.setattr(output_backups, "cleanup_replaced_videos", block_cleanup)
+    monkeypatch.setattr(output_backups, "cleanup_expired_outputs", lambda: None)
+    monkeypatch.setattr(
+        tasks, "threading", SimpleNamespace(Event=lambda: SimpleNamespace(wait=wait), Thread=start_thread)
+    )
+    for pool in ("encoding", "crf"):
+        environment.worker_pool = pool
+        tasks.ready()
+        assert not threads
+    environment.worker_pool = "other"
+    try:
+        tasks.ready()
+        assert blocked.wait(2) and dispatched.wait(2)
+        assert len(threads) == 2
+    finally:
+        release.set()
+        for thread in threads:
+            thread.join(2)
+            assert not thread.is_alive()

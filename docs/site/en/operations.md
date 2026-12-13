@@ -124,11 +124,21 @@ stop first. Shared caches/uploads remain while another job uses the source;
 cleanup can run even with scheduling paused. **The source MKV is preserved.**
 
 **Incoming files → Delete file** permanently deletes an unused source after
-confirmation. Any retained job, including a completed job, protects its source.
+confirmation. Only the selected file is read to verify its contents during deletion; browsing does not scan movie bytes.
+If a changed file cannot be restored without overwriting a new arrival, the error identifies its recovery path
+under the incoming directory. Any retained job, including a completed job, protects its source.
 Deleting a job is not an archive operation. Export what you need beforehand.
 
-Successful re-encode/remux replacement removes superseded videos. Replaced release
-metadata defaults to three days' retention; modified backups and current outputs
+An encoder exit alone does not retire your previous working video. Cleanup waits for the replacement
+to pass validation against the source. A remux of a legacy encode without a recorded file identity
+revalidates the retained video; it does not re-encode. A restored copy at the expected path must
+match the recorded digest. New muxes keep the release basename inside a per-attempt directory;
+use the job’s current final artifact rather than guessing its location. A failed or interrupted
+remux does not replace that artifact. A successful replacement retires the superseded mux.
+Cleanup preserves unverified or modified failed candidates for inspection under the job’s
+`mux-attempts` directory (including private `.reaping-*` subdirectories if cleanup was interrupted or a name was reused).
+These are not published finals.
+Replaced release metadata defaults to three days' retention; modified backups and current outputs
 are protected. Use your own backups for long-term retention.
 
 ## Diagnose a problem

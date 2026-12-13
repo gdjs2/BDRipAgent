@@ -16,6 +16,7 @@ from backend.app.track_choices import apply_shared_choices
 from shared.config import get_settings
 from shared.db import session
 from shared.models import MovieJob, Task, now
+from worker.pipeline.validation import ValidationFailure, current_validation
 from worker.runtime import Interrupted, TaskContext
 
 celery = Celery("bdripagent", broker=get_settings().redis_url)
@@ -64,32 +65,39 @@ def dispatch():
         db.commit()
 
 
+def run_periodically(action, wait):
+    while True:
+        try:
+            action()
+        except Exception:
+            logging.getLogger(__name__).exception("Periodic worker action %s failed; will retry", action)
+        if wait(10):
+            return
+
+
 @worker_ready.connect
 def ready(**kwargs):
     if get_settings().worker_pool in ("encoding", "crf"):
         return  # The general worker owns dispatch; specialized workers only execute their queue.
 
-    # Runs in the worker parent, so an hours-long encode cannot starve dispatch/recovery.
-    def loop():
-        last_cleanup = 0
-        while True:
-            try:
-                dispatch()
-                from worker.job_cleanup import cleanup_deleted_jobs
-                from worker.output_backups import cleanup_replaced_videos
+    last_cleanup = 0
 
-                cleanup_deleted_jobs()
-                cleanup_replaced_videos()
-                if time.monotonic() - last_cleanup >= 3600:
-                    from worker.output_backups import cleanup_expired_outputs
+    def maintain_outputs():
+        nonlocal last_cleanup
+        from worker.job_cleanup import cleanup_deleted_jobs
+        from worker.output_backups import cleanup_expired_outputs, cleanup_replaced_videos
 
-                    cleanup_expired_outputs()
-                    last_cleanup = time.monotonic()
-            except Exception:
-                logging.getLogger(__name__).exception("Queue dispatch failed; will retry")
-            threading.Event().wait(10)
+        cleanup_deleted_jobs()
+        cleanup_replaced_videos()
+        if time.monotonic() - last_cleanup >= 3600:
+            cleanup_expired_outputs()
+            last_cleanup = time.monotonic()
 
-    threading.Thread(target=loop, name="database-outbox", daemon=True).start()
+    # Run one serial loop per responsibility in the general worker parent.
+    # A slow filesystem cleanup must not delay queue dispatch or stale-lease recovery.
+    wait = threading.Event().wait
+    for name, action in (("database-outbox", dispatch), ("output-maintenance", maintain_outputs)):
+        threading.Thread(target=run_periodically, args=(action, wait), name=name, daemon=True).start()
 
 
 @celery.task(name="worker.execute")
@@ -161,7 +169,12 @@ def execute(task_id):
                 queue.settings(db, lock=True)
             job = get_job(db, context.job.id, lock=True)
             task = db.scalar(select(Task).where(Task.id == task_id).with_for_update())
-            if task.run_token != token or task.status != "RUNNING" or task.cancel_requested:
+            if (
+                task.run_token != token
+                or task.status != "RUNNING"
+                or task.cancel_requested
+                or (kind in {"validate", "mux"} and not task_is_current(job, task))
+            ):
                 raise Interrupted("Task lost its lease before completion")
             if result:
                 result(db, job)
@@ -197,8 +210,23 @@ def execute(task_id):
         if context:
             context.log(traceback.format_exc())
         with session() as db:
+            # Match completion's job -> task lock order. A failed media check is
+            # diagnostic evidence only for the current, uncancelled attempt.
+            failed_job = None
+            if isinstance(error, ValidationFailure):
+                try:
+                    failed_job = get_job(db, context.job.id, lock=True)
+                except LookupError:
+                    pass  # The removed job no longer accepts validation reports.
             task = db.scalar(select(Task).where(Task.id == task_id).with_for_update())
             if task and task.run_token == token and task.status == "RUNNING":
+                if (
+                    failed_job is not None
+                    and not task.cancel_requested
+                    and task_is_current(failed_job, task)
+                    and current_validation(context, failed_job, error.report)
+                ):
+                    failed_job.validation = error.report
                 task.status = "CANCELLED" if task.cancel_requested else "FAILED"
                 task.error_message = str(error)
                 task.exit_code = getattr(error, "exit_code", None)
@@ -214,7 +242,7 @@ def execute(task_id):
             except Exception:
                 pass  # Logs remain addressable through the task even if artifact registration fails.
             context.close()
-        if context and kind in ("encode", "mux", "generate_release"):
+        if context and kind in ("validate", "mux", "generate_release"):
             try:
                 from worker.output_backups import cleanup_replaced_videos
 

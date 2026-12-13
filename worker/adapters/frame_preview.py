@@ -5,12 +5,12 @@ from uuid import uuid4
 
 import numpy as np
 
-from shared.frame_preview_index import INDEX_VERSION, TOLERANCE, file_identity, write_frame_preview_index
+from shared.frame_preview_index import INDEX_VERSION, TOLERANCE, write_frame_preview_index
 from shared.hdr import hdr_info
 from shared.screenshot_frames import frame_source
 from worker.adapters.hdr import FrameHDRStats
 from worker.adapters.source_tracks import source_key, source_lock
-from worker.pipeline.validation import timeline
+from worker.pipeline.validation import file_stamp, timeline
 from worker.progress import plan
 
 
@@ -43,11 +43,12 @@ def inspect_video(ctx, path, step, video, label):
     )
 
 
-def source_inspection(ctx, step):
+def source_inspection(ctx, step, *, pinned_source=None):
     source = ctx.source()
     root = ctx.settings.cache_root / "frame-inspection" / source_key(ctx)
     path = root / "source.npz"
-    identity = json.dumps(file_identity(source))
+    decode_path = pinned_source or source
+    identity = json.dumps(file_stamp(decode_path.stat()))
     with source_lock(ctx, root, phase="Waiting for the shared source frame inspection"):
         if path.exists():
             try:
@@ -68,7 +69,9 @@ def source_inspection(ctx, step):
                             return (*arrays, hdr_stats)
             except (KeyError, ValueError, OSError):
                 pass
-        arrays = inspect_video(ctx, source, step, ctx.job.analysis["video"], "Inspecting source frames")
+        arrays = inspect_video(ctx, decode_path, step, ctx.job.analysis["video"], "Inspecting source frames")
+        if json.dumps(file_stamp(source.stat())) != identity:
+            raise ValueError("Source changed during frame inspection")
         temporary = path.with_name(f".{path.name}.{uuid4()}.tmp")
         try:
             with temporary.open("wb") as stream:

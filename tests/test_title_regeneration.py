@@ -86,6 +86,15 @@ def prepared_variant(client, settings, source, profile, ordinal):
     encoded.parent.mkdir()
     codec = profiles()[profile]["codec"]
     log = native_video(settings, encoded, codec, source=source)
+    from worker.adapters.media import video_metadata
+
+    metadata = video_metadata(
+        json.loads(
+            subprocess.check_output(
+                ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(source)]
+            )
+        )
+    )
     original_frames, encoded_frames = frame_inventory(source), frame_inventory(encoded)
     assert len(original_frames) == len(encoded_frames) == 48
     matching = [
@@ -111,7 +120,7 @@ def prepared_variant(client, settings, source, profile, ordinal):
         job.release_name = name
         job.state = "REMUXING"
         job.analysis = {
-            "video": {"width": 640, "height": 360, "fps": "24/1", "duration": 2},
+            "video": metadata,
             "crop": {"top": 0, "bottom": 0, "left": 0, "right": 0},
             "tracks": [],
             "prepared_tracks": [],

@@ -307,6 +307,8 @@ def test_legacy_prepared_subtitles_are_classified_before_mux(context, monkeypatc
     from worker.pipeline import stages
 
     monkeypatch.setattr(track_choices, "original_languages", lambda db, job: [])
+    # This fixture contains only the legacy subtitle; native QC has separate coverage.
+    monkeypatch.setattr(stages, "validate", lambda ctx, **kwargs: lambda db, job: None)
 
     ctx, track, _, _, _ = context
     ctx.job.analysis = {"prepared_tracks": [{**track, "path": "old.sup"}]}
@@ -328,14 +330,14 @@ def test_legacy_prepared_subtitles_are_classified_before_mux(context, monkeypatc
     class StopBeforeTools(Exception):
         pass
 
-    def command(ctx, output):
+    def start_mux(ctx):
         assert classified == [track["track_id"]]
         prepared = ctx.job.analysis["prepared_tracks"][0]
         assert prepared["language"] == "zh-Hant" and prepared["hearing_impaired"] is False
         raise StopBeforeTools()
 
     monkeypatch.setattr(stages, "classify_subtitle", classify)
-    monkeypatch.setattr(stages, "mux_command", command)
+    monkeypatch.setattr(stages, "begin_mux", start_mux)
     with pytest.raises(StopBeforeTools):
         stages.mux(ctx)
 

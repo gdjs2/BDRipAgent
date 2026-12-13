@@ -252,6 +252,9 @@ def test_reviewed_audio_reaches_final_mux_without_reencoding(client, environment
 
     from sqlalchemy import select
 
+    from shared.models import EncodeConfig
+    from worker.adapters.media import video_metadata
+
     source = environment.source_root / "Movie.mkv"
     subprocess.run(
         [
@@ -263,7 +266,9 @@ def test_reviewed_audio_reaches_final_mux_without_reencoding(client, environment
             "-i",
             "color=size=64x64:rate=1:duration=20",
             "-c:v",
-            "ffv1",
+            "libx264",
+            "-threads",
+            "1",
             str(source),
         ],
         check=True,
@@ -285,7 +290,28 @@ def test_reviewed_audio_reaches_final_mux_without_reencoding(client, environment
         job = db.get(MovieJob, ident)
         job.state = "WAITING_FOR_TRACK_SELECTION"
         job.validation = {"valid": True, "metrics": {"source_first_pts": 0, "encoded_first_pts": 0}}
-        job.analysis = {**job.analysis, "encoded_path": "encoded.mkv"}
+        job.analysis = {
+            **job.analysis,
+            "encoded_path": "encoded.mkv",
+            "crop": dict.fromkeys(("left", "top", "right", "bottom"), 0),
+            "video": video_metadata(
+                json.loads(
+                    subprocess.check_output(
+                        [
+                            "ffprobe",
+                            "-v",
+                            "error",
+                            "-show_format",
+                            "-show_streams",
+                            "-of",
+                            "json",
+                            str(source),
+                        ]
+                    )
+                )
+            ),
+        }
+        db.add(EncodeConfig(job_id=ident, data={"profile_snapshot": {"codec": "x264", "bit_depth": 8}}))
         db.commit()
     selected = save(client, ident, {"audio_track_ids": [track["track_id"]], "subtitle_track_ids": []})
     assert selected.status_code == 200, selected.text

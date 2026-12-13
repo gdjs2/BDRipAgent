@@ -234,6 +234,7 @@ def test_native_remux_and_release_regeneration(client, environment, monkeypatch,
     import subprocess
 
     from shared.models import EncodeConfig, MovieTrack, Screenshot
+    from worker.adapters.media import video_metadata
     from worker.tasks import execute
 
     if not shutil.which("mkvmerge") or not Path(environment.bdrip_python).exists():
@@ -341,7 +342,13 @@ def test_native_remux_and_release_regeneration(client, environment, monkeypatch,
             "track_review_version": 1,
             "encoded_path": encoded.name,
             "final_path": str(old.relative_to(environment.completed_root)),
-            "video": {"width": 320, "height": 180, "duration": 3},
+            "video": video_metadata(
+                json.loads(
+                    run(
+                        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", source
+                    ).stdout
+                )
+            ),
             "crop": {"top": 0, "bottom": 0, "left": 0, "right": 0},
             "screenshot_selection": {"count": 1, "candidate_ids": [1]},
         }
@@ -367,7 +374,16 @@ def test_native_remux_and_release_regeneration(client, environment, monkeypatch,
         )
         for track in tracks:
             db.add(MovieTrack(job_id=job_id, track_id=track["track_id"], kind="audio", info=track))
-        db.add(EncodeConfig(job_id=job_id, data={"codec": "x264", "execution_mode": "normal"}))
+        db.add(
+            EncodeConfig(
+                job_id=job_id,
+                data={
+                    "codec": "x264",
+                    "execution_mode": "normal",
+                    "profile_snapshot": {"codec": "x264", "bit_depth": 8},
+                },
+            )
+        )
         db.add(
             Screenshot(
                 job_id=job_id,

@@ -358,6 +358,7 @@ def test_replaced_encode_cannot_reuse_index_and_unindexed_navigation_still_works
 
 
 def test_validation_saves_complete_index_in_its_existing_decode(picker, environment, monkeypatch):
+    import hashlib
     import json
 
     from worker.adapters import frame_preview
@@ -406,7 +407,7 @@ def test_validation_saves_complete_index_in_its_existing_decode(picker, environm
     decode = frame_preview.timeline
 
     def record(path, *args, **kwargs):
-        reads.append(path)
+        reads.append(path.resolve())
         return decode(path, *args, **kwargs)
 
     monkeypatch.setattr(frame_preview, "timeline", record)
@@ -415,8 +416,12 @@ def test_validation_saves_complete_index_in_its_existing_decode(picker, environm
         result = validate(ctx)
         with session() as db:
             job = db.get(MovieJob, ident)
-            assert job.validation["valid"], job.validation["errors"]
             result(db, job)
+            assert job.validation["valid"], job.validation["errors"]
+            assert (
+                job.validation["encoded_identity"]["sha256"]
+                == hashlib.sha256(source.encoded.read_bytes()).hexdigest()
+            )
             db.commit()
             saved = frame_source(environment, job)
     finally:

@@ -95,7 +95,7 @@ def main():
         assert any(a["artifact_type"] == "FINAL_MKV" for a in job["artifacts"])
         from worker.pipeline.validation import timeline
 
-        final_pts = timeline(settings.completed_root / job_id / f"{job['release_name']}.mkv")
+        final_pts = timeline(settings.completed_root / job["analysis"]["final_path"])
         assert abs(final_pts[0] - job["validation"]["metrics"]["source_first_pts"]) <= 0.001
         images = [
             a for a in job["artifacts"] if a["artifact_type"] in ["SCREENSHOT_SOURCE", "SCREENSHOT_ENCODE"]

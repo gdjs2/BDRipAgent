@@ -10,6 +10,8 @@ from shared.config import get_settings
 from shared.db import session
 from shared.models import Artifact, Event, MovieJob, Task, now
 from shared.paths import artifact_root, contained
+from worker.pipeline.mux_publication import reap_pending_muxes
+from worker.pipeline.validation import current_encode
 
 VIDEO_KINDS = {"ENCODED_VIDEO", "FINAL_MKV", "SMOKE_TEST_MKV", "RELEASE_MEDIA", "RELEASE_ARCHIVE"}
 
@@ -54,10 +56,11 @@ def retire_outputs(db, job, *, kinds, keep_paths=()):
     replaced = now()
     expires = replaced + timedelta(days=settings.output_backup_days) if settings.output_backup_days else None
     keep = set(keep_paths)
+    live = live_producers(db, job.id)
     for row in db.scalars(
         select(Artifact).where(Artifact.job_id == job.id, Artifact.artifact_type.in_(kinds))
     ):
-        if (row.storage, row.path) in keep:
+        if (row.storage, row.path) in keep or row.task_id in live:
             continue
         if row.info.get("backup"):
             if row.artifact_type in VIDEO_KINDS:
@@ -96,6 +99,18 @@ def retire_outputs(db, job, *, kinds, keep_paths=()):
         }
 
 
+def live_producers(db, job_id):
+    return set(
+        db.scalars(select(Task.id).where(Task.job_id == job_id, Task.status.in_(["QUEUED", "RUNNING"])))
+    )
+
+
+def accepted_encode(settings, job):
+    return job.validation.get("valid") is True and current_encode(
+        job, artifact_root(settings, job.id, "workspace"), job.validation.get("encoded_identity")
+    )
+
+
 def cleanup_expired_outputs(*, videos_only=False):
     """Called periodically by the general worker, including while its queue is paused."""
     settings = get_settings()
@@ -115,23 +130,23 @@ def cleanup_expired_outputs(*, videos_only=False):
                 )
                 if not job or job.deleted_at:
                     continue
-                busy = db.scalar(
-                    select(Task.id).where(Task.job_id == job_id, Task.status.in_(["QUEUED", "RUNNING"]))
-                )
+                live = live_producers(db, job_id)
+                safe_to_retire_encode = accepted_encode(settings, job)
                 current = {
                     ("completed", job.analysis.get("final_path")),
                     ("workspace", job.analysis.get("encoded_path")),
                 }
-                previous = job.analysis.get("encode_revision", {}).get("previous", {})
-                if not job.analysis.get("encoded_path"):
-                    current.add(("workspace", previous.get("encoded_path")))
                 current.update(
                     (item["storage"], item["path"])
                     for item in job.analysis.get("release_result", {}).get("artifacts", [])
                 )
                 for row in db.scalars(select(Artifact).where(Artifact.job_id == job_id)):
                     video = row.artifact_type in VIDEO_KINDS
-                    if (videos_only and not video) or (busy and not video):
+                    if row.task_id in live or (videos_only and not video) or (live and not video):
+                        continue
+                    # Includes backups marked by older versions and earlier revisions:
+                    # the latest encoder exiting successfully is not media validation.
+                    if row.artifact_type == "ENCODED_VIDEO" and not safe_to_retire_encode:
                         continue
                     backup = row.info.get("backup", {})
                     if row.artifact_type not in OUTPUT_KINDS or not backup.get("expires_at"):
@@ -185,6 +200,7 @@ def cleanup_replaced_videos():
         job_ids = db.scalars(select(MovieJob.id).where(MovieJob.deleted_at.is_(None))).all()
     for job_id in job_ids:
         try:
+            reap_pending_muxes(settings, job_id)
             with session() as db:
                 job = db.scalar(
                     select(MovieJob)
@@ -199,6 +215,8 @@ def cleanup_replaced_videos():
                 ):
                     path = job.analysis.get(field)
                     if not path:
+                        continue
+                    if field == "encoded_path" and not accepted_encode(settings, job):
                         continue
                     current = db.scalar(
                         select(Artifact)

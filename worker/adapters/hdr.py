@@ -117,7 +117,7 @@ def validate_frame_metadata(source, encoded, original, output, crop, policy):
     }
 
 
-def verify_mux(ctx, encoded, final, reference, final_video):
+def verify_mux(ctx, encoded, final, reference, final_video, *, verified_bitstreams=None):
     final_video = inspect(ctx, final, final_video, "final-container")
     errors = hdr_errors(reference, final_video)
     for key in (
@@ -135,12 +135,12 @@ def verify_mux(ctx, encoded, final, reference, final_video):
             errors.append(f"Final container changed {key}")
     if errors:
         raise ValueError("Final MKV HDR validation failed: " + "; ".join(errors))
-    identities = []
-    for path, label in ((encoded, "encoded"), (final, "final")):
-        identity = hevc_identity(path, getattr(ctx, "check", lambda: None))
+    identities = verified_bitstreams or tuple(
+        hevc_identity(path, getattr(ctx, "check", lambda: None)) for path in (encoded, final)
+    )
+    for label, identity in zip(("encoded", "final"), identities, strict=True):
         output = ctx.output("hdr", label + "-bitstream-hash.json")
         write_json(output, identity)
-        identities.append(identity)
     if identities[0] != identities[1]:
         raise ValueError("Final MKV changed the validated encoded video bitstream")
     report = ctx.output("hdr", "mux-validation.json")
@@ -150,6 +150,10 @@ def verify_mux(ctx, encoded, final, reference, final_video):
 
 
 def hevc_identity(path, check=lambda: None):
+    return coded_identity(path, check, codec="hevc")
+
+
+def coded_identity(path, check, *, codec, timing=None):
     """Hash coded NALs and CodecPrivate, normalizing identical repeated headers.
 
     mkvmerge may prepend CodecPrivate VPS/SPS/PPS/SEI to the first packet.
@@ -161,45 +165,90 @@ def hevc_identity(path, check=lambda: None):
     digest, count = hashlib.sha256(), 0
     with av.open(str(path)) as media:
         stream = media.streams.video[0]
+        if timing is not None:
+            timing["tick"] = float(stream.time_base)
+            timing["pts"] = []
+            timing["durations"] = []
         extra = stream.codec_context.extradata or b""
-        if stream.codec_context.name != "hevc" or len(extra) < 23 or extra[0] != 1:
-            raise ValueError("Cannot verify the final HEVC codec configuration")
-        length_size, offset, headers = (extra[21] & 3) + 1, 23, set()
-        for _ in range(extra[22]):
-            if offset + 3 > len(extra):
-                raise ValueError("Truncated HEVC codec configuration")
-            number = int.from_bytes(extra[offset + 1 : offset + 3], "big")
-            offset += 3
-            for _ in range(number):
-                size = int.from_bytes(extra[offset : offset + 2], "big")
-                offset += 2
-                nal = extra[offset : offset + size]
-                if len(nal) != size or size < 2:
-                    raise ValueError("Truncated HEVC codec header")
-                if ((nal[0] >> 1) & 63) in (32, 33, 34, 39, 40):
-                    headers.add(nal)
-                offset += size
-        if offset != len(extra):
-            raise ValueError("Unexpected data in HEVC codec configuration")
+        if stream.codec_context.name != codec:
+            raise ValueError("Final mux video codec differs from the validated video")
+        length_size, headers = _headers(extra, codec)
         for index, packet in enumerate(media.demux(stream)):
             if index % 240 == 0:
                 check()
+            if packet.size and timing is not None:
+                if packet.pts is None:
+                    raise ValueError("Final mux verification requires video packet timestamps")
+                timing["pts"].append(float(packet.pts * packet.time_base))
+                timing["durations"].append(float((packet.duration or 0) * packet.time_base))
             data, offset = bytes(packet), 0
+            leading_headers = index == 0
             while offset < len(data):
                 if offset + length_size > len(data):
-                    raise ValueError("Truncated HEVC packet length")
+                    raise ValueError("Truncated coded video packet length")
                 size = int.from_bytes(data[offset : offset + length_size], "big")
                 offset += length_size
                 nal = data[offset : offset + size]
-                if size < 2 or len(nal) != size:
-                    raise ValueError("Truncated HEVC packet")
-                if nal not in headers:
+                if size < (2 if codec == "hevc" else 1) or len(nal) != size:
+                    raise ValueError("Truncated coded video packet")
+                if not leading_headers or nal not in headers:
+                    leading_headers = False
                     digest.update(size.to_bytes(4, "big"))
                     digest.update(nal)
                     count += 1
                 offset += size
+            if packet.size:
+                digest.update(bytes(4))  # Preserve access-unit boundaries between pictures.
     return {
         "codec_private_sha256": hashlib.sha256(extra).hexdigest(),
         "coded_nal_sha256": digest.hexdigest(),
         "coded_nals": count,
     }
+
+
+def _headers(extra, codec):
+    if not extra or extra[0] != 1:
+        raise ValueError("Cannot verify the video codec configuration")
+    if codec == "h264":
+        if len(extra) < 7:
+            raise ValueError("Truncated AVC configuration")
+        length_size, offset, headers = (extra[4] & 3) + 1, 6, set()
+
+        def read_units(number):
+            nonlocal offset
+            for _ in range(number):
+                size = int.from_bytes(extra[offset : offset + 2], "big")
+                offset += 2
+                nal = extra[offset : offset + size]
+                if not size or len(nal) != size:
+                    raise ValueError("Truncated AVC parameter set")
+                headers.add(nal)
+                offset += size
+
+        read_units(extra[5] & 31)
+        if offset >= len(extra):
+            raise ValueError("Missing AVC picture parameter sets")
+        count = extra[offset]
+        offset += 1
+        read_units(count)
+        return length_size, headers
+    if codec != "hevc" or len(extra) < 23:
+        raise ValueError("Cannot verify the final HEVC codec configuration")
+    length_size, offset, headers = (extra[21] & 3) + 1, 23, set()
+    for _ in range(extra[22]):
+        if offset + 3 > len(extra):
+            raise ValueError("Truncated HEVC codec configuration")
+        number = int.from_bytes(extra[offset + 1 : offset + 3], "big")
+        offset += 3
+        for _ in range(number):
+            size = int.from_bytes(extra[offset : offset + 2], "big")
+            offset += 2
+            nal = extra[offset : offset + size]
+            if len(nal) != size or size < 2:
+                raise ValueError("Truncated HEVC codec header")
+            if ((nal[0] >> 1) & 63) in (32, 33, 34, 39, 40):
+                headers.add(nal)
+            offset += size
+    if offset != len(extra):
+        raise ValueError("Unexpected data in HEVC codec configuration")
+    return length_size, headers

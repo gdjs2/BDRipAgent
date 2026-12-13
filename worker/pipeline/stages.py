@@ -1,5 +1,6 @@
 import json
 import re
+from contextlib import ExitStack
 
 import numpy as np
 from sqlalchemy import delete, select
@@ -9,10 +10,10 @@ from shared.db import session
 from shared.encoding import is_smoke_test
 from shared.languages import language_tag
 from shared.media_details import encoder_summary
-from shared.models import CRFResult, EncodeConfig, MovieJob, MovieTrack, TrackSelection
+from shared.models import CRFResult, EncodeConfig, MovieTrack, TrackSelection
 from shared.naming import release_name, track_name
 from shared.original_languages import is_original, movie_languages
-from shared.paths import contained, job_dir, write_json
+from shared.paths import contained, write_json
 from shared.subtitles import SUBTITLE_ANALYSIS_VERSION, subtitle_is_resolved
 from worker.adapters.handbrake import Crop, encode_command, parse_progress
 from worker.adapters.integrations import CRFStudioAdapter, Sup2supAdapter
@@ -25,11 +26,20 @@ from worker.adapters.track_review import review_tracks
 from worker.adapters.video_quality import measure as measure_quality
 from worker.pipeline.artifact_archives import archive_artifacts
 from worker.pipeline.audio_imports import review_uploaded_audio
+from worker.pipeline.mux_publication import begin_mux, publish_mux, seal_mux
 from worker.pipeline.release_naming import name_release
 from worker.pipeline.subtitle_discovery import discover_subtitles
 from worker.pipeline.subtitle_imports import review_uploaded_subtitle
 from worker.pipeline.track_analysis import analyze_tracks
-from worker.pipeline.validation import EncodeValidator
+from worker.pipeline.validation import (
+    EncodeValidator,
+    ValidationFailure,
+    current_validation,
+    file_sha256,
+    file_stamp,
+    pinned_input,
+    verify_mux_picture,
+)
 from worker.pipeline.validation import timeline as timeline
 from worker.progress import plan as progress_plan
 
@@ -302,12 +312,73 @@ def encode(ctx):
     return update_analysis({"encoded_path": path, "encoder_average_qp": stats})
 
 
-def validate(ctx):
+def inspect_encode(ctx, steps, config, source, encoded, canonical):
+    frame_index = {}
+    steps["metadata"].progress(None, phase="Reading encoded video metadata")
+    metadata = video_metadata(probe(ctx, encoded, "encoded-probe.json"))
+    if config["profile_snapshot"].get("workflow") == "uhd":
+        from worker.adapters.hdr import inspect
+
+        metadata = inspect(ctx, encoded, metadata, "encoded-metadata")
+    steps["metadata"].done("Encoded metadata ready")
+    ctx.log("Decoding source and encoded video to validate frame counts and timestamp correspondence")
+
+    from worker.adapters.frame_preview import inspect_video, save_preview_index, source_inspection
+
+    original = source_inspection(ctx, steps["source"], pinned_source=source)
+    source_pts = original[0]
+    index_path = ctx.output("encode", "source-frame-pts.npy")
+    np.save(index_path, source_pts)
+    frame_index["source_frame_index"] = ctx.artifact(index_path, "SOURCE_FRAME_INDEX")
+    output = inspect_video(ctx, encoded, steps["encoded"], metadata, "Validating encoded frames")
+    encoded_pts = output[0]
+    steps["checks"].progress(None, phase="Checking frame correspondence and encode settings")
+    result = EncodeValidator().validate(
+        ctx.job.analysis["video"],
+        metadata,
+        Crop(**ctx.job.analysis["crop"]),
+        config["profile_snapshot"],
+        source_pts,
+        encoded_pts,
+        encoded.stat().st_size,
+    )
+    from shared.hdr import hdr_info
+
+    if config["profile_snapshot"].get("workflow") == "uhd" and hdr_info(ctx.job.analysis["video"])["hdr"]:
+        from worker.adapters.hdr import validate_frame_metadata
+
+        report = validate_frame_metadata(
+            ctx.job.analysis["video"],
+            metadata,
+            original[3],
+            output[3],
+            Crop(**ctx.job.analysis["crop"]),
+            config["profile_snapshot"].get("dolby_vision_policy", "preserve"),
+        )
+        result["hdr_validation"] = report
+        result["errors"].extend(report["errors"])
+        result["valid"] = not result["errors"]
+        path = ctx.output("hdr", "frame-validation.json")
+        write_json(path, report)
+        ctx.artifact(path, "HDR_FRAME_VALIDATION")
+    if result["valid"]:
+        frame_index["frame_preview_index"] = save_preview_index(
+            ctx, ctx.source(), canonical, original, output
+        )
+    return result, metadata, frame_index
+
+
+def validate(ctx, *, previous_report=None):
     frame_index = {}
     steps = progress_plan(ctx, metadata=2, source=44, encoded=44, checks=10)
-    with session() as db:
-        config = db.scalar(select(EncodeConfig).where(EncodeConfig.job_id == ctx.job.id)).data
     smoke = is_smoke_test(ctx.job)
+    with session() as db:
+        row = db.scalar(select(EncodeConfig).where(EncodeConfig.job_id == ctx.job.id))
+        if row is None or (not smoke and "profile_snapshot" not in row.data):
+            raise ValueError(
+                "Validation requires the saved encoding profile; the retained encode was not accepted"
+            )
+        config = row.data
     if smoke:
         if config.get("execution_mode") != "smoke" or not ctx.job.analysis.get("encoding_skipped"):
             raise ValueError("Smoke test requires an explicitly skipped encoding task")
@@ -318,75 +389,44 @@ def validate(ctx):
         metadata = ctx.job.analysis["video"]
     else:
         encoded = contained(ctx.workspace, ctx.job.analysis["encoded_path"], exists=True)
-        steps["metadata"].progress(None, phase="Reading encoded video metadata")
-        metadata = video_metadata(probe(ctx, encoded, "encoded-probe.json"))
-        if config["profile_snapshot"].get("workflow") == "uhd":
-            from worker.adapters.hdr import inspect
-
-            metadata = inspect(ctx, encoded, metadata, "encoded-metadata")
-        steps["metadata"].done("Encoded metadata ready")
-        ctx.log("Decoding source and encoded video to validate frame counts and timestamp correspondence")
-
-        from worker.adapters.frame_preview import inspect_video, save_preview_index, source_inspection
-
-        original = source_inspection(ctx, steps["source"])
-        source_pts = original[0]
-        index_path = ctx.output("encode", "source-frame-pts.npy")
-        np.save(index_path, source_pts)
-        frame_index["source_frame_index"] = ctx.artifact(index_path, "SOURCE_FRAME_INDEX")
-        output = inspect_video(ctx, encoded, steps["encoded"], metadata, "Validating encoded frames")
-        encoded_pts = output[0]
-        steps["checks"].progress(None, phase="Checking frame correspondence and encode settings")
-        result = EncodeValidator().validate(
-            ctx.job.analysis["video"],
-            metadata,
-            Crop(**ctx.job.analysis["crop"]),
-            config["profile_snapshot"],
-            source_pts,
-            encoded_pts,
-            encoded.stat().st_size,
-        )
-        from shared.hdr import hdr_info
-
-        if config["profile_snapshot"].get("workflow") == "uhd" and hdr_info(ctx.job.analysis["video"])["hdr"]:
-            from worker.adapters.hdr import validate_frame_metadata
-
-            report = validate_frame_metadata(
-                ctx.job.analysis["video"],
-                metadata,
-                original[3],
-                output[3],
-                Crop(**ctx.job.analysis["crop"]),
-                config["profile_snapshot"].get("dolby_vision_policy", "preserve"),
-            )
-            result["hdr_validation"] = report
-            result["errors"].extend(report["errors"])
-            result["valid"] = not result["errors"]
-            path = ctx.output("hdr", "frame-validation.json")
-            write_json(path, report)
-            ctx.artifact(path, "HDR_FRAME_VALIDATION")
-        if result["valid"]:
-            frame_index["frame_preview_index"] = save_preview_index(
-                ctx, ctx.source(), encoded, original, output
-            )
+        with pinned_input(ctx.source()) as (source, source_stamp), pinned_input(encoded) as (pinned, stamp):
+            if previous_report is not None and source_stamp != previous_report.get("source_stamp"):
+                raise ValueError(
+                    "The source differs from the accepted validation; only the working encode may be restored"
+                )
+            digest = file_sha256(pinned, ctx.check)
+            if previous_report is not None and digest != previous_report["encoded_identity"]["sha256"]:
+                raise ValueError("The working encode no longer matches its validated content")
+            result, metadata, frame_index = inspect_encode(ctx, steps, config, source, pinned, encoded)
+            result["source_stamp"] = source_stamp
+            result["encoded_identity"] = {
+                "path": ctx.job.analysis["encoded_path"],
+                "revision": ctx.job.analysis.get("encode_revision", {}).get("id"),
+                "sha256": digest,
+                "file_stamp": stamp,
+            }
     result["metrics"]["average_qp"] = ctx.job.analysis.get("encoder_average_qp", {})
     path = ctx.output("encode", "validation.json")
     write_json(path, result)
     ctx.artifact(path, "VALIDATION")
-    # Persist a failed report as well; never advance to remux after validation failure.
-    with session() as db:
-        job = db.get(MovieJob, ctx.job.id)
-        job.validation = result
-        db.commit()
     if not smoke and not result["valid"]:
-        raise ValueError("Encode validation failed: " + "; ".join(result["errors"]))
-    return update_analysis({"encoded_video": metadata, **frame_index})
+        raise ValidationFailure(result)
+
+    def accept(db, job):
+        if not smoke and not current_validation(ctx, job, result):
+            raise ValueError("The validated encode changed before its result was accepted")
+        job.validation = result
+        job.analysis = {**job.analysis, "encoded_video": metadata, **frame_index}
+
+    return accept
 
 
-def mux_command(ctx, output):
-    source = ctx.source()
+def mux_command(ctx, output, *, video=None, source=None):
+    if source is None:
+        source = ctx.source()
     smoke = is_smoke_test(ctx.job)
-    video = source if smoke else contained(ctx.workspace, ctx.job.analysis["encoded_path"], exists=True)
+    if video is None:
+        video = source if smoke else contained(ctx.workspace, ctx.job.analysis["encoded_path"], exists=True)
     video_id = ctx.job.analysis["smoke_video_track_id"] if smoke else 0
     tracks = ctx.job.analysis["prepared_tracks"]
     originals = movie_languages(ctx.job.analysis, metadata=getattr(ctx.job, "imdb_metadata", None))
@@ -452,6 +492,8 @@ def mux_command(ctx, output):
 
 def mux(ctx):
     smoke = is_smoke_test(ctx.job)
+    accept_legacy = None
+    original_report = ctx.job.validation
     smoke_ready = (
         ctx.job.analysis.get("encoding_skipped") is True
         and ctx.job.validation.get("smoke_test") is True
@@ -464,6 +506,23 @@ def mux(ctx):
         raise ValueError("Smoke remux requires a readable source and explicitly skipped encode validation")
     if not smoke and not ctx.job.validation.get("valid"):
         raise ValueError("Remux requires a passing validation report")
+    if not smoke:
+        identity = ctx.job.validation.get("encoded_identity")
+        if identity is None or not current_validation(ctx, ctx.job, ctx.job.validation):
+            # A copy restored from backup may have a new inode. Never bless a
+            # new movie under an existing approval: prove the old bytes first.
+            if identity is not None:
+                if not isinstance(identity, dict):
+                    raise ValueError("Invalid stored encode validation identity")
+                relative = ctx.job.analysis["encoded_path"]
+                revision = ctx.job.analysis.get("encode_revision", {}).get("id")
+                if identity.get("path") != relative or identity.get("revision") != revision:
+                    raise ValueError("The working encode path or revision changed")
+                if not isinstance(identity.get("sha256"), str) or len(identity["sha256"]) != 64:
+                    raise ValueError("Invalid stored encode validation digest")
+            ctx.log("Revalidating the retained encode before muxing; no video will be re-encoded.")
+            accept_legacy = validate(ctx, previous_report=original_report if identity is not None else None)
+            accept_legacy(None, ctx.job)  # Detached snapshot used to build this mux.
     # Legacy prepared jobs may predate the source-wide movie-language snapshot.
     if "original_languages" not in ctx.job.analysis:
         from backend.app.track_choices import original_languages
@@ -489,16 +548,50 @@ def mux(ctx):
             step.done("Subtitle analysis ready")
         prepared.append({**track, "original": is_original(track, movie_languages(ctx.job.analysis))})
     ctx.job.analysis = {**ctx.job.analysis, "prepared_tracks": prepared}
-    directory = job_dir(ctx.settings.completed_root, ctx.job.id)
-    revision = ctx.job.analysis.get("remux_revision")
-    if revision:
-        directory = contained(directory, f"remuxes/{revision['id']}")
-    directory.mkdir(parents=True, exist_ok=True)
-    temporary = directory / f"{ctx.task_id}.partial.mkv"
-    output = directory / f"{ctx.job.release_name}.mkv"
-    if output.name != f"{ctx.job.release_name}.mkv" or output.parent != directory:
-        raise ValueError("Invalid release filename")
-    command = mux_command(ctx, temporary)
+    with begin_mux(ctx) as (output, temporary), ExitStack() as pins:
+        source, source_stamp = pins.enter_context(pinned_input(ctx.source()))
+        video = source
+        if not smoke:
+            approved = ctx.job.validation["encoded_identity"]
+            if source_stamp != ctx.job.validation.get("source_stamp"):
+                raise ValueError("The source differs from the accepted validation")
+            working = contained(ctx.workspace, ctx.job.analysis["encoded_path"], exists=True)
+            video, stamp = pins.enter_context(pinned_input(working))
+            if stamp != approved["file_stamp"] or file_sha256(video, ctx.check) != approved["sha256"]:
+                raise ValueError("The working video differs from the validated encode")
+        inspected = build_and_inspect_mux(ctx, steps, source, video, temporary, output.name, smoke)
+        seal_mux(ctx, output, inspected)
+
+    def save(db, job):
+        from worker.output_backups import retire_outputs
+
+        if (
+            job.validation != original_report
+            or job.release_name != ctx.job.release_name
+            or job.analysis.get("remux_revision") != ctx.job.analysis.get("remux_revision")
+            or is_smoke_test(job) != smoke
+        ):
+            raise ValueError("The mux inputs changed before publication")
+        if smoke and file_stamp(ctx.source().stat()) != source_stamp:
+            raise ValueError("The smoke source changed before publication")
+        if accept_legacy:
+            accept_legacy(db, job)
+        if not smoke and not current_validation(ctx, job, job.validation):
+            raise ValueError("The source or working encode changed before mux publication")
+        final_path = publish_mux(ctx, db, job, output, inspected, smoke)
+        save_prepared_tracks(db, job, prepared)
+        job.analysis = {
+            **job.analysis,
+            "final_path": final_path,
+            "mux_original_languages": movie_languages(ctx.job.analysis),
+        }
+        retire_outputs(db, job, kinds={"FINAL_MKV", "SMOKE_TEST_MKV"}, keep_paths={("completed", final_path)})
+
+    return save
+
+
+def build_and_inspect_mux(ctx, steps, source, video, temporary, final_name, smoke):
+    command = mux_command(ctx, temporary, video=video, source=source)
     plan = ctx.output("mux", "plan.json")
     write_json(
         plan,
@@ -509,6 +602,7 @@ def mux(ctx):
             "video_original": True,
             "tracks": ctx.job.analysis["prepared_tracks"],
             "chapters_and_global_tags_from": ctx.job.source_path,
+            "final_name": final_name,
             "argv": command,
         },
     )
@@ -519,8 +613,14 @@ def mux(ctx):
     )
     steps["merge"].done("Final MKV merged")
     steps["checks"].progress(None, phase="Checking merged file")
+    with pinned_input(temporary) as (candidate, inspected):
+        inspect_mux(ctx, video, candidate, smoke)
+    return inspected
+
+
+def inspect_mux(ctx, video, candidate, smoke):
     inspection = json.loads(
-        ctx.run([ctx.settings.mkvmerge_bin, "-J", temporary], output=ctx.output("mux", "inspection.json"))
+        ctx.run([ctx.settings.mkvmerge_bin, "-J", candidate], output=ctx.output("mux", "inspection.json"))
     )
     if len(inspection["tracks"]) != 1 + len(ctx.job.analysis["prepared_tracks"]):
         raise ValueError("Final mux track count does not match mux plan")
@@ -547,33 +647,22 @@ def mux(ctx):
         ):
             if bool(p.get(flag, False)) != bool(expected.get(key, False)):
                 raise ValueError(f"Final mux did not preserve {key}")
+    if not smoke:
+        bitstreams = verify_mux_picture(
+            ctx, video, candidate, ctx.job.analysis["encoded_video"], ctx.job.validation["metrics"]
+        )
     if ctx.job.analysis.get("workflow") == "uhd" and not smoke:
         from worker.adapters.hdr import verify_mux
 
         verify_mux(
             ctx,
-            contained(ctx.workspace, ctx.job.analysis["encoded_path"], exists=True),
-            temporary,
+            video,
+            candidate,
             ctx.job.analysis["encoded_video"],
-            video_metadata(probe(ctx, temporary, "final-probe.json")),
+            video_metadata(probe(ctx, candidate, "final-probe.json")),
+            verified_bitstreams=bitstreams,
         )
     ctx.check()
-    temporary.replace(output)
-    ctx.artifact(output, "SMOKE_TEST_MKV" if smoke else "FINAL_MKV", storage="completed")
-
-    def save(db, job):
-        from worker.output_backups import retire_outputs
-
-        save_prepared_tracks(db, job, prepared)
-        final_path = str(output.relative_to(ctx.settings.completed_root))
-        job.analysis = {
-            **job.analysis,
-            "final_path": final_path,
-            "mux_original_languages": movie_languages(ctx.job.analysis),
-        }
-        retire_outputs(db, job, kinds={"FINAL_MKV", "SMOKE_TEST_MKV"}, keep_paths={("completed", final_path)})
-
-    return save
 
 
 def generate_candidates(ctx):
