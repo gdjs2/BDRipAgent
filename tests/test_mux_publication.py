@@ -220,7 +220,12 @@ def test_verify_coded_picture_and_shifted_timeline(tmp_path, codec):
             {"h264": "libx264", "hevc": "libx265"}[codec],
         ]
         if codec == "hevc":
-            args += ["-x265-params", "pools=1:frame-threads=1:log-level=error"]
+            # Include a later CRA picture: mkvmerge repeats VPS/SPS/PPS there,
+            # not only at the start of the first packet.
+            args += [
+                "-x265-params",
+                "pools=1:frame-threads=1:log-level=error:keyint=6:min-keyint=6:scenecut=0",
+            ]
         subprocess.run([*args, str(path)], check=True, capture_output=True)
 
     generate(source, "red")

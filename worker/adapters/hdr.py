@@ -156,9 +156,10 @@ def hevc_identity(path, check=lambda: None):
 def coded_identity(path, check, *, codec, timing=None):
     """Hash coded NALs and CodecPrivate, normalizing identical repeated headers.
 
-    mkvmerge may prepend CodecPrivate VPS/SPS/PPS/SEI to the first packet.
-    Ignoring only byte-identical copies of those headers preserves a meaningful
-    comparison; all picture and dynamic-metadata NALs remain in stream order.
+    mkvmerge may prepend CodecPrivate VPS/SPS/PPS/SEI to the first packet,
+    and repeat HEVC VPS/SPS/PPS before later random-access pictures. Ignore only
+    byte-identical leading copies; later SEI and all picture/dynamic-metadata
+    NALs remain in stream order and keep their access-unit association.
     """
     import av
 
@@ -173,6 +174,15 @@ def coded_identity(path, check, *, codec, timing=None):
         if stream.codec_context.name != codec:
             raise ValueError("Final mux video codec differs from the validated video")
         length_size, headers = _headers(extra, codec)
+        parameter_sets = (
+            {nal for nal in headers if ((nal[0] >> 1) & 63) in (32, 33, 34)}
+            if codec == "hevc"
+            else set()
+        )
+        # Multiple definitions of one type may share an ID. Without parsing
+        # parameter-set IDs, their activation order cannot be normalized safely.
+        if len({(nal[0] >> 1) & 63 for nal in parameter_sets}) != len(parameter_sets):
+            parameter_sets = set()
         for index, packet in enumerate(media.demux(stream)):
             if index % 240 == 0:
                 check()
@@ -182,7 +192,8 @@ def coded_identity(path, check, *, codec, timing=None):
                 timing["pts"].append(float(packet.pts * packet.time_base))
                 timing["durations"].append(float((packet.duration or 0) * packet.time_base))
             data, offset = bytes(packet), 0
-            leading_headers = index == 0
+            leading_headers = True
+            repeated_headers = headers if index == 0 else parameter_sets
             while offset < len(data):
                 if offset + length_size > len(data):
                     raise ValueError("Truncated coded video packet length")
@@ -191,7 +202,11 @@ def coded_identity(path, check, *, codec, timing=None):
                 nal = data[offset : offset + size]
                 if size < (2 if codec == "hevc" else 1) or len(nal) != size:
                     raise ValueError("Truncated coded video packet")
-                if not leading_headers or nal not in headers:
+                if codec == "hevc" and ((nal[0] >> 1) & 63) in (32, 33, 34) and nal not in headers:
+                    # An in-band update makes a later copy of CodecPrivate a
+                    # meaningful restoration, not a redundant muxer header.
+                    parameter_sets = set()
+                if not leading_headers or nal not in repeated_headers:
                     leading_headers = False
                     digest.update(size.to_bytes(4, "big"))
                     digest.update(nal)
