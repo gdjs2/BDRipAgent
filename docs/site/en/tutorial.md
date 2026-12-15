@@ -18,6 +18,15 @@ x264 and x265 variants; select one codec for a simpler first run. Each variant
 has its own encoding target and final screenshots, while source evidence and
 several user choices are shared.
 
+For a replacement release, enable **ReRIP** before creating the job. It defaults
+to off and adds uppercase `RERIP` directly after the year, for example
+`Example.Movie.2026.RERIP.1080p.BluRay.x265.10bit-WiKi`. The filename preview
+works with manually entered or IMDb titles. The flag applies to both variants
+when creating a pair, but is not inherited by separately created jobs using the
+same source. It cannot be toggled on existing jobs. Retries and later title changes
+retain each job's choice. Final media and release packages use the marked name;
+the movie title, source, and encoding settings stay unchanged.
+
 Keep **Local filtering** for screenshots if you want to curate the frames
 yourself. This disables the screenshot agent only; track review still uses Codex.
 Leave automatic subtitle discovery off until you are familiar with the workflow.

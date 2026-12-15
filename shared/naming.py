@@ -206,7 +206,9 @@ def scene_title(title):
     return re.sub(r"\.+", ".", title).strip(".")
 
 
-def release_name(title, year, codec, audio_tracks=(), *, resolution_class="1080p", dynamic_range=None):
+def release_name(
+    title, year, codec, audio_tracks=(), *, resolution_class="1080p", dynamic_range=None, rerip=False
+):
     if year is None:
         raise ValueError("A release year is required for WiKi naming")
     title = scene_title(title)
@@ -224,6 +226,7 @@ def release_name(title, year, codec, audio_tracks=(), *, resolution_class="1080p
             for p in (
                 title,
                 str(year),
+                "RERIP" if rerip else "",
                 resolution_class,
                 "BluRay",
                 codec,

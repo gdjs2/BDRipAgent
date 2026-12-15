@@ -1,5 +1,10 @@
 # Browser regression checks
 
+[browser-rerip.cjs](browser-rerip.cjs) checks new-job ReRIP defaults, paired
+requests, manual/IMDb/UHD filename previews, stale preview responses and Chinese
+labels with disposable API fixtures. Run `node tests/browser-rerip.cjs` after
+building; it uses port 4187 and never calls a production API.
+
 The optional browser checks share [browser-engine.cjs](browser-engine.cjs).
 Set `BROWSER_ENGINE=webkit` to check Safari's engine, or omit it for Chromium.
 Playwright and its matching browser binaries must be available in Node's module

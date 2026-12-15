@@ -485,6 +485,7 @@ function NewJob({ config }: { config: Config }) {
     config.audio_review?.max_rounds ?? 6,
   );
   const [findSubtitles, setFindSubtitles] = useState(false);
+  const [rerip, setRerip] = useState(false);
   const [originalLanguages, setOriginalLanguages] = useState("");
   const [imdbId, setImdbId] = useState("");
   const [movie, setMovie] = useState<IMDbMovie | null>(null);
@@ -502,16 +503,45 @@ function NewJob({ config }: { config: Config }) {
     },
   });
   const imdbActive = imdbId.trim().length > 0;
-  const titleOption = movie?.title_options.find(
-    (option) => option.title === title,
-  );
   const previewCodecs = paired
     ? [config.profiles[profile]?.codec, config.profiles[secondProfile]?.codec]
     : [config.profiles[profile]?.codec];
+  const previewInput = JSON.stringify({
+    title,
+    codecs: previewCodecs.filter(Boolean),
+    year: Number(year),
+    resolution_class:
+      config.profiles[profile]?.workflow === "uhd" ? "2160p" : "1080p",
+    rerip,
+  });
+  const [debouncedPreview, setDebouncedPreview] = useState(previewInput);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedPreview(previewInput), 250);
+    return () => clearTimeout(timer);
+  }, [previewInput]);
+  const previewReady =
+    previewInput === debouncedPreview &&
+    !!profile &&
+    !!title.trim() &&
+    Number.isInteger(Number(year)) &&
+    Number(year) >= 1880 &&
+    Number(year) <= 2200;
+  const filenamePreview = useQuery({
+    queryKey: ["release-name-preview", debouncedPreview],
+    queryFn: () =>
+      api<{ filenames: Record<string, string> }>(
+        "/metadata/release-names",
+        JSON.parse(debouncedPreview),
+      ),
+    enabled: previewReady,
+    staleTime: Infinity,
+    retry: false,
+  });
   const create = useMutation({
     mutationFn: () =>
       api<Job | Job[]>(paired ? "/jobs/pair" : "/jobs", {
         source_path: source,
+        rerip,
         title,
         year: Number(year),
         ...(imdbActive && movie ? { imdb_id: movie.imdb_id } : {}),
@@ -669,27 +699,43 @@ function NewJob({ config }: { config: Config }) {
                 onChange={(e) => setYear(e.target.value)}
               />
             </label>
-            {movie && titleOption && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={rerip}
+                disabled={create.isPending}
+                onChange={(event) => setRerip(event.target.checked)}
+              />
+              {tr("ReRIP")}
+            </label>
+            <p className="muted">
+              {tr(
+                "Add RERIP after the year in this new release's name. Encoding settings stay unchanged.",
+              )}
+            </p>
+            {previewReady && filenamePreview.data && (
               <div className="movie-preview" aria-live="polite">
-                <a href={movie.url} target="_blank" rel="noreferrer">
-                  {movie.imdb_id} {tr("· View on IMDb ↗")}
-                </a>
+                {movie && (
+                  <a href={movie.url} target="_blank" rel="noreferrer">
+                    {movie.imdb_id} {tr("· View on IMDb ↗")}
+                  </a>
+                )}
                 <p>{tr(paired ? "Release filenames" : "Release filename")}</p>
                 {previewCodecs.map((codec) => (
                   <code key={codec}>
-                    {config.profiles[profile]?.workflow === "uhd"
-                      ? (titleOption.filenames_2160p?.[codec] ??
-                        tr(
-                          "2160p filename will be finalized after source analysis",
-                        ))
-                      : titleOption.filenames[codec]}
+                    {filenamePreview.data.filenames[codec]}
                   </code>
                 ))}
                 <small>
-                  {tr("The audio tag is finalized after track selection.")}
+                  {tr(
+                    config.profiles[profile]?.workflow === "uhd"
+                      ? "Audio and HDR tags are finalized after source analysis and track selection."
+                      : "The audio tag is finalized after track selection.",
+                  )}
                 </small>
               </div>
             )}
+            {previewReady && <ErrorBox error={filenamePreview.error} />}
             <ErrorBox error={settings.error} />
             <label>
               {tr("Encoding category")}

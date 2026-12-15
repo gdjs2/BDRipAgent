@@ -150,6 +150,7 @@ def manifest(db, job):
             "imdb_id": job.imdb_id,
             "state": job.state,
             "release_name": job.release_name,
+            "rerip": job.rerip,
         },
         "source": {"path": job.source_path, "size": job.source_size, "mtime_ns": job.source_mtime_ns},
         "analysis": job.analysis,

@@ -303,6 +303,7 @@ export type Job = {
   source_size?: number;
   source_mtime_ns?: string;
   release_name: string;
+  rerip: boolean;
   year?: number;
   imdb_id?: string;
   imdb_metadata?: IMDbMovie;

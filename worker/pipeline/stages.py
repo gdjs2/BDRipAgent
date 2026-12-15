@@ -186,6 +186,7 @@ def prepare_tracks(ctx):
         [t for t in prepared if t["kind"] == "audio"],
         resolution_class="2160p" if ctx.job.analysis.get("workflow") == "uhd" else "1080p",
         dynamic_range=ctx.job.analysis.get("hdr_label"),
+        rerip=ctx.job.rerip,
     )
 
     def save(db, job):

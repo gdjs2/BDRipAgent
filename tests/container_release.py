@@ -23,6 +23,10 @@ def main():
     import sys
     from types import SimpleNamespace
 
+    # Keep the documented renderer-venv entrypoint; ZIP helpers also need the
+    # application's SQLAlchemy/settings dependencies from the same worker image.
+    sys.path.append(f"/app/.venv/lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages")
+
     with patch.dict(sys.modules, langcodes=SimpleNamespace(Language=object)):
         formatter = runpy.run_path("/app/shared/naming.py")["source_description"]
     names = [
@@ -285,6 +289,15 @@ def main():
             ),
         ]
         original_heading, original_lookup = bbcode.release_heading, bbcode.imdb_metadata
+        heading_cases += [
+            (
+                title,
+                year,
+                name.replace(f".{year}.", f".{year}.RERIP.", 1),
+                heading.replace(f"{title} {year} ", f"{title} {year} RERIP ", 1),
+            )
+            for title, year, name, heading in list(heading_cases)
+        ]
         for index, (title, year, release_name, expected_heading) in enumerate(heading_cases):
             heading_root = root / f"heading-{index}"
             heading_request = {
@@ -304,7 +317,7 @@ def main():
             with patch.object(
                 screenshots, "upload_screenshots_cached", side_effect=AssertionError("No uploads requested")
             ):
-                run(heading_request, "")
+                heading_result = run(heading_request, "")
             assert bbcode.release_heading is original_heading
             assert bbcode.imdb_metadata is original_lookup
             heading_post = (heading_root / "output" / f"{release_name}.bbcode.txt").read_text()
@@ -324,6 +337,40 @@ def main():
             assert verify_torrent(
                 heading_root / "output" / f"{release_name}.torrent", heading_root / release_name
             )
+            if ".RERIP." in release_name:
+                import zipfile
+                from uuid import uuid4
+
+                from worker.pipeline.artifact_archives import build_archive
+                from worker.pipeline.release_exports import publish, release_paths
+
+                package = heading_root / release_name
+                assert release_name in (package / f"{release_name}.nfo").read_text(encoding="cp437")
+                checksum = (package / f"{release_name}.md5").read_text()
+                assert (
+                    f"{release_name}.mkv" in checksum
+                    and hashlib.md5(movie.read_bytes()).hexdigest() in checksum
+                )
+                assert Torrent.read(heading_root / "output" / f"{release_name}.torrent").name == release_name
+                ctx = SimpleNamespace(
+                    check=lambda: None,
+                    progress=lambda *args, **kwargs: None,
+                    job=SimpleNamespace(id=str(uuid4()), release_name=release_name),
+                    settings=SimpleNamespace(
+                        workspace_root=root / "jobs", completed_root=root, artifacts_root=root / "artifacts"
+                    ),
+                )
+                exported = publish(
+                    ctx, [{**item, "storage": "completed"} for item in heading_result["artifacts"]]
+                )
+                bundle = release_paths(exported, ctx.settings.artifacts_root)["bundle_path"]
+                assert bundle.endswith(" [ART] " + release_name)
+                archive = Path(build_archive(ctx, bundle)["path"])
+                assert archive.name == release_name + ".artifacts.zip"
+                with zipfile.ZipFile(archive) as zipped:
+                    assert zipped.testzip() is None
+                    assert f"{bundle}/{release_name}/{release_name}.mkv" in zipped.namelist()
+                    assert f"{bundle}/{release_name}.torrent" in zipped.namelist()
         # A template failure must not leave bridge overrides installed in the
         # upstream module for a subsequent generation in the same process.
         failed_root = root / "heading-render-failure"

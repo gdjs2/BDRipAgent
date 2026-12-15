@@ -49,6 +49,7 @@ class MovieJob(Base):
     imdb_id: Mapped[str | None] = mapped_column(String(16))
     imdb_metadata: Mapped[dict | None] = mapped_column(DATA)
     release_name: Mapped[str] = mapped_column(String(300))
+    rerip: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     analysis_profile: Mapped[str] = mapped_column(String(100), default="x265-live")
     state: Mapped[str] = mapped_column(String(60), default="NEW", index=True)
     manifest_path: Mapped[str] = mapped_column(Text, default="manifest.yaml")

@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from shared.db import session
 from shared.models import Artifact, Event, MovieJob, Task
+from shared.naming import release_name
 from tests.test_postgres_review_locks import postgres as disposable_postgres
 from tests.test_validation_lifecycle import candidate as native_candidate
 from tests.test_validation_lifecycle import run_stage
@@ -51,6 +52,24 @@ def previous_mux(candidate, environment):
         )
         db.commit()
     return output
+
+
+def test_rerip_mux_uses_canonical_filename_without_changing_container_title(candidate, environment):
+    ident, _ = candidate
+    validated, _ = run_stage(ident, "VALIDATING_ENCODE")
+    assert validated.status == "SUCCEEDED", validated.error_message
+    with session() as db:
+        job = db.get(MovieJob, ident)
+        job.rerip = True
+        job.release_name = release_name(job.title, job.year, "x264", rerip=True)
+        db.commit()
+    task, job = run_stage(ident, "REMUXING")
+    assert task.status == "SUCCEEDED", task.error_message
+    path = environment.completed_root / job.analysis["final_path"]
+    assert path.name == "Movie.2026.RERIP.1080p.BluRay.x264-WiKi.mkv"
+    inspection = json.loads(subprocess.check_output(["mkvmerge", "-J", str(path)]))
+    assert inspection["container"]["properties"]["title"] == "Movie (2026)"
+    assert_readable(path)
 
 
 def published(db, ident):

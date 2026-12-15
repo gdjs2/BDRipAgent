@@ -21,6 +21,7 @@ class StrictModel(BaseModel):
 
 class CreateJob(StrictModel):
     source_path: str
+    rerip: bool = Field(default=False, strict=True)
     title: str | None = Field(default=None, min_length=1, max_length=300)
     year: int | None = Field(default=None, ge=1880, le=2200)
     imdb_id: str | None = None
@@ -53,6 +54,14 @@ class CreateJob(StrictModel):
 
 class CreatePair(CreateJob):
     second_profile: str | None = None
+
+
+class ReleaseNamePreview(StrictModel):
+    title: str = Field(min_length=1, max_length=300)
+    year: int = Field(ge=1880, le=2200, strict=True)
+    resolution_class: Literal["1080p", "2160p"] = "1080p"
+    rerip: bool = Field(default=False, strict=True)
+    codecs: list[Literal["x264", "x265"]] = Field(min_length=1, max_length=2)
 
 
 class SelectUHDEncode(EncodeTarget):

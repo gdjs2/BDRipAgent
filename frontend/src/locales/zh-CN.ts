@@ -1,5 +1,10 @@
 /** Frontend UI only. Generated artifacts and editable content are never translated. */
 export const zhCN = {
+  ReRIP: "ReRIP",
+  "Audio and HDR tags are finalized after source analysis and track selection.":
+    "音频与 HDR 标记将在源文件分析和轨道选择后确定。",
+  "Add RERIP after the year in this new release's name. Encoding settings stay unchanged.":
+    "在此新发布的年份后添加 RERIP 标记，不改变编码设置。",
   "Default profiles for new jobs": "新任务的默认编码配置",
   "Default profile: {category}": "默认编码配置：{category}",
   "Unavailable profile: {profile}": "编码配置不可用：{profile}",

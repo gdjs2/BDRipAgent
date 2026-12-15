@@ -59,6 +59,8 @@ def test_imdb_migration_preserves_existing_jobs(tmp_path, monkeypatch):
             table = sa.Table("movie_jobs", sa.MetaData(), autoload_with=connection)
             row = connection.execute(sa.select(table)).mappings().one()
             assert row["title"] == "Existing Movie"
+            assert row["rerip"] is False
+            assert row["release_name"] == "Existing.Movie.2000.1080p.BluRay.x264-WiKi"
             assert row["analysis"]["final_path"] == "preserved.mkv"
             assert row["imdb_id"] is None and row["imdb_metadata"] is None
             tasks = sa.Table("tasks", sa.MetaData(), autoload_with=connection)

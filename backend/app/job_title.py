@@ -127,6 +127,7 @@ def _name(job, title):
         [track for track in job.analysis.get("prepared_tracks", []) if track["kind"] == "audio"],
         resolution_class="2160p" if job.analysis.get("workflow") == "uhd" else "1080p",
         dynamic_range=job.analysis.get("hdr_label"),
+        rerip=job.rerip,
     )
     return ("SMOKE-TEST." if is_smoke_test(job) else "") + name
 

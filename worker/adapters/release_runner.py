@@ -200,7 +200,7 @@ def movie_release_date(request, info):
 def display_release_name(name):
     """Separate title/year tokens while retaining technical audio channel decimals."""
     prefix = ""
-    if boundary := re.search(r"\.\d{4}\.(?=\d{3,4}[pi]\b)", name, flags=re.IGNORECASE):
+    if boundary := re.search(r"\.\d{4}\.(?:RERIP\.)?(?=\d{3,4}[pi]\b)", name, flags=re.IGNORECASE):
         prefix, name = name[: boundary.end()].replace(".", " "), name[boundary.end() :]
     name = re.sub(r"\b(DTS(?:-HD)?\.MA)(?=\d+\.\d+\b)", r"\1.", name, flags=re.IGNORECASE)
     return prefix + "".join(
@@ -212,7 +212,7 @@ def display_release_name(name):
 def release_heading(english_name):
     """Keep title and release-detail colors separate, even for year-like titles."""
     name = english_name.strip()
-    match = re.match(r"^(.*?)(\s+\d{4}\s+\d{3,4}[pi]\b.*)$", name, flags=re.IGNORECASE)
+    match = re.match(r"^(.*?)(\s+\d{4}\s+(?:RERIP\s+)?\d{3,4}[pi]\b.*)$", name, flags=re.IGNORECASE)
     if not match:
         # Older/manual release names may not contain a resolution token.
         match = re.match(r"^(.*?)(\s+\d{4}\b.*)$", name)

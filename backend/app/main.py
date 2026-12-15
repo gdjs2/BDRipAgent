@@ -39,6 +39,7 @@ from backend.app.schemas import (
     HoldTask,
     Login,
     OrderQueue,
+    ReleaseNamePreview,
     ReleaseSource,
     ReplaceScreenshot,
     ReviewScreenshots,
@@ -308,6 +309,20 @@ def imdb_metadata(imdb_id: str):
     return lookup_imdb(imdb_id)
 
 
+@api.post("/metadata/release-names")
+def preview_release_names(body: ReleaseNamePreview):
+    """Pure filename preview; never modify shared IMDb metadata or create a job."""
+    return {
+        "filenames": {
+            codec: release_name(
+                body.title, body.year, codec, resolution_class=body.resolution_class, rerip=body.rerip
+            )
+            + ".mkv"
+            for codec in body.codecs
+        }
+    }
+
+
 def job_profile(body: CreateJob, preferences, available):
     from shared.profile_defaults import default_profile, profile_category
 
@@ -341,11 +356,13 @@ def initialize_job(body: CreateJob, db, identity):
         source_size=stat.st_size,
         source_mtime_ns=str(stat.st_mtime_ns),
         **identity,
+        rerip=body.rerip,
         release_name=release_name(
             identity["title"],
             identity["year"],
             available[selected_profile]["codec"],
             resolution_class="2160p" if uhd else "1080p",
+            rerip=body.rerip,
         ),
         analysis={
             **({"workflow": "uhd"} if uhd else {}),
